@@ -5,7 +5,8 @@ use crate::{
     discovery::Evidence,
     snmp::{
         DeviceQualification, ObjectAccess, ObjectDefinition, ObjectId, ObjectKey, ObjectRegistry,
-        ObjectSyntax, ObjectValue, Sensitivity, SnmpError, VarBind,
+        ObjectSyntax, ObjectValue, Sensitivity, SnmpError, ValueConstraint, VarBind, Verification,
+        WriteDefinition, WriteRisk,
     },
 };
 use serde::{Deserialize, Serialize};
@@ -70,7 +71,7 @@ pub fn mfp_inventory_catalogue(
 /// Adding an OID here is a reviewed product change; callers cannot extend it.
 pub fn mfp_read_catalogue(qualification: DeviceQualification) -> Result<ObjectRegistry, SnmpError> {
     let mut registry = mfp_inventory_catalogue(qualification.clone())?;
-    for (key, oid, syntax, sensitivity) in [
+    for (key, oid, syntax, sensitivity, writable) in [
         (
             "printer.serial-number",
             "1.3.6.1.2.1.43.5.1.1.17.1",
@@ -78,6 +79,7 @@ pub fn mfp_read_catalogue(qualification: DeviceQualification) -> Result<ObjectRe
                 trim_trailing_nul: true,
             },
             Sensitivity::Identifier,
+            false,
         ),
         (
             "printer.system-contact",
@@ -86,6 +88,7 @@ pub fn mfp_read_catalogue(qualification: DeviceQualification) -> Result<ObjectRe
                 trim_trailing_nul: true,
             },
             Sensitivity::Identifier,
+            true,
         ),
         (
             "printer.system-name",
@@ -94,6 +97,7 @@ pub fn mfp_read_catalogue(qualification: DeviceQualification) -> Result<ObjectRe
                 trim_trailing_nul: true,
             },
             Sensitivity::Identifier,
+            false,
         ),
         (
             "printer.system-location",
@@ -102,38 +106,57 @@ pub fn mfp_read_catalogue(qualification: DeviceQualification) -> Result<ObjectRe
                 trim_trailing_nul: true,
             },
             Sensitivity::Identifier,
+            true,
         ),
         (
             "brother.firmware-update.supported",
             "1.3.6.1.4.1.2435.2.4.3.2435.5.101.1.0",
             ObjectSyntax::Integer,
             Sensitivity::Public,
+            false,
         ),
         (
             "brother.firmware-update.enabled",
             "1.3.6.1.4.1.2435.2.4.3.2435.5.101.2.0",
             ObjectSyntax::Integer,
             Sensitivity::Public,
+            false,
         ),
         (
             "brother.phoenix.capabilities",
             "1.3.6.1.4.1.2435.2.4.3.2435.5.39.1.0",
             ObjectSyntax::Octets,
             Sensitivity::Public,
+            false,
         ),
         (
             "brother.firmware-update.keyword-count",
             "1.3.6.1.4.1.2435.2.3.9.4.2.1.5.5.55.1.0",
             ObjectSyntax::Integer,
             Sensitivity::Public,
+            false,
         ),
     ] {
+        let access = if writable {
+            ObjectAccess::ConfirmedWrite {
+                definition: WriteDefinition {
+                    constraint: ValueConstraint::Utf8Length {
+                        minimum: 0,
+                        maximum: 255,
+                    },
+                    risk: WriteRisk::Low,
+                    verification: Verification::ReadBackSameObject,
+                },
+            }
+        } else {
+            ObjectAccess::ReadOnly
+        };
         registry.register_definition(ObjectDefinition {
             key: ObjectKey::new(key)?,
             oid: ObjectId::parse(oid)?,
             syntax,
             sensitivity,
-            access: ObjectAccess::ReadOnly,
+            access,
             qualification: qualification.clone(),
         })?;
     }

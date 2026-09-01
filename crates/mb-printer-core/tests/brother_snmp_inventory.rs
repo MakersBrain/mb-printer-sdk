@@ -2,7 +2,7 @@
 
 use mb_printer_core::{
     providers::brother::snmp::{FieldResult, mfp_read_catalogue, parse_mfp_inventory},
-    snmp::{DeviceQualification, ObjectAccess, ObjectId, ObjectValue, VarBind},
+    snmp::{DeviceQualification, ObjectAccess, ObjectId, ObjectKey, ObjectValue, VarBind},
 };
 
 fn binding(index: usize, value: &str) -> VarBind {
@@ -13,7 +13,7 @@ fn binding(index: usize, value: &str) -> VarBind {
 }
 
 #[test]
-fn production_mfp_catalogue_is_frozen_and_read_only() {
+fn production_mfp_catalogue_is_frozen_and_only_safe_metadata_is_writable() {
     let registry = mfp_read_catalogue(DeviceQualification {
         manufacturer: "Brother".into(),
         models: vec!["HL-L2375DW".into()],
@@ -22,10 +22,17 @@ fn production_mfp_catalogue_is_frozen_and_read_only() {
     })
     .unwrap();
     assert_eq!(registry.definitions().count(), 24);
-    assert!(
-        registry
-            .definitions()
-            .all(|definition| definition.access == ObjectAccess::ReadOnly)
+    let writable = registry
+        .definitions()
+        .filter(|definition| matches!(definition.access, ObjectAccess::ConfirmedWrite { .. }))
+        .map(|definition| definition.key.clone())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        writable,
+        [
+            ObjectKey::new("printer.system-contact").unwrap(),
+            ObjectKey::new("printer.system-location").unwrap(),
+        ]
     );
 }
 

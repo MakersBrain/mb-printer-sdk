@@ -3,6 +3,11 @@
 
 All notable changes follow Keep a Changelog; versions follow Semantic Versioning.
 
+## Unreleased
+
+- Add qualified, allowlisted SNMP writes for system contact and location with
+  a pre-write read, a single no-retry `SET`, and read-back verification.
+
 ## 0.1.0 - 2026-08-29
 
 - Initial v4 document/schema, validation, v3 import, deterministic rendering,
