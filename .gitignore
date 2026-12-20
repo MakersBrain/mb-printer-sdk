@@ -8,3 +8,8 @@
 /crates/mb-printer-wasm/dist/
 __pycache__/
 *.py[cod]
+.agents/
+.claude/
+.direnv/
+.envrc
+skills-lock.json

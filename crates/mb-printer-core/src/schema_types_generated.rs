@@ -24,7 +24,7 @@ pub enum SchemaElementKind {
     #[serde(rename = "group")]
     Group,
 }
-pub const SCHEMA_ID: &str = "https://makersbrain.com/schemas/mb-label-v4.schema.json";
+pub const SCHEMA_ID: &str = "https://makersbrain.com/schemas/mb-label-v5.schema.json";
 pub const ELEMENT_DISCRIMINATORS: &[&str] = &[
     "text",
     "image",
@@ -52,6 +52,12 @@ pub struct BoundsDto {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MediaDto {
+    #[serde(
+        rename = "background",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub background: Option<String>,
     #[serde(
         rename = "continuous",
         default,
@@ -142,6 +148,12 @@ pub struct CommonDto {
     pub id: String,
     #[serde(rename = "locked", default, skip_serializing_if = "Option::is_none")]
     pub locked: Option<bool>,
+    #[serde(
+        rename = "opacityPermille",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub opacity_permille: Option<i64>,
     #[serde(rename = "transform")]
     pub transform: TransformDto,
     #[serde(rename = "visible", default, skip_serializing_if = "Option::is_none")]
@@ -150,10 +162,38 @@ pub struct CommonDto {
     pub z_order: i64,
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TextRunDto {
+    #[serde(rename = "color", default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(
+        rename = "fontResource",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub font_resource: Option<String>,
+    #[serde(rename = "fontSize", default, skip_serializing_if = "Option::is_none")]
+    pub font_size: Option<i64>,
+    #[serde(rename = "fontStyle", default, skip_serializing_if = "Option::is_none")]
+    pub font_style: Option<serde_json::Value>,
+    #[serde(
+        rename = "letterSpacing",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub letter_spacing: Option<i64>,
+    #[serde(rename = "text")]
+    pub text: String,
+    #[serde(rename = "underline", default, skip_serializing_if = "Option::is_none")]
+    pub underline: Option<bool>,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum SchemaElementDto {
     #[serde(rename = "text")]
     Text {
+        #[serde(rename = "color", default, skip_serializing_if = "Option::is_none")]
+        color: Option<String>,
         #[serde(
             rename = "constraints",
             default,
@@ -168,20 +208,44 @@ pub enum SchemaElementDto {
         font_resource: Option<String>,
         #[serde(rename = "fontSize")]
         font_size: i64,
+        #[serde(rename = "fontStyle", default, skip_serializing_if = "Option::is_none")]
+        font_style: Option<serde_json::Value>,
         #[serde(rename = "groupId", default, skip_serializing_if = "Option::is_none")]
         group_id: Option<String>,
         #[serde(rename = "horizontalAlign")]
         horizontal_align: serde_json::Value,
         #[serde(rename = "id")]
         id: String,
+        #[serde(
+            rename = "letterSpacing",
+            default,
+            skip_serializing_if = "Option::is_none"
+        )]
+        letter_spacing: Option<i64>,
+        #[serde(
+            rename = "lineHeightPermille",
+            default,
+            skip_serializing_if = "Option::is_none"
+        )]
+        line_height_permille: Option<i64>,
         #[serde(rename = "locked", default, skip_serializing_if = "Option::is_none")]
         locked: Option<bool>,
+        #[serde(
+            rename = "opacityPermille",
+            default,
+            skip_serializing_if = "Option::is_none"
+        )]
+        opacity_permille: Option<i64>,
         #[serde(rename = "overflow")]
         overflow: serde_json::Value,
+        #[serde(rename = "runs", default, skip_serializing_if = "Option::is_none")]
+        runs: Option<Vec<TextRunDto>>,
         #[serde(rename = "text")]
         text: String,
         #[serde(rename = "transform")]
         transform: TransformDto,
+        #[serde(rename = "underline", default, skip_serializing_if = "Option::is_none")]
+        underline: Option<bool>,
         #[serde(rename = "verticalAlign")]
         vertical_align: serde_json::Value,
         #[serde(rename = "visible", default, skip_serializing_if = "Option::is_none")]
@@ -205,6 +269,12 @@ pub enum SchemaElementDto {
         id: String,
         #[serde(rename = "locked", default, skip_serializing_if = "Option::is_none")]
         locked: Option<bool>,
+        #[serde(
+            rename = "opacityPermille",
+            default,
+            skip_serializing_if = "Option::is_none"
+        )]
+        opacity_permille: Option<i64>,
         #[serde(rename = "resource")]
         resource: String,
         #[serde(rename = "transform")]
@@ -228,6 +298,12 @@ pub enum SchemaElementDto {
         id: String,
         #[serde(rename = "locked", default, skip_serializing_if = "Option::is_none")]
         locked: Option<bool>,
+        #[serde(
+            rename = "opacityPermille",
+            default,
+            skip_serializing_if = "Option::is_none"
+        )]
+        opacity_permille: Option<i64>,
         #[serde(rename = "resource")]
         resource: String,
         #[serde(rename = "transform")]
@@ -251,6 +327,18 @@ pub enum SchemaElementDto {
         id: String,
         #[serde(rename = "locked", default, skip_serializing_if = "Option::is_none")]
         locked: Option<bool>,
+        #[serde(
+            rename = "opacityPermille",
+            default,
+            skip_serializing_if = "Option::is_none"
+        )]
+        opacity_permille: Option<i64>,
+        #[serde(
+            rename = "strokeColor",
+            default,
+            skip_serializing_if = "Option::is_none"
+        )]
+        stroke_color: Option<String>,
         #[serde(rename = "strokeWidth")]
         stroke_width: i64,
         #[serde(rename = "transform")]
@@ -270,12 +358,26 @@ pub enum SchemaElementDto {
         constraints: Option<ConstraintsDto>,
         #[serde(rename = "fill", default, skip_serializing_if = "Option::is_none")]
         fill: Option<bool>,
+        #[serde(rename = "fillColor", default, skip_serializing_if = "Option::is_none")]
+        fill_color: Option<String>,
         #[serde(rename = "groupId", default, skip_serializing_if = "Option::is_none")]
         group_id: Option<String>,
         #[serde(rename = "id")]
         id: String,
         #[serde(rename = "locked", default, skip_serializing_if = "Option::is_none")]
         locked: Option<bool>,
+        #[serde(
+            rename = "opacityPermille",
+            default,
+            skip_serializing_if = "Option::is_none"
+        )]
+        opacity_permille: Option<i64>,
+        #[serde(
+            rename = "strokeColor",
+            default,
+            skip_serializing_if = "Option::is_none"
+        )]
+        stroke_color: Option<String>,
         #[serde(rename = "strokeWidth")]
         stroke_width: i64,
         #[serde(rename = "transform")]
@@ -295,12 +397,26 @@ pub enum SchemaElementDto {
         constraints: Option<ConstraintsDto>,
         #[serde(rename = "fill", default, skip_serializing_if = "Option::is_none")]
         fill: Option<bool>,
+        #[serde(rename = "fillColor", default, skip_serializing_if = "Option::is_none")]
+        fill_color: Option<String>,
         #[serde(rename = "groupId", default, skip_serializing_if = "Option::is_none")]
         group_id: Option<String>,
         #[serde(rename = "id")]
         id: String,
         #[serde(rename = "locked", default, skip_serializing_if = "Option::is_none")]
         locked: Option<bool>,
+        #[serde(
+            rename = "opacityPermille",
+            default,
+            skip_serializing_if = "Option::is_none"
+        )]
+        opacity_permille: Option<i64>,
+        #[serde(
+            rename = "strokeColor",
+            default,
+            skip_serializing_if = "Option::is_none"
+        )]
+        stroke_color: Option<String>,
         #[serde(rename = "strokeWidth")]
         stroke_width: i64,
         #[serde(rename = "transform")]
@@ -320,12 +436,26 @@ pub enum SchemaElementDto {
         constraints: Option<ConstraintsDto>,
         #[serde(rename = "fill", default, skip_serializing_if = "Option::is_none")]
         fill: Option<bool>,
+        #[serde(rename = "fillColor", default, skip_serializing_if = "Option::is_none")]
+        fill_color: Option<String>,
         #[serde(rename = "groupId", default, skip_serializing_if = "Option::is_none")]
         group_id: Option<String>,
         #[serde(rename = "id")]
         id: String,
         #[serde(rename = "locked", default, skip_serializing_if = "Option::is_none")]
         locked: Option<bool>,
+        #[serde(
+            rename = "opacityPermille",
+            default,
+            skip_serializing_if = "Option::is_none"
+        )]
+        opacity_permille: Option<i64>,
+        #[serde(
+            rename = "strokeColor",
+            default,
+            skip_serializing_if = "Option::is_none"
+        )]
+        stroke_color: Option<String>,
         #[serde(rename = "strokeWidth")]
         stroke_width: i64,
         #[serde(rename = "transform")]
@@ -337,6 +467,8 @@ pub enum SchemaElementDto {
     },
     #[serde(rename = "barcode")]
     Barcode {
+        #[serde(rename = "color", default, skip_serializing_if = "Option::is_none")]
+        color: Option<String>,
         #[serde(
             rename = "constraints",
             default,
@@ -357,6 +489,12 @@ pub enum SchemaElementDto {
         id: String,
         #[serde(rename = "locked", default, skip_serializing_if = "Option::is_none")]
         locked: Option<bool>,
+        #[serde(
+            rename = "opacityPermille",
+            default,
+            skip_serializing_if = "Option::is_none"
+        )]
+        opacity_permille: Option<i64>,
         #[serde(rename = "symbology")]
         symbology: serde_json::Value,
         #[serde(rename = "transform")]
@@ -368,6 +506,8 @@ pub enum SchemaElementDto {
     },
     #[serde(rename = "qr-code")]
     QrCode {
+        #[serde(rename = "color", default, skip_serializing_if = "Option::is_none")]
+        color: Option<String>,
         #[serde(
             rename = "constraints",
             default,
@@ -384,6 +524,12 @@ pub enum SchemaElementDto {
         id: String,
         #[serde(rename = "locked", default, skip_serializing_if = "Option::is_none")]
         locked: Option<bool>,
+        #[serde(
+            rename = "opacityPermille",
+            default,
+            skip_serializing_if = "Option::is_none"
+        )]
+        opacity_permille: Option<i64>,
         #[serde(rename = "quietZone", default, skip_serializing_if = "Option::is_none")]
         quiet_zone: Option<i64>,
         #[serde(rename = "transform")]
@@ -409,6 +555,12 @@ pub enum SchemaElementDto {
         id: String,
         #[serde(rename = "locked", default, skip_serializing_if = "Option::is_none")]
         locked: Option<bool>,
+        #[serde(
+            rename = "opacityPermille",
+            default,
+            skip_serializing_if = "Option::is_none"
+        )]
+        opacity_permille: Option<i64>,
         #[serde(rename = "transform")]
         transform: TransformDto,
         #[serde(rename = "visible", default, skip_serializing_if = "Option::is_none")]
@@ -419,7 +571,7 @@ pub enum SchemaElementDto {
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct MbLabelV4Dto {
+pub struct MbLabelV5Dto {
     #[serde(rename = "coordinateSystem")]
     pub coordinate_system: CoordinatesDto,
     #[serde(rename = "elements")]

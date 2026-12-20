@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 use crate::document::{
-    BarcodeSymbology, Bounds, Common, Document, Element, HorizontalAlign, TextOverflow,
+    BarcodeSymbology, Bounds, Common, Document, Element, FontStyle, HorizontalAlign, TextOverflow,
     VerticalAlign,
 };
 use crate::raster::{Dither, GrayRaster, MonoRaster};
@@ -13,6 +13,8 @@ use font8x8::{BASIC_FONTS, UnicodeFonts};
 use qrcode::{EcLevel, QrCode};
 use serde::Serialize;
 use thiserror::Error;
+
+mod runs;
 
 #[derive(Debug, Error)]
 pub enum RenderError {
@@ -138,7 +140,13 @@ pub fn render_with_limits(
     let mut budget = RenderBudget::new(limits.max_total_pixels);
     budget.add(canvas_pixels)?;
     budget.add(canvas_pixels)?;
-    let mut canvas = GrayRaster::try_new(width, height, 255, options.max_pixels)
+    let paper = doc
+        .media
+        .background
+        .as_deref()
+        .and_then(crate::document::parse_hex_colour)
+        .map_or(255, crate::resources::rec709_luma);
+    let mut canvas = GrayRaster::try_new(width, height, paper, options.max_pixels)
         .map_err(|_| RenderError::TooLarge)?;
     let mut elements: Vec<_> = doc.elements.iter().collect();
     elements.sort_by_key(|e| common(e).z_order);
@@ -226,7 +234,7 @@ pub fn measure_with_limits(
             let mut layer = GrayRaster::try_new(width, height, 255, limits.max_canvas_pixels)
                 .map_err(|_| RenderError::TooLarge)?;
             let mut budget = RenderBudget::new(limits.max_total_pixels);
-            draw(
+            draw_with(
                 &mut layer,
                 element,
                 doc.media.dpi,
@@ -234,6 +242,7 @@ pub fn measure_with_limits(
                 zone_id.as_deref(),
                 limits,
                 &mut budget,
+                Mode::Mask,
             )?;
             if let Some(bounds) = gray_ink_bounds(&layer, doc.media.dpi) {
                 let source_id = common(element).id.clone();
@@ -309,17 +318,52 @@ fn auto_height_dots(
     doc: &Document,
     limits: &ProcessingLimits,
 ) -> Result<Option<i32>, RenderError> {
+    if let Element::Text {
+        runs: Some(runs),
+        overflow: TextOverflow::AutoHeight,
+        horizontal_align,
+        vertical_align,
+        line_height_permille,
+        ..
+    } = element
+    {
+        let layout = TextLayout {
+            x: placement.x,
+            y: placement.y,
+            w: placement.w,
+            h: placement.h,
+            size: 1,
+            horizontal: *horizontal_align,
+            vertical: *vertical_align,
+            overflow: TextOverflow::AutoHeight,
+            spacing: 0,
+            line_height_permille: line_height_permille.map(|permille| permille as i32),
+            ink: Ink::BLACK,
+            italic: false,
+            underline: false,
+        };
+        let height = runs::height(layout, &text_defaults(element), runs, doc, limits)?;
+        return Ok(Some(height.max(placement.h)));
+    }
     let Element::Text {
         text,
         font_resource,
         font_size,
         overflow: TextOverflow::AutoHeight,
+        letter_spacing,
+        line_height_permille,
         ..
     } = element
     else {
         return Ok(None);
     };
     let size = micrometres_to_dots(*font_size, doc.media.dpi).max(8) as i32;
+    let spacing = micrometres_to_dots(letter_spacing.unwrap_or(0), doc.media.dpi) as i32;
+    // Same line boxes as drawing: CSS boxes of `pitch` with a line height, stacked em boxes without.
+    let height = |count: i32, line_size: i32| match line_height_permille {
+        Some(permille) => count * (line_size * *permille as i32 / 1000).max(1),
+        None => count * line_size,
+    };
     let lines = if let Some(id) = font_resource {
         let resource = doc
             .resources
@@ -334,10 +378,17 @@ fn auto_height_dots(
         )?;
         let face = rustybuzz::Face::from_slice(&bytes, 0)
             .ok_or_else(|| RenderError::Font("cannot parse OpenType face".into()))?;
-        embedded_wrap(&face, text, size, placement.w).len() as i32 * size
+        height(
+            embedded_wrap(&face, text, size, placement.w, spacing).len() as i32,
+            size,
+        )
     } else {
         let scale = (size / 8).max(1);
-        wrap(text, (placement.w / (8 * scale)).max(1) as usize).len() as i32 * 8 * scale
+        let cell = (8 * scale + spacing).max(1);
+        height(
+            wrap(text, (placement.w / cell).max(1) as usize).len() as i32,
+            8 * scale,
+        )
     };
     Ok(Some(lines.max(placement.h)))
 }
@@ -718,23 +769,235 @@ fn draw(
     limits: &ProcessingLimits,
     budget: &mut RenderBudget,
 ) -> Result<(), RenderError> {
+    draw_with(c, e, dpi, doc, zone_override, limits, budget, Mode::Print)
+}
+/// `Print` draws each part in its colour and opacity. `Mask` draws everything solid black and
+/// opaque, so measurement sees where ink lands even for white or translucent elements.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    Print,
+    Mask,
+}
+#[allow(clippy::too_many_arguments)]
+fn draw_with(
+    c: &mut GrayRaster,
+    e: &Element,
+    dpi: u16,
+    doc: &Document,
+    zone_override: Option<&str>,
+    limits: &ProcessingLimits,
+    budget: &mut RenderBudget,
+    mode: Mode,
+) -> Result<(), RenderError> {
     if matches!(e, Element::Group { .. }) {
         return Ok(());
     }
     let placement = placement_px(common(e), dpi, doc, zone_override);
-    if placement.rotation_millidegrees == 0 {
-        return draw_at(c, e, dpi, doc, placement, limits, budget);
+    let opacity = match mode {
+        Mode::Print => effective_opacity(e, doc),
+        Mode::Mask => 1000,
+    };
+    if opacity == 0 {
+        return Ok(());
     }
-    let pixels = u64::from(c.width)
-        .checked_mul(u64::from(c.height))
-        .ok_or(RenderError::TooLarge)?;
-    budget.add(pixels)?;
-    let mut layer = GrayRaster::try_new(c.width, c.height, 255, limits.max_canvas_pixels)
-        .map_err(|_| RenderError::TooLarge)?;
-    draw_at(&mut layer, e, dpi, doc, placement, limits, budget)?;
-    rotate_layer(c, &layer, placement);
+    // A translucent element is drawn opaque, then blended with what was underneath, so
+    // overlapping strokes and glyphs do not darken where they cross.
+    let before = if opacity < 1000 {
+        budget.add(u64::from(c.width) * u64::from(c.height))?;
+        Some(c.clone())
+    } else {
+        None
+    };
+    for (part, ink) in parts(e) {
+        let ink = match mode {
+            Mode::Print => ink,
+            Mode::Mask => ink.map(|_| Ink::BLACK),
+        };
+        if placement.rotation_millidegrees == 0 {
+            draw_at(c, e, dpi, doc, placement, limits, budget, part, ink)?;
+            continue;
+        }
+        let pixels = u64::from(c.width)
+            .checked_mul(u64::from(c.height))
+            .ok_or(RenderError::TooLarge)?;
+        budget.add(pixels)?;
+        let mut layer = GrayRaster::try_new(c.width, c.height, 255, limits.max_canvas_pixels)
+            .map_err(|_| RenderError::TooLarge)?;
+        // Inked parts go onto the layer as a black coverage mask and take their colour when
+        // the layer is turned onto the canvas, so white ink survives the trip.
+        draw_at(
+            &mut layer,
+            e,
+            dpi,
+            doc,
+            placement,
+            limits,
+            budget,
+            part,
+            ink.map(|_| Ink::BLACK),
+        )?;
+        rotate_layer(c, &layer, placement, ink);
+    }
+    if let Some(before) = before {
+        blend_back(c, &before, opacity);
+    }
     Ok(())
 }
+/// What a text element's runs fall back to. Only called for text.
+fn text_defaults(e: &Element) -> runs::Defaults<'_> {
+    let Element::Text {
+        font_resource,
+        font_size,
+        color,
+        font_style,
+        underline,
+        letter_spacing,
+        ..
+    } = e
+    else {
+        unreachable!("text_defaults is only called for text elements")
+    };
+    runs::Defaults {
+        font_resource: font_resource.as_ref(),
+        font_size: *font_size,
+        color: color.as_ref(),
+        italic: *font_style == Some(FontStyle::Italic),
+        underline: *underline == Some(true),
+        letter_spacing: letter_spacing.unwrap_or(0),
+    }
+}
+/// The grey an inked part prints at. Pictures carry their own greys and have no ink.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Ink {
+    level: u8,
+}
+impl Ink {
+    const BLACK: Self = Self { level: 0 };
+    fn from_colour(colour: Option<&String>) -> Self {
+        colour
+            .and_then(|value| crate::document::parse_hex_colour(value))
+            .map_or(Self::BLACK, |rgb| Self {
+                level: crate::resources::rec709_luma(rgb),
+            })
+    }
+    /// Barcodes and QR codes must not be dithered: a speckled bar or module may not scan. A dark
+    /// colour prints solid black and a light one (from mid-grey up) not at all.
+    fn machine_readable(colour: Option<&String>) -> Self {
+        Self {
+            level: if Self::from_colour(colour).level < 128 {
+                0
+            } else {
+                255
+            },
+        }
+    }
+}
+/// Which piece of an element a drawing pass paints; shapes paint their fill and outline separately
+/// so each can have its own colour.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Part {
+    Whole,
+    Fill,
+    Outline,
+    /// The runs of a text element that print in this ink.
+    Text(Ink),
+}
+fn parts(e: &Element) -> Vec<(Part, Option<Ink>)> {
+    match e {
+        Element::Rectangle {
+            fill,
+            fill_color,
+            stroke_color,
+            stroke_width,
+            ..
+        }
+        | Element::Ellipse {
+            fill,
+            fill_color,
+            stroke_color,
+            stroke_width,
+            ..
+        }
+        | Element::Triangle {
+            fill,
+            fill_color,
+            stroke_color,
+            stroke_width,
+            ..
+        } => {
+            let mut parts = Vec::new();
+            if *fill {
+                parts.push((Part::Fill, Some(Ink::from_colour(fill_color.as_ref()))));
+            }
+            // v4 drew a filled shape without its outline; v5 adds one when it names a colour.
+            if (!*fill || stroke_color.is_some()) && *stroke_width > 0 {
+                parts.push((Part::Outline, Some(Ink::from_colour(stroke_color.as_ref()))));
+            }
+            parts
+        }
+        Element::Line { stroke_color, .. } => {
+            vec![(Part::Whole, Some(Ink::from_colour(stroke_color.as_ref())))]
+        }
+        Element::Text {
+            runs: Some(runs), ..
+        } => runs::inks(&text_defaults(e), runs)
+            .into_iter()
+            .map(|ink| (Part::Text(ink), Some(ink)))
+            .collect(),
+        Element::Text { color, .. } => {
+            vec![(Part::Whole, Some(Ink::from_colour(color.as_ref())))]
+        }
+        Element::Barcode { color, .. } | Element::QrCode { color, .. } => {
+            vec![(Part::Whole, Some(Ink::machine_readable(color.as_ref())))]
+        }
+        Element::Image { .. } | Element::Svg { .. } => vec![(Part::Whole, None)],
+        Element::Group { .. } => vec![],
+    }
+}
+/// An element's opacity times its enclosing groups', in thousandths.
+fn effective_opacity(e: &Element, doc: &Document) -> u32 {
+    let mut opacity = u32::from(common(e).opacity_permille.unwrap_or(1000).min(1000));
+    let mut group = common(e).group_id.as_deref();
+    let mut depth = 0;
+    while let (Some(id), true) = (group, depth < 32) {
+        let Some(parent) = doc.elements.iter().find(|item| common(item).id == id) else {
+            break;
+        };
+        opacity =
+            opacity * u32::from(common(parent).opacity_permille.unwrap_or(1000).min(1000)) / 1000;
+        group = common(parent).group_id.as_deref();
+        depth += 1;
+    }
+    opacity
+}
+/// Mixes the freshly drawn canvas with its earlier state: `before + (after - before) * opacity`.
+fn blend_back(canvas: &mut GrayRaster, before: &GrayRaster, opacity: u32) {
+    for (after, &under) in canvas.pixels.iter_mut().zip(&before.pixels) {
+        if *after != under {
+            let delta = i32::from(*after) - i32::from(under);
+            *after =
+                (i32::from(under) + (delta * opacity as i32 + delta.signum() * 500) / 1000) as u8;
+        }
+    }
+}
+/// Lays an inked pixel over the canvas: full coverage replaces it with the ink's grey,
+/// partial coverage (glyph edges) mixes towards it.
+fn paint(c: &mut GrayRaster, x: i32, y: i32, ink: Ink, coverage: u8) {
+    if x >= 0 && y >= 0 && (x as u32) < c.width && (y as u32) < c.height {
+        let pixel = &mut c.pixels[(y as u32 * c.width + x as u32) as usize];
+        *pixel = mix(*pixel, ink.level, coverage);
+    }
+}
+fn mix(under: u8, level: u8, coverage: u8) -> u8 {
+    if coverage == 255 {
+        return level;
+    }
+    let under = u32::from(under);
+    let level = u32::from(level);
+    let coverage = u32::from(coverage);
+    ((under * (255 - coverage) + level * coverage + 127) / 255) as u8
+}
+#[allow(clippy::too_many_arguments)]
 fn draw_at(
     c: &mut GrayRaster,
     e: &Element,
@@ -743,8 +1006,12 @@ fn draw_at(
     placement: Placement,
     limits: &ProcessingLimits,
     budget: &mut RenderBudget,
+    part: Part,
+    ink: Option<Ink>,
 ) -> Result<(), RenderError> {
     let Placement { x, y, w, h, .. } = placement;
+    let ink = ink.unwrap_or(Ink::BLACK);
+    let filled = part == Part::Fill;
     match e {
         Element::Line { stroke_width, .. } => line(
             c,
@@ -753,39 +1020,37 @@ fn draw_at(
             x + w - 1,
             y + h - 1,
             micrometres_to_dots(*stroke_width, dpi).max(1) as i32,
+            ink,
         ),
-        Element::Rectangle {
-            stroke_width, fill, ..
-        } => rect(
+        Element::Rectangle { stroke_width, .. } => rect(
             c,
             x,
             y,
             w,
             h,
-            *fill,
+            filled,
             micrometres_to_dots(*stroke_width, dpi).max(1) as i32,
+            ink,
         ),
-        Element::Ellipse {
-            stroke_width, fill, ..
-        } => ellipse(
+        Element::Ellipse { stroke_width, .. } => ellipse(
             c,
             x,
             y,
             w,
             h,
-            *fill,
+            filled,
             micrometres_to_dots(*stroke_width, dpi).max(1) as i32,
+            ink,
         ),
-        Element::Triangle {
-            stroke_width, fill, ..
-        } => triangle(
+        Element::Triangle { stroke_width, .. } => triangle(
             c,
             x,
             y,
             w,
             h,
-            *fill,
+            filled,
             micrometres_to_dots(*stroke_width, dpi).max(1) as i32,
+            ink,
         ),
         Element::Text {
             text: value,
@@ -794,6 +1059,11 @@ fn draw_at(
             horizontal_align,
             vertical_align,
             overflow,
+            letter_spacing,
+            line_height_permille,
+            font_style,
+            underline,
+            runs,
             ..
         } => {
             let layout = TextLayout {
@@ -805,8 +1075,19 @@ fn draw_at(
                 horizontal: *horizontal_align,
                 vertical: *vertical_align,
                 overflow: *overflow,
+                spacing: micrometres_to_dots(letter_spacing.unwrap_or(0), dpi) as i32,
+                line_height_permille: line_height_permille.map(|permille| permille as i32),
+                ink,
+                italic: *font_style == Some(FontStyle::Italic),
+                underline: *underline == Some(true),
             };
-            if let Some(id) = font_resource {
+            if let Some(runs) = runs {
+                let only = match part {
+                    Part::Text(only) => Some(only),
+                    _ => None,
+                };
+                runs::draw(c, layout, &text_defaults(e), runs, doc, limits, only, ink)?
+            } else if let Some(id) = font_resource {
                 let resource = doc
                     .resources
                     .iter()
@@ -837,6 +1118,7 @@ fn draw_at(
                 h,
                 symbology: *symbology,
                 human_readable: *human_readable,
+                ink,
             },
             data,
         )?,
@@ -845,7 +1127,7 @@ fn draw_at(
             error_correction,
             quiet_zone,
             ..
-        } => qr(c, x, y, w, h, data, *error_correction, *quiet_zone)?,
+        } => qr(c, x, y, w, h, data, *error_correction, *quiet_zone, ink)?,
         Element::Image { resource, crop, .. } => {
             let item = doc
                 .resources
@@ -906,7 +1188,15 @@ fn draw_at(
     }
     Ok(())
 }
-fn rotate_layer(canvas: &mut GrayRaster, layer: &GrayRaster, placement: Placement) {
+/// Turns a layer drawn at the element's unrotated placement onto the canvas. With an ink the
+/// layer is a black coverage mask that takes the ink's grey; without one (pictures) it holds the
+/// picture's own greys. Black ink and pictures keep the v4 darken-only merge, so v4 output is unchanged.
+fn rotate_layer(
+    canvas: &mut GrayRaster,
+    layer: &GrayRaster,
+    placement: Placement,
+    ink: Option<Ink>,
+) {
     let angle = placement.rotation_millidegrees;
     let (cos, sin) = fixed_trig(angle);
     let cx2 = i64::from(2 * placement.x + placement.w - 1);
@@ -939,7 +1229,12 @@ fn rotate_layer(canvas: &mut GrayRaster, layer: &GrayRaster, placement: Placemen
                 let source = layer.pixels[sy as usize * layer.width as usize + sx as usize];
                 if source < 255 {
                     let target = dy as usize * canvas.width as usize + dx as usize;
-                    canvas.pixels[target] = canvas.pixels[target].min(source);
+                    canvas.pixels[target] = match ink {
+                        Some(ink) if ink != Ink::BLACK => {
+                            mix(canvas.pixels[target], ink.level, 255 - source)
+                        }
+                        _ => canvas.pixels[target].min(source),
+                    };
                 }
             }
         }
@@ -1045,7 +1340,7 @@ fn set(c: &mut GrayRaster, x: i32, y: i32, v: u8) {
         c.pixels[(y as u32 * c.width + x as u32) as usize] = v
     }
 }
-fn line(c: &mut GrayRaster, mut x0: i32, mut y0: i32, x1: i32, y1: i32, t: i32) {
+fn line(c: &mut GrayRaster, mut x0: i32, mut y0: i32, x1: i32, y1: i32, t: i32, ink: Ink) {
     let dx = (x1 - x0).abs();
     let sx = if x0 < x1 { 1 } else { -1 };
     let dy = -(y1 - y0).abs();
@@ -1054,7 +1349,7 @@ fn line(c: &mut GrayRaster, mut x0: i32, mut y0: i32, x1: i32, y1: i32, t: i32) 
     loop {
         for yy in -(t / 2)..=(t / 2) {
             for xx in -(t / 2)..=(t / 2) {
-                set(c, x0 + xx, y0 + yy, 0)
+                paint(c, x0 + xx, y0 + yy, ink, 255)
             }
         }
         if x0 == x1 && y0 == y1 {
@@ -1071,23 +1366,25 @@ fn line(c: &mut GrayRaster, mut x0: i32, mut y0: i32, x1: i32, y1: i32, t: i32) 
         }
     }
 }
-fn rect(c: &mut GrayRaster, x: i32, y: i32, w: i32, h: i32, fill: bool, t: i32) {
+#[allow(clippy::too_many_arguments)]
+fn rect(c: &mut GrayRaster, x: i32, y: i32, w: i32, h: i32, fill: bool, t: i32, ink: Ink) {
     if fill {
         for yy in y..y + h {
             for xx in x..x + w {
-                set(c, xx, yy, 0)
+                paint(c, xx, yy, ink, 255)
             }
         }
     } else {
         for i in 0..t {
-            line(c, x, y + i, x + w - 1, y + i, 1);
-            line(c, x, y + h - 1 - i, x + w - 1, y + h - 1 - i, 1);
-            line(c, x + i, y, x + i, y + h - 1, 1);
-            line(c, x + w - 1 - i, y, x + w - 1 - i, y + h - 1, 1)
+            line(c, x, y + i, x + w - 1, y + i, 1, ink);
+            line(c, x, y + h - 1 - i, x + w - 1, y + h - 1 - i, 1, ink);
+            line(c, x + i, y, x + i, y + h - 1, 1, ink);
+            line(c, x + w - 1 - i, y, x + w - 1 - i, y + h - 1, 1, ink)
         }
     }
 }
-fn ellipse(c: &mut GrayRaster, x: i32, y: i32, w: i32, h: i32, fill: bool, t: i32) {
+#[allow(clippy::too_many_arguments)]
+fn ellipse(c: &mut GrayRaster, x: i32, y: i32, w: i32, h: i32, fill: bool, t: i32, ink: Ink) {
     let rx = w as i64;
     let ry = h as i64;
     let cx = 2 * x as i64 + w as i64 - 1;
@@ -1100,12 +1397,13 @@ fn ellipse(c: &mut GrayRaster, x: i32, y: i32, w: i32, h: i32, fill: bool, t: i3
             let lhs = dx * dx * ry * ry + dy * dy * rx * rx;
             let rhs = rx * rx * ry * ry;
             if lhs <= rhs && (fill || rhs - lhs <= edge * (rx * ry).max(1)) {
-                set(c, xx, yy, 0)
+                paint(c, xx, yy, ink, 255)
             }
         }
     }
 }
-fn triangle(c: &mut GrayRaster, x: i32, y: i32, w: i32, h: i32, fill: bool, t: i32) {
+#[allow(clippy::too_many_arguments)]
+fn triangle(c: &mut GrayRaster, x: i32, y: i32, w: i32, h: i32, fill: bool, t: i32, ink: Ink) {
     let a = (x + w / 2, y);
     let b = (x, y + h - 1);
     let d = (x + w - 1, y + h - 1);
@@ -1114,13 +1412,13 @@ fn triangle(c: &mut GrayRaster, x: i32, y: i32, w: i32, h: i32, fill: bool, t: i
             let rel = yy - y;
             let half = (rel * w / 2) / h.max(1);
             for xx in a.0 - half..=a.0 + half {
-                set(c, xx, yy, 0)
+                paint(c, xx, yy, ink, 255)
             }
         }
     } else {
-        line(c, a.0, a.1, b.0, b.1, t);
-        line(c, b.0, b.1, d.0, d.1, t);
-        line(c, d.0, d.1, a.0, a.1, t)
+        line(c, a.0, a.1, b.0, b.1, t, ink);
+        line(c, b.0, b.1, d.0, d.1, t, ink);
+        line(c, d.0, d.1, a.0, a.1, t, ink)
     }
 }
 #[derive(Clone, Copy)]
@@ -1133,6 +1431,43 @@ struct TextLayout {
     horizontal: HorizontalAlign,
     vertical: VerticalAlign,
     overflow: TextOverflow,
+    /// Extra advance after every glyph, in dots.
+    spacing: i32,
+    /// Baseline-to-baseline distance as thousandths of `size`. With one, lines are CSS line
+    /// boxes, the glyphs centred on the font's ascent and descent; without (every v4 document),
+    /// lines are stacked em boxes with the baseline at their bottom, as v4 always printed.
+    line_height_permille: Option<i32>,
+    ink: Ink,
+    /// Slant the glyphs (a face that is already italic is never slanted again).
+    italic: bool,
+    underline: bool,
+}
+/// Synthetic italic shears glyphs by 12 degrees, as browsers do: tan(12°) ≈ 0.213.
+const SLANT_PERMILLE: i32 = 213;
+fn slant(italic: bool, baseline: i32, y: i32) -> i32 {
+    if italic {
+        (baseline - y) * SLANT_PERMILLE / 1000
+    } else {
+        0
+    }
+}
+impl TextLayout {
+    /// Baseline-to-baseline distance in dots for the current size.
+    fn pitch(&self) -> i32 {
+        match self.line_height_permille {
+            Some(permille) => (self.size * permille / 1000).max(1),
+            None => self.size.max(1),
+        }
+    }
+}
+/// A clipped box keeps every line whose baseline lies inside it (at least one), as v4 did;
+/// the box then clips what hangs below, such as the last line's descenders.
+fn lines_with_baseline_inside(height: i32, baseline: i32, pitch: i32) -> usize {
+    if height < baseline {
+        1
+    } else {
+        ((height - baseline) / pitch.max(1) + 1) as usize
+    }
 }
 /// WOFF and WOFF2 are containers around an sfnt font; shaping and rasterising read the sfnt itself,
 /// so a web face is unwrapped here rather than rejected as unparseable.
@@ -1161,9 +1496,11 @@ fn text_embedded(
         .ok_or_else(|| RenderError::Font("cannot parse OpenType face".into()))?;
     let font = fontdue::Font::from_bytes(bytes, fontdue::FontSettings::default())
         .map_err(|e| RenderError::Font(e.to_string()))?;
+    layout.italic = layout.italic && !face.is_italic();
     if matches!(layout.overflow, TextOverflow::ShrinkToFit) {
         while layout.size > 1
-            && (embedded_advance(&face, s, layout.size) > layout.w || layout.size > layout.h)
+            && (embedded_advance(&face, s, layout.size, layout.spacing) > layout.w
+                || layout.size > layout.h)
         {
             layout.size -= 1;
         }
@@ -1172,14 +1509,27 @@ fn text_embedded(
         layout.overflow,
         TextOverflow::WordWrap | TextOverflow::AutoHeight
     ) {
-        embedded_wrap(&face, s, layout.size, layout.w)
+        embedded_wrap(&face, s, layout.size, layout.w, layout.spacing)
     } else {
         vec![s.to_owned()]
     };
+    let pitch = layout.pitch();
+    // Where the first baseline sits below the top of its line.
+    let baseline = match layout.line_height_permille {
+        None => layout.size,
+        Some(_) => {
+            // CSS centres the font's ascent plus descent in the line box (half-leading).
+            let units = i64::from(face.units_per_em().max(1));
+            let size = i64::from(layout.size);
+            let ascent = (i64::from(face.ascender()) * size / units) as i32;
+            let descent = (-i64::from(face.descender()) * size / units) as i32;
+            (pitch - ascent - descent) / 2 + ascent
+        }
+    };
     if !matches!(layout.overflow, TextOverflow::AutoHeight) {
-        lines.truncate((layout.h / layout.size.max(1)).max(1) as usize);
+        lines.truncate(lines_with_baseline_inside(layout.h, baseline, pitch));
     }
-    let total_height = lines.len() as i32 * layout.size;
+    let total_height = lines.len() as i32 * pitch;
     let top = match layout.vertical {
         VerticalAlign::Top => layout.y,
         VerticalAlign::Middle => layout.y + (layout.h - total_height) / 2,
@@ -1192,12 +1542,12 @@ fn text_embedded(
             &face,
             &font,
             line,
-            top + line_index as i32 * layout.size + layout.size,
+            top + line_index as i32 * pitch + baseline,
         );
     }
     Ok(())
 }
-fn embedded_advance(face: &rustybuzz::Face<'_>, text: &str, size: i32) -> i32 {
+fn embedded_advance(face: &rustybuzz::Face<'_>, text: &str, size: i32, spacing: i32) -> i32 {
     let mut buffer = rustybuzz::UnicodeBuffer::new();
     buffer.push_str(text);
     let shaped = rustybuzz::shape(face, &[], buffer);
@@ -1206,12 +1556,20 @@ fn embedded_advance(face: &rustybuzz::Face<'_>, text: &str, size: i32) -> i32 {
         .iter()
         .map(|position| i64::from(position.x_advance))
         .sum();
+    // Letter spacing follows every glyph, the last included, as CSS lays it out.
     round_ratio(
         i128::from(advance) * i128::from(size),
         i128::from(face.units_per_em()),
     ) as i32
+        + spacing * shaped.len() as i32
 }
-fn embedded_wrap(face: &rustybuzz::Face<'_>, text: &str, size: i32, width: i32) -> Vec<String> {
+fn embedded_wrap(
+    face: &rustybuzz::Face<'_>,
+    text: &str,
+    size: i32,
+    width: i32,
+    spacing: i32,
+) -> Vec<String> {
     let mut lines = Vec::new();
     for paragraph in text.split('\n') {
         let mut line = String::new();
@@ -1221,7 +1579,7 @@ fn embedded_wrap(face: &rustybuzz::Face<'_>, text: &str, size: i32, width: i32) 
             } else {
                 format!("{line} {word}")
             };
-            if embedded_advance(face, &candidate, size) <= width {
+            if embedded_advance(face, &candidate, size, spacing) <= width {
                 line = candidate;
                 continue;
             }
@@ -1230,7 +1588,7 @@ fn embedded_wrap(face: &rustybuzz::Face<'_>, text: &str, size: i32, width: i32) 
             }
             for character in word.chars() {
                 let candidate = format!("{line}{character}");
-                if !line.is_empty() && embedded_advance(face, &candidate, size) > width {
+                if !line.is_empty() && embedded_advance(face, &candidate, size, spacing) > width {
                     lines.push(std::mem::take(&mut line));
                 }
                 line.push(character);
@@ -1255,8 +1613,9 @@ fn draw_embedded_line(
     let mut buffer = rustybuzz::UnicodeBuffer::new();
     buffer.push_str(text);
     let shaped = rustybuzz::shape(face, &[], buffer);
-    let advance = embedded_advance(face, text, layout.size);
+    let advance = embedded_advance(face, text, layout.size, layout.spacing);
     let mut pen_units = 0i64;
+    let mut pen_spacing = 0i32;
     let origin = match layout.horizontal {
         HorizontalAlign::Left => layout.x,
         HorizontalAlign::Center => layout.x + (layout.w - advance) / 2,
@@ -1270,13 +1629,14 @@ fn draw_embedded_line(
             ) as i32
         };
         let (metrics, bitmap) = font.rasterize_indexed(info.glyph_id as u16, layout.size as f32);
-        let gx = origin + scale(pen_units + i64::from(position.x_offset)) + metrics.xmin;
+        let gx =
+            origin + pen_spacing + scale(pen_units + i64::from(position.x_offset)) + metrics.xmin;
         let gy =
             baseline - scale(i64::from(position.y_offset)) - metrics.height as i32 - metrics.ymin;
         for yy in 0..metrics.height {
             for xx in 0..metrics.width {
-                let px = gx + xx as i32;
                 let py = gy + yy as i32;
+                let px = gx + xx as i32 + slant(layout.italic, baseline, py);
                 if px >= layout.x
                     && px < layout.x + layout.w
                     && py >= layout.y
@@ -1285,12 +1645,58 @@ fn draw_embedded_line(
                 {
                     let alpha = bitmap[yy * metrics.width + xx];
                     if alpha > 0 {
-                        set(canvas, px, py, 255 - alpha)
+                        paint(canvas, px, py, layout.ink, alpha)
                     }
                 }
             }
         }
         pen_units += i64::from(position.x_advance);
+        pen_spacing += layout.spacing;
+    }
+    if layout.underline {
+        // The font's own underline (`post` table): top edge below the baseline, and thickness.
+        let units = i64::from(face.units_per_em().max(1));
+        let (position, thickness) = face
+            .underline_metrics()
+            .map_or((-units / 10, units / 20), |m| {
+                (i64::from(m.position), i64::from(m.thickness))
+            });
+        let scale = |value: i64| {
+            round_ratio(
+                i128::from(value) * i128::from(layout.size),
+                i128::from(units),
+            ) as i32
+        };
+        let top = baseline - scale(position);
+        underline_rule(
+            canvas,
+            layout,
+            origin,
+            advance,
+            top,
+            scale(thickness).max(1),
+        );
+    }
+}
+/// Paints an underline of `thickness` rows from `top`, clipped to the text box like the glyphs.
+fn underline_rule(
+    c: &mut GrayRaster,
+    layout: TextLayout,
+    x: i32,
+    width: i32,
+    top: i32,
+    thickness: i32,
+) {
+    for py in top..top + thickness {
+        for px in x..x + width {
+            if px >= layout.x
+                && px < layout.x + layout.w
+                && py >= layout.y
+                && (matches!(layout.overflow, TextOverflow::AutoHeight) || py < layout.y + layout.h)
+            {
+                paint(c, px, py, layout.ink, 255)
+            }
+        }
     }
 }
 fn text(c: &mut GrayRaster, layout: TextLayout, s: &str) {
@@ -1303,6 +1709,11 @@ fn text(c: &mut GrayRaster, layout: TextLayout, s: &str) {
         horizontal: ha,
         vertical: va,
         overflow,
+        spacing,
+        line_height_permille,
+        ink,
+        italic,
+        underline,
     } = layout;
     let mut scale = (size / 8).max(1);
     if matches!(overflow, TextOverflow::ShrinkToFit) {
@@ -1310,7 +1721,14 @@ fn text(c: &mut GrayRaster, layout: TextLayout, s: &str) {
             scale -= 1
         }
     }
-    let max_chars = (w / (8 * scale)).max(1) as usize;
+    // Each character cell is the 8x8 glyph scaled, plus any letter spacing.
+    let cell = (8 * scale + spacing).max(1);
+    let glyph = 8 * scale;
+    let pitch = match line_height_permille {
+        Some(permille) => (glyph * permille / 1000).max(1),
+        None => glyph,
+    };
+    let max_chars = (w / cell).max(1) as usize;
     let mut lines = if matches!(overflow, TextOverflow::WordWrap | TextOverflow::AutoHeight) {
         wrap(s, max_chars)
     } else {
@@ -1319,25 +1737,30 @@ fn text(c: &mut GrayRaster, layout: TextLayout, s: &str) {
     let max_lines = if matches!(overflow, TextOverflow::AutoHeight) {
         usize::MAX
     } else {
-        (h / (8 * scale)).max(1) as usize
+        lines_with_baseline_inside(h, (pitch - glyph) / 2 + glyph, pitch)
     };
     lines.truncate(max_lines);
-    let total = lines.len() as i32 * 8 * scale;
-    let mut cy = match va {
-        VerticalAlign::Top => y,
-        VerticalAlign::Middle => y + (h - total) / 2,
-        VerticalAlign::Bottom => y + h - total,
-    };
+    let total = lines.len() as i32 * pitch;
+    // The glyph cell sits in the middle of its line box.
+    let mut cy = (pitch - glyph) / 2
+        + match va {
+            VerticalAlign::Top => y,
+            VerticalAlign::Middle => y + (h - total) / 2,
+            VerticalAlign::Bottom => y + h - total,
+        };
     for line_text in lines {
-        let line_width = line_text.chars().count() as i32 * 8 * scale;
+        let line_width = line_text.chars().count() as i32 * cell;
         let mut cx = match ha {
             HorizontalAlign::Left => x,
             HorizontalAlign::Center => x + (w - line_width) / 2,
             HorizontalAlign::Right => x + w - line_width,
         };
+        let line_start = cx;
+        // The 8x8 cell has no descender: its bottom is the baseline.
+        let baseline = cy + glyph;
         for ch in line_text.chars() {
             let Some(g) = BASIC_FONTS.get(ch) else {
-                cx += 8 * scale;
+                cx += cell;
                 continue;
             };
             for (row, bits) in g.iter().enumerate() {
@@ -1345,23 +1768,26 @@ fn text(c: &mut GrayRaster, layout: TextLayout, s: &str) {
                     if bits & (1 << col) != 0 {
                         for yy in 0..scale {
                             for xx in 0..scale {
-                                let px = cx + col * scale + xx;
                                 let py = cy + row as i32 * scale + yy;
+                                let px = cx + col * scale + xx + slant(italic, baseline, py);
                                 if px >= x
                                     && px < x + w
                                     && py >= y
                                     && (matches!(overflow, TextOverflow::AutoHeight) || py < y + h)
                                 {
-                                    set(c, px, py, 0)
+                                    paint(c, px, py, ink, 255)
                                 }
                             }
                         }
                     }
                 }
             }
-            cx += 8 * scale
+            cx += cell
         }
-        cy += 8 * scale
+        if underline {
+            underline_rule(c, layout, line_start, line_width, baseline, scale);
+        }
+        cy += pitch
     }
 }
 fn wrap(s: &str, max: usize) -> Vec<String> {
@@ -1395,6 +1821,7 @@ struct BarcodeLayout {
     h: i32,
     symbology: BarcodeSymbology,
     human_readable: bool,
+    ink: Ink,
 }
 fn barcode(c: &mut GrayRaster, layout: BarcodeLayout, data: &str) -> Result<(), RenderError> {
     let BarcodeLayout {
@@ -1404,6 +1831,7 @@ fn barcode(c: &mut GrayRaster, layout: BarcodeLayout, data: &str) -> Result<(), 
         h,
         symbology: s,
         human_readable,
+        ink,
     } = layout;
     let bits = match s {
         BarcodeSymbology::Code39 => code39(data)?,
@@ -1422,7 +1850,16 @@ fn barcode(c: &mut GrayRaster, layout: BarcodeLayout, data: &str) -> Result<(), 
     let bar_height = if human_readable { (h - 10).max(1) } else { h };
     for (i, b) in bits.into_iter().enumerate() {
         if b {
-            rect(c, start + i as i32 * module, y, module, bar_height, true, 1)
+            rect(
+                c,
+                start + i as i32 * module,
+                y,
+                module,
+                bar_height,
+                true,
+                1,
+                ink,
+            )
         }
     }
     if human_readable {
@@ -1437,6 +1874,11 @@ fn barcode(c: &mut GrayRaster, layout: BarcodeLayout, data: &str) -> Result<(), 
                 horizontal: HorizontalAlign::Center,
                 vertical: VerticalAlign::Bottom,
                 overflow: TextOverflow::ShrinkToFit,
+                spacing: 0,
+                line_height_permille: None,
+                ink,
+                italic: false,
+                underline: false,
             },
             data,
         )
@@ -1519,6 +1961,7 @@ fn ean(data: &str, len: usize) -> Result<Vec<bool>, RenderError> {
     s.push_str("101");
     Ok(s.bytes().map(|b| b == b'1').collect())
 }
+#[allow(clippy::too_many_arguments)]
 fn qr(
     c: &mut GrayRaster,
     x: i32,
@@ -1528,6 +1971,7 @@ fn qr(
     data: &str,
     level: crate::document::QrCorrection,
     quiet_zone: u8,
+    ink: Ink,
 ) -> Result<(), RenderError> {
     let ec = match level {
         crate::document::QrCorrection::L => EcLevel::L,
@@ -1546,7 +1990,16 @@ fn qr(
     for yy in 0..n {
         for xx in 0..n {
             if q[(xx as usize, yy as usize)] == qrcode::Color::Dark {
-                rect(c, ox + xx * scale, oy + yy * scale, scale, scale, true, 1)
+                rect(
+                    c,
+                    ox + xx * scale,
+                    oy + yy * scale,
+                    scale,
+                    scale,
+                    true,
+                    1,
+                    ink,
+                )
             }
         }
     }
