@@ -5,6 +5,33 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 
 ## Unreleased
 
+- Add label document version 5 (`schema/mb-label-v5.schema.json`), which is
+  version 4 plus optional fields: `#RRGGBB` colours for text, barcodes, QR
+  codes, line strokes and shape fills and outlines; `opacityPermille` on every
+  element (groups multiply into their children); `letterSpacing` and
+  `lineHeightPermille` on text; and `media.background`. Readers accept versions
+  4 and 5. A version 4 document that sets a version 5 field is rejected. A
+  filled version 5 shape may have `strokeWidth` 0, and only draws an outline
+  when it is not filled or names a `strokeColor`.
+- Colours print as their Rec. 709 grey and then go through the page's dither,
+  as transparent images already did. A version 4 document, or a version 5 one
+  without the new fields, renders to the same dots as before.
+- Text with `lineHeightPermille` is laid out in CSS line boxes, as browsers
+  draw it: each line is that tall, with the font's ascent and descent centred in
+  it. Text without the field keeps the version 4 layout. Either way, a clipped
+  box keeps every line whose baseline is inside it.
+- Version 5 text may set `fontStyle` (`normal` or `italic`) and `underline`.
+  Italic slants an upright face by 12 degrees, as browsers do, and leaves an
+  italic face as it is; the underline uses the font's own position and
+  thickness.
+- Barcodes and QR codes are never dithered: a colour darker than mid-grey
+  prints solid black, a lighter one not at all.
+- Measurement treats every ink as black and opaque, so white or faint elements
+  still count towards a label's bounds.
+- The npm package's `./schema.json` export is now the version 5 schema; the
+  frozen version 4 schema stays available as `./schema-v4.json`. Generated
+  types are `MbLabelV5Document` and `MbLabelV5Dto`.
+
 - Preserve Brother status identity, raw error bytes, model-dependent byte 14,
   phase number, notification, extension, and tape fields, including turned-off
   status.

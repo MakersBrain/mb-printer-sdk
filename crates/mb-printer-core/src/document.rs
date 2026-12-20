@@ -6,6 +6,12 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use thiserror::Error;
 
+/// The newest document version this SDK writes and reads. Version 4 documents remain readable:
+/// v5 only adds optional fields, and a v4 document that uses one of them is rejected.
+pub const DOCUMENT_VERSION: u8 = 5;
+/// Every document version `Document::validate` accepts.
+pub const SUPPORTED_DOCUMENT_VERSIONS: &[u8] = &[4, 5];
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Document {
@@ -37,6 +43,9 @@ pub struct Media {
     pub continuous: bool,
     #[serde(default)]
     pub zones: Vec<Zone>,
+    /// v5: page colour (`#RRGGBB`) painted under every element.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background: Option<String>,
 }
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -129,6 +138,21 @@ pub enum Element {
         horizontal_align: HorizontalAlign,
         vertical_align: VerticalAlign,
         overflow: TextOverflow,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        /// v5: ink colour, `#RRGGBB`; black when absent.
+        color: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        /// v5: extra space after every character, in micrometres (may be negative).
+        letter_spacing: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        /// v5: baseline-to-baseline distance as thousandths of the font size; 1000 when absent.
+        line_height_permille: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        /// v5: `italic` slants an upright face; an italic face is drawn as it is.
+        font_style: Option<FontStyle>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        /// v5: a line under each line of text, at the font's underline position.
+        underline: Option<bool>,
     },
     Image {
         #[serde(flatten)]
@@ -146,6 +170,9 @@ pub enum Element {
         #[serde(flatten)]
         common: Common,
         stroke_width: i64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        /// v5: stroke colour, `#RRGGBB`; black when absent.
+        stroke_color: Option<String>,
     },
     Rectangle {
         #[serde(flatten)]
@@ -153,6 +180,12 @@ pub enum Element {
         stroke_width: i64,
         #[serde(default)]
         fill: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        /// v5: fill colour when `fill` is set, `#RRGGBB`; black when absent.
+        fill_color: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        /// v5: outline colour. A filled shape gets an outline only when this is set.
+        stroke_color: Option<String>,
     },
     Ellipse {
         #[serde(flatten)]
@@ -160,6 +193,12 @@ pub enum Element {
         stroke_width: i64,
         #[serde(default)]
         fill: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        /// v5: fill colour when `fill` is set, `#RRGGBB`; black when absent.
+        fill_color: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        /// v5: outline colour. A filled shape gets an outline only when this is set.
+        stroke_color: Option<String>,
     },
     Triangle {
         #[serde(flatten)]
@@ -167,6 +206,12 @@ pub enum Element {
         stroke_width: i64,
         #[serde(default)]
         fill: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        /// v5: fill colour when `fill` is set, `#RRGGBB`; black when absent.
+        fill_color: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        /// v5: outline colour. A filled shape gets an outline only when this is set.
+        stroke_color: Option<String>,
     },
     Barcode {
         #[serde(flatten)]
@@ -175,6 +220,9 @@ pub enum Element {
         symbology: BarcodeSymbology,
         #[serde(default)]
         human_readable: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        /// v5: bar colour, `#RRGGBB`; black when absent.
+        color: Option<String>,
     },
     QrCode {
         #[serde(flatten)]
@@ -184,6 +232,9 @@ pub enum Element {
         /// Blank modules around the symbol. The standard asks for 4; scanners struggle below 2.
         #[serde(default = "default_quiet_zone")]
         quiet_zone: u8,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        /// v5: module colour, `#RRGGBB`; black when absent.
+        color: Option<String>,
     },
     Group {
         #[serde(flatten)]
@@ -205,6 +256,9 @@ pub struct Common {
     pub group_id: Option<String>,
     #[serde(default)]
     pub constraints: Option<Constraints>,
+    /// v5: element opacity in thousandths; fully opaque when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opacity_permille: Option<u16>,
 }
 fn yes() -> bool {
     true
@@ -222,6 +276,12 @@ pub enum VerticalAlign {
     Top,
     Middle,
     Bottom,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum FontStyle {
+    Normal,
+    Italic,
 }
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -302,8 +362,12 @@ pub enum ResourceDecodeError {
 
 #[derive(Debug, Error, PartialEq)]
 pub enum ValidationError {
-    #[error("document version must be 4")]
+    #[error("document version must be 4 or 5")]
     Version,
+    #[error("version 4 document uses a version 5 field: {0}")]
+    NeedsVersion5(String),
+    #[error("colour must be #RRGGBB: {0}")]
+    Color(String),
     #[error("document name must not be empty")]
     Name,
     #[error("media dimensions, DPI and printable bounds must be positive and contained")]
@@ -399,9 +463,19 @@ impl Document {
         if !e.is_empty() {
             return Err(e);
         }
-        if self.version != 4 {
+        if !SUPPORTED_DOCUMENT_VERSIONS.contains(&self.version) {
             e.push(ValidationError::Version)
         };
+        if self.version == 4
+            && let Some(place) = self.version_5_field()
+        {
+            e.push(ValidationError::NeedsVersion5(place))
+        }
+        if let Some(colour) = &self.media.background
+            && !is_hex_colour(colour)
+        {
+            e.push(ValidationError::Color("media background".into()))
+        }
         if self.name.is_empty() {
             e.push(ValidationError::Name)
         }
@@ -585,11 +659,23 @@ impl Document {
                         e.push(ValidationError::ResourceMedia(resource.clone()))
                     }
                 }
-                Element::Line { stroke_width, .. }
-                | Element::Rectangle { stroke_width, .. }
-                | Element::Ellipse { stroke_width, .. }
-                | Element::Triangle { stroke_width, .. } => {
+                Element::Line { stroke_width, .. } => {
                     if *stroke_width <= 0 {
+                        e.push(ValidationError::Element(c.id.clone()))
+                    }
+                }
+                Element::Rectangle {
+                    stroke_width, fill, ..
+                }
+                | Element::Ellipse {
+                    stroke_width, fill, ..
+                }
+                | Element::Triangle {
+                    stroke_width, fill, ..
+                } => {
+                    // v5 lets a filled shape go without an outline.
+                    let minimum = if *fill && self.version >= 5 { 0 } else { 1 };
+                    if *stroke_width < minimum {
                         e.push(ValidationError::Element(c.id.clone()))
                     }
                 }
@@ -622,6 +708,26 @@ impl Document {
             }
         }
         for x in &self.elements {
+            let id = &x.common().id;
+            if x.colours().iter().any(|colour| !is_hex_colour(colour)) {
+                e.push(ValidationError::Color(id.clone()))
+            }
+            if x.common()
+                .opacity_permille
+                .is_some_and(|value| value > 1000)
+            {
+                e.push(ValidationError::Element(id.clone()))
+            }
+            if let Element::Text {
+                line_height_permille: Some(value),
+                ..
+            } = x
+                && !(100..=10_000).contains(value)
+            {
+                e.push(ValidationError::Element(id.clone()))
+            }
+        }
+        for x in &self.elements {
             let mut seen = BTreeSet::new();
             let mut next = Some(x.common().id.as_str());
             while let Some(id) = next {
@@ -651,6 +757,36 @@ impl Document {
         }
         if e.is_empty() { Ok(()) } else { Err(e) }
     }
+}
+
+impl Document {
+    /// Where a document first relies on version 5, as `element-id: field`, or `None` when it reads as v4.
+    pub fn version_5_field(&self) -> Option<String> {
+        if self.media.background.is_some() {
+            return Some("media: background".into());
+        }
+        self.elements.iter().find_map(|element| {
+            element
+                .version_5_field()
+                .map(|field| format!("{}: {field}", element.common().id))
+        })
+    }
+}
+
+/// `#RRGGBB`, the only colour form documents carry, so every reader agrees on the value.
+pub fn is_hex_colour(value: &str) -> bool {
+    value.len() == 7
+        && value.starts_with('#')
+        && value[1..].bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+/// Parses `#RRGGBB` into its channels; `None` for anything else.
+pub fn parse_hex_colour(value: &str) -> Option<[u8; 3]> {
+    if !is_hex_colour(value) {
+        return None;
+    }
+    let channel = |at: usize| u8::from_str_radix(&value[at..at + 2], 16).ok();
+    Some([channel(1)?, channel(3)?, channel(5)?])
 }
 
 fn bounds_fit(bounds: Bounds, width: i64, height: i64) -> bool {
@@ -691,6 +827,62 @@ impl Element {
             | Self::Barcode { common, .. }
             | Self::QrCode { common, .. }
             | Self::Group { common, .. } => common,
+        }
+    }
+    /// Every colour the element names, so validation can check their format in one place.
+    pub(crate) fn colours(&self) -> Vec<&str> {
+        match self {
+            Self::Text { color, .. } | Self::Barcode { color, .. } | Self::QrCode { color, .. } => {
+                color.iter().map(String::as_str).collect()
+            }
+            Self::Line { stroke_color, .. } => stroke_color.iter().map(String::as_str).collect(),
+            Self::Rectangle {
+                fill_color,
+                stroke_color,
+                ..
+            }
+            | Self::Ellipse {
+                fill_color,
+                stroke_color,
+                ..
+            }
+            | Self::Triangle {
+                fill_color,
+                stroke_color,
+                ..
+            } => fill_color
+                .iter()
+                .chain(stroke_color)
+                .map(String::as_str)
+                .collect(),
+            Self::Image { .. } | Self::Svg { .. } | Self::Group { .. } => vec![],
+        }
+    }
+    /// Names the first field that only version 5 defines, if the element sets one.
+    fn version_5_field(&self) -> Option<&'static str> {
+        if self.common().opacity_permille.is_some() {
+            return Some("opacityPermille");
+        }
+        if !self.colours().is_empty() {
+            return Some("colour");
+        }
+        match self {
+            Self::Text {
+                letter_spacing: Some(_),
+                ..
+            } => Some("letterSpacing"),
+            Self::Text {
+                line_height_permille: Some(_),
+                ..
+            } => Some("lineHeightPermille"),
+            Self::Text {
+                font_style: Some(_),
+                ..
+            } => Some("fontStyle"),
+            Self::Text {
+                underline: Some(_), ..
+            } => Some("underline"),
+            _ => None,
         }
     }
     fn resource_ids(&self) -> Vec<&str> {

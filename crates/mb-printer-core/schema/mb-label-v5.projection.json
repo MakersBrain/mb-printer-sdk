@@ -3,12 +3,14 @@
   "elements": {
     "barcode": {
       "properties": [
+        "color",
         "constraints",
         "data",
         "groupId",
         "humanReadable",
         "id",
         "locked",
+        "opacityPermille",
         "symbology",
         "transform",
         "type",
@@ -28,9 +30,12 @@
       "properties": [
         "constraints",
         "fill",
+        "fillColor",
         "groupId",
         "id",
         "locked",
+        "opacityPermille",
+        "strokeColor",
         "strokeWidth",
         "transform",
         "type",
@@ -52,6 +57,7 @@
         "groupId",
         "id",
         "locked",
+        "opacityPermille",
         "transform",
         "type",
         "visible",
@@ -72,6 +78,7 @@
         "groupId",
         "id",
         "locked",
+        "opacityPermille",
         "resource",
         "transform",
         "type",
@@ -92,6 +99,8 @@
         "groupId",
         "id",
         "locked",
+        "opacityPermille",
+        "strokeColor",
         "strokeWidth",
         "transform",
         "type",
@@ -108,12 +117,14 @@
     },
     "qr-code": {
       "properties": [
+        "color",
         "constraints",
         "data",
         "errorCorrection",
         "groupId",
         "id",
         "locked",
+        "opacityPermille",
         "quietZone",
         "transform",
         "type",
@@ -133,9 +144,12 @@
       "properties": [
         "constraints",
         "fill",
+        "fillColor",
         "groupId",
         "id",
         "locked",
+        "opacityPermille",
+        "strokeColor",
         "strokeWidth",
         "transform",
         "type",
@@ -156,6 +170,7 @@
         "groupId",
         "id",
         "locked",
+        "opacityPermille",
         "resource",
         "transform",
         "type",
@@ -172,17 +187,23 @@
     },
     "text": {
       "properties": [
+        "color",
         "constraints",
         "fontResource",
         "fontSize",
+        "fontStyle",
         "groupId",
         "horizontalAlign",
         "id",
+        "letterSpacing",
+        "lineHeightPermille",
         "locked",
+        "opacityPermille",
         "overflow",
         "text",
         "transform",
         "type",
+        "underline",
         "verticalAlign",
         "visible",
         "zOrder"
@@ -203,9 +224,12 @@
       "properties": [
         "constraints",
         "fill",
+        "fillColor",
         "groupId",
         "id",
         "locked",
+        "opacityPermille",
+        "strokeColor",
         "strokeWidth",
         "transform",
         "type",
@@ -254,5 +278,5 @@
       "version"
     ]
   },
-  "schemaId": "https://makersbrain.com/schemas/mb-label-v4.schema.json"
+  "schemaId": "https://makersbrain.com/schemas/mb-label-v5.schema.json"
 }

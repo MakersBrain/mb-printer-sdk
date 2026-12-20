@@ -75,6 +75,11 @@ fn decode_image(bytes: &[u8], max_pixels: u64) -> Result<GrayRaster, ResourceErr
         pixels: img.into_raw(),
     })
 }
+/// The grey a colour prints as: Rec. 709 luminance, the same weights images are converted with,
+/// so a coloured element and a picture of the same colour dither alike.
+pub(crate) fn rec709_luma([r, g, b]: [u8; 3]) -> u8 {
+    ((2126 * u32::from(r) + 7152 * u32::from(g) + 722 * u32::from(b)) / 10_000) as u8
+}
 /// Thermal output has no transparency, so translucent pixels are composited
 /// over white before the luminance conversion. Plain `to_luma8` would drop the
 /// alpha channel and turn a transparent-black background into solid black.
@@ -88,7 +93,7 @@ fn flatten_on_white(image: image::DynamicImage) -> image::GrayImage {
         .pixels()
         .map(|pixel| {
             let [r, g, b, a] = pixel.0;
-            let luma = (2126 * u32::from(r) + 7152 * u32::from(g) + 722 * u32::from(b)) / 10_000;
+            let luma = u32::from(rec709_luma([r, g, b]));
             let alpha = u32::from(a);
             ((luma * alpha + 255 * (255 - alpha) + 127) / 255) as u8
         })
