@@ -14,6 +14,8 @@ use qrcode::{EcLevel, QrCode};
 use serde::Serialize;
 use thiserror::Error;
 
+mod runs;
+
 #[derive(Debug, Error)]
 pub enum RenderError {
     #[error("document validation failed: {0}")]
@@ -316,6 +318,33 @@ fn auto_height_dots(
     doc: &Document,
     limits: &ProcessingLimits,
 ) -> Result<Option<i32>, RenderError> {
+    if let Element::Text {
+        runs: Some(runs),
+        overflow: TextOverflow::AutoHeight,
+        horizontal_align,
+        vertical_align,
+        line_height_permille,
+        ..
+    } = element
+    {
+        let layout = TextLayout {
+            x: placement.x,
+            y: placement.y,
+            w: placement.w,
+            h: placement.h,
+            size: 1,
+            horizontal: *horizontal_align,
+            vertical: *vertical_align,
+            overflow: TextOverflow::AutoHeight,
+            spacing: 0,
+            line_height_permille: line_height_permille.map(|permille| permille as i32),
+            ink: Ink::BLACK,
+            italic: false,
+            underline: false,
+        };
+        let height = runs::height(layout, &text_defaults(element), runs, doc, limits)?;
+        return Ok(Some(height.max(placement.h)));
+    }
     let Element::Text {
         text,
         font_resource,
@@ -814,6 +843,29 @@ fn draw_with(
     }
     Ok(())
 }
+/// What a text element's runs fall back to. Only called for text.
+fn text_defaults(e: &Element) -> runs::Defaults<'_> {
+    let Element::Text {
+        font_resource,
+        font_size,
+        color,
+        font_style,
+        underline,
+        letter_spacing,
+        ..
+    } = e
+    else {
+        unreachable!("text_defaults is only called for text elements")
+    };
+    runs::Defaults {
+        font_resource: font_resource.as_ref(),
+        font_size: *font_size,
+        color: color.as_ref(),
+        italic: *font_style == Some(FontStyle::Italic),
+        underline: *underline == Some(true),
+        letter_spacing: letter_spacing.unwrap_or(0),
+    }
+}
 /// The grey an inked part prints at. Pictures carry their own greys and have no ink.
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Ink {
@@ -847,6 +899,8 @@ enum Part {
     Whole,
     Fill,
     Outline,
+    /// The runs of a text element that print in this ink.
+    Text(Ink),
 }
 fn parts(e: &Element) -> Vec<(Part, Option<Ink>)> {
     match e {
@@ -884,6 +938,12 @@ fn parts(e: &Element) -> Vec<(Part, Option<Ink>)> {
         Element::Line { stroke_color, .. } => {
             vec![(Part::Whole, Some(Ink::from_colour(stroke_color.as_ref())))]
         }
+        Element::Text {
+            runs: Some(runs), ..
+        } => runs::inks(&text_defaults(e), runs)
+            .into_iter()
+            .map(|ink| (Part::Text(ink), Some(ink)))
+            .collect(),
         Element::Text { color, .. } => {
             vec![(Part::Whole, Some(Ink::from_colour(color.as_ref())))]
         }
@@ -1003,6 +1063,7 @@ fn draw_at(
             line_height_permille,
             font_style,
             underline,
+            runs,
             ..
         } => {
             let layout = TextLayout {
@@ -1020,7 +1081,13 @@ fn draw_at(
                 italic: *font_style == Some(FontStyle::Italic),
                 underline: *underline == Some(true),
             };
-            if let Some(id) = font_resource {
+            if let Some(runs) = runs {
+                let only = match part {
+                    Part::Text(only) => Some(only),
+                    _ => None,
+                };
+                runs::draw(c, layout, &text_defaults(e), runs, doc, limits, only, ink)?
+            } else if let Some(id) = font_resource {
                 let resource = doc
                     .resources
                     .iter()

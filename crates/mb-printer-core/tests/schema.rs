@@ -89,6 +89,7 @@ fn version_5_schema_accepts_v4_and_v5_and_agrees_with_serde() {
             "lineHeightPermille",
             "fontStyle",
             "underline",
+            "runs",
         ] {
             assert_eq!(written["elements"][index][field], element[field], "{field}");
         }
@@ -97,4 +98,14 @@ fn version_5_schema_accepts_v4_and_v5_and_agrees_with_serde() {
     let mixed = include_str!("../fixtures/v5/invalid-semantic/v4-uses-v5-field.json");
     assert!(validator.is_valid(&serde_json::from_str(mixed).unwrap()));
     assert!(Document::from_json(mixed).unwrap().validate().is_err());
+    let runs = include_str!("../fixtures/v5/invalid-semantic/text-runs-mismatch.json");
+    assert!(validator.is_valid(&serde_json::from_str(runs).unwrap()));
+    assert!(
+        Document::from_json(runs)
+            .unwrap()
+            .validate()
+            .unwrap_err()
+            .iter()
+            .any(|error| matches!(error, mb_printer_core::ValidationError::TextRuns(_)))
+    );
 }

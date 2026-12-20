@@ -153,6 +153,10 @@ pub enum Element {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         /// v5: a line under each line of text, at the font's underline position.
         underline: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        /// v5: the text in styled pieces. Their texts join to exactly `text`, and each piece
+        /// falls back to the element's own face, size, colour and styling for what it leaves out.
+        runs: Option<Vec<TextRun>>,
     },
     Image {
         #[serde(flatten)]
@@ -242,6 +246,31 @@ pub enum Element {
         children: Vec<String>,
     },
 }
+/// A piece of a text element with its own character settings (document v5). Paragraph settings
+/// (alignment, line height, overflow) stay on the element.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct TextRun {
+    pub text: String,
+    /// Face for this piece; bold and other weights are faces of their own. Absent means the
+    /// element's face; `null` means the built-in face, even when the element embeds one.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub font_resource: Option<Option<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font_size: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font_style: Option<FontStyle>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub underline: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub letter_spacing: Option<i64>,
+}
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Common {
@@ -259,6 +288,12 @@ pub struct Common {
     /// v5: element opacity in thousandths; fully opaque when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub opacity_permille: Option<u16>,
+}
+/// Keeps a field that is present but `null` apart from one that is absent.
+fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
+    deserializer: D,
+) -> Result<Option<Option<T>>, D::Error> {
+    Option::<T>::deserialize(deserializer).map(Some)
 }
 fn yes() -> bool {
     true
@@ -394,6 +429,8 @@ pub enum ValidationError {
     ResourceMedia(String),
     #[error("invalid element property: {0}")]
     Element(String),
+    #[error("text runs must be non-empty pieces that join to the element's text: {0}")]
+    TextRuns(String),
     #[error("document exceeds processing limit: {0}")]
     Limit(&'static str),
 }
@@ -628,18 +665,36 @@ impl Document {
             }
             match x {
                 Element::Text {
+                    text,
                     font_resource,
                     font_size,
+                    runs,
                     ..
                 } => {
-                    if *font_size <= 0 {
+                    if *font_size <= 0
+                        || runs
+                            .iter()
+                            .flatten()
+                            .any(|run| run.font_size.is_some_and(|size| size <= 0))
+                    {
                         e.push(ValidationError::Element(c.id.clone()))
                     }
-                    if let Some(id) = font_resource
-                        && let Some(r) = resource_map.get(id.as_str())
-                        && !r.media_type.starts_with("font/")
+                    let faces = font_resource.iter().chain(
+                        runs.iter()
+                            .flatten()
+                            .filter_map(|run| run.font_resource.as_ref()?.as_ref()),
+                    );
+                    for id in faces {
+                        if let Some(r) = resource_map.get(id.as_str())
+                            && !r.media_type.starts_with("font/")
+                        {
+                            e.push(ValidationError::ResourceMedia(id.clone()))
+                        }
+                    }
+                    if let Some(runs) = runs
+                        && !runs_join_to(runs, text)
                     {
-                        e.push(ValidationError::ResourceMedia(id.clone()))
+                        e.push(ValidationError::TextRuns(c.id.clone()))
                     }
                 }
                 Element::Image { resource, crop, .. } => {
@@ -789,6 +844,19 @@ pub fn parse_hex_colour(value: &str) -> Option<[u8; 3]> {
     Some([channel(1)?, channel(3)?, channel(5)?])
 }
 
+/// At least one run, none empty, and together exactly `text`, so readers that ignore runs
+/// print the same characters.
+fn runs_join_to(runs: &[TextRun], text: &str) -> bool {
+    let mut rest = text;
+    for run in runs {
+        match rest.strip_prefix(run.text.as_str()) {
+            Some(after) if !run.text.is_empty() => rest = after,
+            _ => return false,
+        }
+    }
+    !runs.is_empty() && rest.is_empty()
+}
+
 fn bounds_fit(bounds: Bounds, width: i64, height: i64) -> bool {
     bounds
         .x
@@ -832,7 +900,12 @@ impl Element {
     /// Every colour the element names, so validation can check their format in one place.
     pub(crate) fn colours(&self) -> Vec<&str> {
         match self {
-            Self::Text { color, .. } | Self::Barcode { color, .. } | Self::QrCode { color, .. } => {
+            Self::Text { color, runs, .. } => color
+                .iter()
+                .chain(runs.iter().flatten().filter_map(|run| run.color.as_ref()))
+                .map(String::as_str)
+                .collect(),
+            Self::Barcode { color, .. } | Self::QrCode { color, .. } => {
                 color.iter().map(String::as_str).collect()
             }
             Self::Line { stroke_color, .. } => stroke_color.iter().map(String::as_str).collect(),
@@ -882,12 +955,25 @@ impl Element {
             Self::Text {
                 underline: Some(_), ..
             } => Some("underline"),
+            Self::Text { runs: Some(_), .. } => Some("runs"),
             _ => None,
         }
     }
     fn resource_ids(&self) -> Vec<&str> {
         match self {
-            Self::Text { font_resource, .. } => font_resource.iter().map(String::as_str).collect(),
+            Self::Text {
+                font_resource,
+                runs,
+                ..
+            } => font_resource
+                .iter()
+                .chain(
+                    runs.iter()
+                        .flatten()
+                        .filter_map(|run| run.font_resource.as_ref()?.as_ref()),
+                )
+                .map(String::as_str)
+                .collect(),
             Self::Image { resource, .. } | Self::Svg { resource, .. } => vec![resource],
             _ => vec![],
         }

@@ -42,7 +42,7 @@ def build() -> tuple[str, str, str]:
     }
     encoded = json.dumps(projection, indent=2, sort_keys=True) + "\n"
     def type_name(name: str) -> str:
-        return "MbLabel" + "".join(part.title() for part in name.replace("_", "-").split("-"))
+        return "MbLabel" + "".join(part[:1].upper() + part[1:] for part in name.replace("_", "-").split("-"))
     def ts_type(node: object) -> str:
         if not isinstance(node, dict): return "unknown"
         if "$ref" in node: return type_name(str(node["$ref"]).rsplit("/", 1)[1])
@@ -84,7 +84,7 @@ def build() -> tuple[str, str, str]:
     rust += "pub const ELEMENT_DISCRIMINATORS: &[&str] = &[\n"
     rust += "".join(f"    {json.dumps(value)},\n" for _, value in elements)
     rust += "];\n"
-    def rust_name(value: str) -> str: return "".join(part.title() for part in value.replace("-", "_").split("_"))
+    def rust_name(value: str) -> str: return "".join(part[:1].upper() + part[1:] for part in value.replace("-", "_").split("_"))
     def rust_field(value: str) -> str:
         return "".join(("_" + char.lower()) if char.isupper() else char for char in value).replace("-", "_")
     def rust_type(node: dict[str, object]) -> str:
@@ -117,7 +117,7 @@ def build() -> tuple[str, str, str]:
             annotation += ", default, skip_serializing_if = \"Option::is_none\")]" if optional else ")]"
             lines.extend([annotation, f"        {'pub ' if public else ''}{rust_field(prop)}: {ty},"])
         return "\n".join(lines)
-    for name in ["bounds", "media", "coordinates", "resource", "transform", "constraints", "common"]:
+    for name in ["bounds", "media", "coordinates", "resource", "transform", "constraints", "common", "textRun"]:
         node = effective_node(name)
         rust += f"#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]\n#[serde(deny_unknown_fields)]\npub struct {rust_name(name)}Dto {{\n{rust_fields(node['properties'], node['required'])}\n}}\n"
     rust += "#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]\n#[serde(tag = \"type\")]\npub enum SchemaElementDto {\n"

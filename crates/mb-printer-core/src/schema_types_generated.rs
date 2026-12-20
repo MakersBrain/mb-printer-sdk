@@ -162,6 +162,32 @@ pub struct CommonDto {
     pub z_order: i64,
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TextRunDto {
+    #[serde(rename = "color", default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(
+        rename = "fontResource",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub font_resource: Option<String>,
+    #[serde(rename = "fontSize", default, skip_serializing_if = "Option::is_none")]
+    pub font_size: Option<i64>,
+    #[serde(rename = "fontStyle", default, skip_serializing_if = "Option::is_none")]
+    pub font_style: Option<serde_json::Value>,
+    #[serde(
+        rename = "letterSpacing",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub letter_spacing: Option<i64>,
+    #[serde(rename = "text")]
+    pub text: String,
+    #[serde(rename = "underline", default, skip_serializing_if = "Option::is_none")]
+    pub underline: Option<bool>,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum SchemaElementDto {
     #[serde(rename = "text")]
@@ -212,6 +238,8 @@ pub enum SchemaElementDto {
         opacity_permille: Option<i64>,
         #[serde(rename = "overflow")]
         overflow: serde_json::Value,
+        #[serde(rename = "runs", default, skip_serializing_if = "Option::is_none")]
+        runs: Option<Vec<TextRunDto>>,
         #[serde(rename = "text")]
         text: String,
         #[serde(rename = "transform")]

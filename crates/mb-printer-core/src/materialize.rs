@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Deterministic template materialization and zone-batch placement.
 
-use crate::document::{Constraints, Document, Element, ValidationError, Zone};
+use crate::document::{Constraints, Document, Element, TextRun, ValidationError, Zone};
 use crate::limits::ProcessingLimits;
 use crate::template::{self, TemplateError};
 use serde::{Deserialize, Serialize};
@@ -288,6 +288,35 @@ fn materialize_unchecked(
     let mut output = document.clone();
     let mut output_bytes = 0usize;
     for (element, item) in output.elements.iter_mut().enumerate() {
+        if let Element::Text {
+            text,
+            runs: Some(runs),
+            ..
+        } = item
+        {
+            let context = template::Context {
+                fields,
+                locale: options.locale,
+                current_date: options.current_date,
+            };
+            let found = template::expressions(text, context)
+                .map_err(|source| MaterializeError::Template { element, source })?;
+            *runs = merge_runs(text, runs, &found);
+            *text = runs.iter().map(|run| run.text.as_str()).collect();
+            output_bytes = output_bytes
+                .checked_add(text.len())
+                .ok_or(MaterializeError::LimitExceeded)?;
+            if output_bytes > limits.max_output_bytes {
+                return Err(MaterializeError::LimitExceeded);
+            }
+            if runs.is_empty()
+                && let Element::Text { runs, .. } = item
+            {
+                // Nothing left to style: the element is plain (empty) text again.
+                *runs = None;
+            }
+            continue;
+        }
         let value = match item {
             Element::Text { text, .. } => Some(text),
             Element::Barcode { data, .. } | Element::QrCode { data, .. } => Some(data),
@@ -312,6 +341,45 @@ fn materialize_unchecked(
         }
     }
     Ok(output)
+}
+
+/// Data merge on styled text, as InDesign does it: text outside expressions keeps its run, and an
+/// expression's value takes the style of the run that holds its opening `{{`, so a placeholder
+/// whose characters were styled in several runs still resolves. Runs left empty are dropped.
+fn merge_runs(
+    text: &str,
+    runs: &[TextRun],
+    expressions: &[(std::ops::Range<usize>, String)],
+) -> Vec<TextRun> {
+    let mut merged = Vec::with_capacity(runs.len());
+    let mut start = 0;
+    for run in runs {
+        let end = start + run.text.len();
+        let mut value = String::new();
+        let mut literal = start;
+        for (range, result) in expressions
+            .iter()
+            .chain(std::iter::once(&(text.len()..text.len(), String::new())))
+        {
+            // The literal text before this expression, clipped to the run.
+            let (from, to) = (literal.max(start), range.start.min(end));
+            if from < to {
+                value.push_str(&text[from..to]);
+            }
+            if (start..end).contains(&range.start) {
+                value.push_str(result);
+            }
+            literal = range.end;
+        }
+        if !value.is_empty() {
+            merged.push(TextRun {
+                text: value,
+                ..run.clone()
+            });
+        }
+        start = end;
+    }
+    merged
 }
 
 fn validate_document(

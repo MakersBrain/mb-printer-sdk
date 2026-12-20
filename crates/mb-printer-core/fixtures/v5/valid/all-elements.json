@@ -9,7 +9,7 @@
   ],
   "elements":[
     {"type":"group","id":"g","transform":{"x":0,"y":0,"width":10000,"height":10000},"zOrder":0,"children":["t"],"opacityPermille":900},
-    {"type":"text","id":"t","transform":{"x":1000,"y":1000,"width":10000,"height":5000},"zOrder":1,"groupId":"g","text":"hello","fontResource":"font","fontSize":2000,"horizontalAlign":"center","verticalAlign":"middle","overflow":"word-wrap","color":"#7B4C2D","letterSpacing":250,"lineHeightPermille":1200,"fontStyle":"italic","underline":true},
+    {"type":"text","id":"t","transform":{"x":1000,"y":1000,"width":10000,"height":5000},"zOrder":1,"groupId":"g","text":"hello","fontResource":"font","fontSize":2000,"horizontalAlign":"center","verticalAlign":"middle","overflow":"word-wrap","color":"#7B4C2D","letterSpacing":250,"lineHeightPermille":1200,"fontStyle":"italic","underline":true,"runs":[{"text":"he"},{"text":"llo","fontResource":"font","fontSize":2500,"color":"#C0392B","fontStyle":"normal","underline":false,"letterSpacing":0}]},
     {"type":"image","id":"i","transform":{"x":12000,"y":1000,"width":5000,"height":5000},"zOrder":2,"resource":"png","crop":{"x":0,"y":0,"width":1,"height":1},"opacityPermille":500},
     {"type":"svg","id":"s","transform":{"x":18000,"y":1000,"width":5000,"height":5000},"zOrder":3,"resource":"svg"},
     {"type":"line","id":"l","transform":{"x":1000,"y":8000,"width":5000,"height":1000},"zOrder":4,"strokeWidth":100,"strokeColor":"#839AF7"},

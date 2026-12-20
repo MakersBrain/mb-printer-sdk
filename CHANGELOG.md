@@ -24,6 +24,17 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
   Italic slants an upright face by 12 degrees, as browsers do, and leaves an
   italic face as it is; the underline uses the font's own position and
   thickness.
+- Version 5 text may carry `runs`: styled pieces whose texts join to exactly
+  `text`, each with its own optional `fontResource` (bold is a face of its own),
+  `fontSize`, `color`, `fontStyle`, `underline` and `letterSpacing`, falling
+  back to the element for what it leaves out. Alignment, line height and
+  overflow stay on the element. Lines wrap across runs, runs share a baseline,
+  a line is as tall as its largest run, and shrink-to-fit scales every run
+  alike. Runs keep spaces as written and always break lines at `\n`. Readers
+  that ignore runs still print the right characters from `text`.
+- Data merge keeps runs in step: text outside an expression keeps its run, and
+  an expression's value takes the style of the run holding its `{{`, so a
+  placeholder styled across several runs still resolves.
 - Barcodes and QR codes are never dithered: a colour darker than mid-grey
   prints solid black, a lighter one not at all.
 - Measurement treats every ink as black and opaque, so white or faint elements
