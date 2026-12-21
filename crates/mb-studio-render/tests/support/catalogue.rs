@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! The catalogue check of `schema/output-profile.md`: the printer models and
-//! media presets of a document's output profiles against mb-printer-core's
+//! The catalogue check of `schema/studio-output-profile.md`: the printer models
+//! and media presets of a document's output profiles against mb-printer-core's
 //! bundled catalogue, through its public API (`capabilities::by_id` and
 //! `media::presets_for`).
 //!

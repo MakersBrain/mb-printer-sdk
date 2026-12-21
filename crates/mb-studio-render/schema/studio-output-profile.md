@@ -44,8 +44,9 @@ Three checks run, in this order:
 A field the table marks "nothing beyond the schema" is a value the schema
 bounds and the renderer or backend uses as it is.
 
-The ids cited: `capabilities::by_id` (`crates/mb-printer-core/src/capabilities.rs:180`),
-`media::presets_for` (`crates/mb-printer-core/src/media.rs:89`), `protocol::plan`
+The functions cited are `capabilities::by_id`
+(`crates/mb-printer-core/src/capabilities.rs:180`), `media::presets_for`
+(`crates/mb-printer-core/src/media.rs:89`), `protocol::plan`
 (`crates/mb-printer-core/src/protocol.rs:202`) and `sheet::plan`
 (`crates/mb-printer-core/src/sheet.rs:354`), and in mb-studio's
 `packages/studio-editor/src/`, `output/print/current-label.ts` and
@@ -64,7 +65,7 @@ The ids cited: `capabilities::by_id` (`crates/mb-printer-core/src/capabilities.r
 | `colour.space` | `mono`, `grey`, `srgb` or `cmyk`; `mono` for `thermal` | | |
 | `colour.icc` | a string of at most 128 characters | | nothing yet: there is no bundled profile list; CMYK and output intents are epic E9. The schema says "CMYK only" in its description and does not refuse it on another space |
 | `colour.spots` | `separate`, `process` (the default) or `omit` | | nothing beyond the schema. The U1 to U6 review changes what `process` means (S9 of the stories' Appendix C.3: ink spots print as their fallback colour, special roles are left out); the schema's description still says otherwise |
-| `dpi` | an integer from 72 to 2,400; required for `thermal` and `image` | | with a model, the model's `dpi` in `printers.json`: today `current-label.ts:20-21` refuses to print a label whose DPI differs from the printer's, and nothing is sent |
+| `dpi` | an integer from 72 to 2,400; required for `thermal` and `image` | | with a model, it should be the model's `dpi` in `printers.json`, but little checks this today. mb-printer-core has no check of the DPI against the model: it refuses only a DPI of 0 when it exports (`ExportError::InvalidDpi`, `export.rs:154-155`). The editor refuses a DPI that differs from the printer's (`current-label.ts:20-21`) only on a `web-*` route, for a label that is not continuous, and when the printer states `printableWidthDots`: `current-label.ts:17` hands every other job to its route unchecked |
 | `raster.dither` | `auto`, `threshold`, `bayer`, `floyd-steinberg` or `atkinson`; default `auto` | | nothing beyond the schema: the job maps it to `raster::Dither` for `mono` outputs; other spaces ignore it, and an image's `rasterHint` overrides it |
 | `raster.threshold` | an integer from 0 to 255; default 128 | | as `raster.dither` |
 | `marks.crop`, `marks.bleed` | booleans, default false | | nothing beyond the schema. A thermal output draws no marks |
@@ -131,10 +132,10 @@ depends on the other otherwise.
 ## A thermal profile with no model
 
 A thermal profile may leave out `printer.model`. The editor offers this as
-**No model** (U4 in mb-studio's `docs/mb-studio-redesign-handoff.md`), and it is what every
-converted v5 label gets (E1-17, rows O1 to O6 of the stories' Appendix C):
-a v5 file stores no printer model or density, because they live in the
-device's preferences, and the converter guesses neither.
+**No model** (U4 in mb-studio's `docs/mb-studio-redesign-handoff.md`), and
+it is what every converted v5 label gets (E1-17, rows O1 to O6 of the
+stories' Appendix C): a v5 file stores no printer model or density, because
+they live in the device's preferences, and the converter guesses neither.
 
 Without a model, these fields apply: `kind: thermal`, `colour.space: mono`,
 `dpi`, which is entered (a converted label keeps its v5 `media.dpi`),
@@ -145,6 +146,7 @@ model. A profile with no model therefore has neither.
 
 When such a profile is printed, the printer comes from the device's
 binding for the document and profile, and its model supplies what the
-profile left out: the job checks the profile's `dpi` against that model's
-and its continuous settings against that model's limits, as for a profile
-with a model.
+profile left out: the job is to check the profile's `dpi` against that
+model's and its continuous settings against that model's limits, as for a
+profile with a model. Today only part of that is checked (see the `dpi`
+and `media.continuous` rows).

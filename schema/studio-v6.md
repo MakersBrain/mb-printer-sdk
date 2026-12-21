@@ -35,7 +35,8 @@ minor version until epic E3 switches the editor to it (see `VERSIONING.md`).
   guides (W12), and the price-tag batch keeps an extension written by
   another program (W14). The thermal label sets its profile's page raster
   and registration marks, which a thermal output does not draw, names the
-  M110's 50 × 30 mm media preset, and crops its logo. The sticker has a dip-pen path and the leaflet a 3D box path,
+  M110's 50 × 30 mm media preset, and crops its logo. The sticker has a
+  dip-pen path and the leaflet a 3D box path,
   with the editor's default generator values. On the leaflet the box sits
   in a group with an opacity and a zone, and takes the group's zone because
   it has none of its own.
