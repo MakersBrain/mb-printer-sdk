@@ -50,8 +50,13 @@ subfolders), in byte order of their names, and writes `<name>.mbs.json` and
 file is reported on stderr and the others are still converted. The exit
 status is 0 when every file converted, 1 when one was refused or could not be
 read or written, and 2 for a wrong command line, including an output that
-would overwrite the input. The command line is read with `std::env` alone;
-the tool adds no dependency.
+would overwrite the input, or the output and the report the same file,
+however the paths are spelled. The command line is read with `std::env`
+alone; the tool adds no dependency.
+
+Existing outputs are overwritten without asking. A folder run writes nothing
+for a file it refuses, so the output folder keeps what an earlier run wrote
+for that file; the exit status 1 and the message on stderr flag it.
 
 It runs offline and never reads the clock: `tests/no_clock.rs` fails when the
 source names one or the crate depends on a time crate, and `tests/cli.rs`
@@ -87,7 +92,10 @@ an array), nothing of the value. E1-13 ports the rest of the decoder into
   `^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`. Otherwise, or without one, `v5-`
   followed by the first 32 hexadecimal digits, lower case, of the SHA-256 of
   the file's bytes as read (35 characters, inside the pattern), with the
-  notice `document.id_derived`.
+  notice `document.id_derived`. Its message says that a Sheets template
+  referring to the document must be picked again: to the old id, or, for a
+  file without one, to the random id the editor invented each time it opened
+  the file.
 - `title`: `name`, cut to its first 256 characters (code points, as the
   schema's `maxLength` counts them), with `document.title_cut` when cut. A v5
   name is never empty: `Document::validate` refuses that.
@@ -126,15 +134,27 @@ The report is written in the same form.
 ### Reading path numbers: a known issue for E1-13 and E1-14
 
 `serde_json` reads decimals without its `float_roundtrip` feature, which the
-workspace leaves off (see the root `Cargo.toml`), and then reads about one
-random 17-digit fraction in ten one unit in the last place away from the
-number JavaScript reads. Path command values reach the converter through
-`Document::from_json` and the editor state, so a converted path could carry
-a number whose shortest form differs from the file's in its last digit, and
-E3's writer, reading the same file in JavaScript, would write different
-bytes. E1-14 should read the path numbers from the file's text exactly, for
-example by parsing each number's digits with `str::parse::<f64>`, which is
-exact. E1-12 converts no path yet.
+workspace leaves off (see the root `Cargo.toml`), and then reads some of
+them one unit in the last place away from the exact number, the number
+JavaScript reads: 21.9% of random fractions in [0, 1) whose shortest form
+has 17 digits (54,888 of 250,678), about one in ten over all random
+fractions in [0, 1). The corpus has them: 47 of the fractional numbers of
+`shapes-drawn.mbs.json` are misread, for example `0.44636330497794835` read
+as `0.4463633049779483`. Path values reach the converter through
+`Document::from_json` and through the editor state, which E1-13 decodes
+first into its `EditorView` and E1-14 maps; a misread value would be written
+with a different last digit than the file holds, and E3's writer, reading
+the same file in JavaScript, would write different bytes, so E1-18's goldens
+would not match it.
+
+E1-13 and E1-14 should read each number's text exactly, with
+`str::parse::<f64>`, which is exact: for example through `serde_json`'s
+`raw_value` feature, which only adds `RawValue` and changes no existing
+parsing, so turning it on for the workspace is harmless. Turning on
+`float_roundtrip` instead would change how every crate built together with
+the converter parses numbers, and feature unification makes that differ
+between a workspace build, a `-p` build and the wasm32 build, so a crate's
+results would depend on what it was built with. E1-12 converts no path yet.
 
 ## The report
 
@@ -143,7 +163,7 @@ exact. E1-12 converts no path yet.
   "notices": [
     {
       "code": "document.id_derived",
-      "message": "The file has no editor id; the id is v5-..., from the SHA-256 of the file's bytes."
+      "message": "The file has no editor id; the id is v5-..., from the SHA-256 of ..."
     },
     {
       "code": "group.empty_dropped",
