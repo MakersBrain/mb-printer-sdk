@@ -5,6 +5,19 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 
 ## Unreleased
 
+- Add `schema/studio-output-profile.md`, the output profile contract of
+  Studio version 6 documents: for every profile field, whether the schema,
+  the document rules or mb-printer-core when a job is prepared checks it, and
+  the values the printer fields take (`printer.model` is an id from
+  `crates/mb-printer-core/data/printers.json`, `media.preset` a preset that
+  `media::presets_for` lists for that model). A new test in `mb-studio-render`
+  checks every model and preset of the v6 fixtures against mb-printer-core's
+  catalogue, which becomes a dev-dependency of `mb-studio-render` for tests
+  only; the crate's archive leaves both the dependency and the test out. The
+  thermal label fixture, and the invalid fixtures derived from it, now name
+  the M110's `50x30` media preset. Nothing in the label formats, the
+  published crates' APIs or the npm package changes.
+
 - `mb-studio-render` now has Rust types for Studio version 6 documents in its
   `model` feature: `StudioDocument`, `Page`, `Element`, `Story`, `Font`,
   `Resource`, `Swatch` and `OutputProfile`, generated from
