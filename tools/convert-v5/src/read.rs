@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The canonical read: the v5 file as the SDK reads it today, with
+//! `mb_printer_core::Document::from_json` and `validate`, after a check that
+//! it is version 5 at all.
+
+use std::fmt;
+
+use mb_printer_core::Document;
+use serde_json::Value;
+
+use crate::editor_state::EditorState;
+use crate::report::cut;
+
+/// What [`convert`](crate::convert) reads from a v5 file.
+pub(crate) struct Source<'a> {
+    /// The file's bytes, which derive the id of a file without editor state
+    /// (row H1).
+    pub bytes: &'a [u8],
+    /// The canonical part, as mb-printer-core reads and validates it.
+    pub document: Document,
+    /// What the converter reads of `extensions["makersbrain.editor:state"]`.
+    pub editor: EditorState,
+}
+
+/// The `version` a refused file holds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum VersionFound {
+    /// The file has no `version` member.
+    Missing,
+    /// A number, such as 4 or 6.
+    Number(String),
+    /// Anything else, as JSON, cut to 64 characters.
+    Other(String),
+}
+
+/// Why [`convert`](crate::convert) refused a file. The message names what it
+/// found, and may quote short values from the file (see `report::quoted`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Refusal {
+    /// The bytes are not UTF-8 JSON, with serde_json's reason.
+    NotJson(String),
+    /// The JSON is not an object.
+    NotAnObject,
+    /// The file is not version 5. `studio` is true when its `format` is
+    /// `makersbrain.studio`, a v6 document.
+    Version {
+        /// The version the file holds.
+        found: VersionFound,
+        /// Whether the file says it is a Studio document.
+        studio: bool,
+    },
+    /// The file says version 5 but mb-printer-core cannot read it, with its
+    /// reason.
+    NotV5Document(String),
+    /// mb-printer-core reads the file but its `validate` refuses it, with
+    /// each reason.
+    InvalidV5(Vec<String>),
+    /// The file has no valid time for these fields (row H3), and no
+    /// `--converted-at` was given.
+    NeedsConvertedAt(Vec<&'static str>),
+}
+
+impl fmt::Display for Refusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotJson(reason) => write!(f, "the file is not JSON: {reason}"),
+            Self::NotAnObject => f.write_str("the file is not a JSON object"),
+            Self::Version { found, studio } => {
+                f.write_str("convert-v5 reads version 5 files only, and this file has ")?;
+                match found {
+                    VersionFound::Missing => f.write_str("no version")?,
+                    VersionFound::Number(number) => write!(f, "version {number}")?,
+                    VersionFound::Other(value) => {
+                        write!(f, "version {value}, which is not a number")?
+                    }
+                }
+                if *studio {
+                    f.write_str(" (its format is makersbrain.studio)")?;
+                }
+                Ok(())
+            }
+            Self::NotV5Document(reason) => {
+                write!(
+                    f,
+                    "the file says version 5 but is not a v5 document: {reason}"
+                )
+            }
+            Self::InvalidV5(reasons) => write!(
+                f,
+                "the file is a v5 document that the SDK refuses: {}",
+                reasons.join("; ")
+            ),
+            Self::NeedsConvertedAt(fields) => write!(
+                f,
+                "the file has no RFC 3339 {} in its editor state, so the time must come from \
+                 --converted-at, which was not given",
+                fields.join(" and ")
+            ),
+        }
+    }
+}
+
+impl std::error::Error for Refusal {}
+
+/// Reads `bytes` as a v5 file, or refuses it.
+pub(crate) fn read(bytes: &[u8]) -> Result<Source<'_>, Refusal> {
+    let text = std::str::from_utf8(bytes).map_err(|error| Refusal::NotJson(error.to_string()))?;
+    let value: Value =
+        serde_json::from_str(text).map_err(|error| Refusal::NotJson(error.to_string()))?;
+    let Value::Object(object) = &value else {
+        return Err(Refusal::NotAnObject);
+    };
+    let studio = object.get("format").and_then(Value::as_str) == Some("makersbrain.studio");
+    match object.get("version") {
+        Some(Value::Number(number)) if number.as_u64() == Some(5) => {}
+        Some(Value::Number(number)) => {
+            return Err(Refusal::Version {
+                found: VersionFound::Number(number.to_string()),
+                studio,
+            });
+        }
+        Some(other) => {
+            return Err(Refusal::Version {
+                found: VersionFound::Other(cut(&other.to_string())),
+                studio,
+            });
+        }
+        None => {
+            return Err(Refusal::Version {
+                found: VersionFound::Missing,
+                studio,
+            });
+        }
+    }
+    let document =
+        Document::from_json(text).map_err(|error| Refusal::NotV5Document(error.to_string()))?;
+    document
+        .validate()
+        .map_err(|errors| Refusal::InvalidV5(errors.iter().map(ToString::to_string).collect()))?;
+    let editor = EditorState::decode(document.extensions.get(crate::editor_state::KEY));
+    Ok(Source {
+        bytes,
+        document,
+        editor,
+    })
+}
