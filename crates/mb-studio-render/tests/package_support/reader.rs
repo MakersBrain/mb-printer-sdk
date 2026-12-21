@@ -6,18 +6,18 @@
 //! notices. It is the oracle that E3's TypeScript reader must agree with:
 //! for every fixture, the same code, the same `details` and the same notices.
 //!
-//! The structure (end record, central directory, local headers) is parsed
-//! here byte by byte, because the checks are about the bytes, and a zip
-//! library hides some of them: `zip` keeps one entry per name, so it cannot
-//! report a duplicate. The `zip` crate then opens every archive that passed
-//! the structural checks, must agree with this parser on every entry, and
-//! hands out each entry's raw bytes, which are inflated here so that the
-//! size and CRC rules are applied exactly as written.
+//! Everything is parsed here byte by byte, from the end record to the
+//! inflated data, because the rules are about the bytes and a zip library
+//! hides some of them (`zip` keeps one entry per name, so it cannot report a
+//! duplicate, and it reads Unicode Path extra fields as names). The reader
+//! never panics on any input. `tests/package_contract.rs` opens every
+//! package this reader accepts with the `zip` crate as a second opinion,
+//! which must agree on every entry and every byte.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::{Cursor, Read};
 use std::sync::OnceLock;
 
+use flate2::{Decompress, FlushDecompress, Status};
 use serde_json::Value;
 
 use super::fixtures::{MIMETYPE, sha256_hex};
@@ -140,7 +140,9 @@ impl Code {
             Code::CompressionMethod => {
                 "An entry uses a compression method other than stored or deflate."
             }
-            Code::UnsafeName => "An entry name is absolute or could reach outside the package.",
+            Code::UnsafeName => {
+                "An entry name is absolute, could reach outside the package, or is changed by an extra field."
+            }
             Code::Symlink => "An entry is a symbolic link.",
             Code::DuplicateName => "Two entries have the same name.",
             Code::EntryTooLarge => "An entry is larger than its limit.",
@@ -248,10 +250,21 @@ pub struct Package {
     pub document: Value,
     pub resources: BTreeMap<String, Vec<u8>>,
     pub notices: Vec<Report>,
-    /// The entry names in central-directory order, for the writer check.
-    pub names: Vec<Vec<u8>>,
-    /// The compression method of each entry, in the same order.
-    pub methods: Vec<u16>,
+    /// Every entry in central-directory order, for the writer check and the
+    /// comparison with the `zip` crate.
+    pub entries: Vec<EntryInfo>,
+}
+
+/// What the reader found for one entry.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EntryInfo {
+    pub name: Vec<u8>,
+    pub method: u16,
+    pub crc: u32,
+    pub compressed: u64,
+    pub size: u64,
+    pub local_offset: u64,
+    pub data_start: u64,
 }
 
 /// One central-directory entry, with what its local header says.
@@ -263,11 +276,11 @@ struct Entry {
     compressed: u64,
     size: u64,
     name: Vec<u8>,
-    central_extra: usize,
+    central_extra: Vec<u8>,
     disk_start: u16,
     external: u32,
     local_offset: u64,
-    local_extra: usize,
+    local_extra: Vec<u8>,
     data_start: u64,
 }
 
@@ -303,12 +316,16 @@ fn role(name: &[u8]) -> Role {
 
 fn u16_at(bytes: &[u8], at: u64) -> Option<u16> {
     let at = usize::try_from(at).ok()?;
-    Some(u16::from_le_bytes(bytes.get(at..at + 2)?.try_into().ok()?))
+    Some(u16::from_le_bytes(
+        bytes.get(at..at.checked_add(2)?)?.try_into().ok()?,
+    ))
 }
 
 fn u32_at(bytes: &[u8], at: u64) -> Option<u32> {
     let at = usize::try_from(at).ok()?;
-    Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?))
+    Some(u32::from_le_bytes(
+        bytes.get(at..at.checked_add(4)?)?.try_into().ok()?,
+    ))
 }
 
 fn slice(bytes: &[u8], at: u64, length: u64) -> Option<&[u8]> {
@@ -341,9 +358,33 @@ fn is_unsafe_name(name: &[u8]) -> bool {
         || name.windows(2).any(|pair| pair == b"..")
 }
 
+/// P6: whether an Info-ZIP Unicode Path extra field (0x7075) in `extra`
+/// gives a name other than `name`. The extra field is a run of records (ID,
+/// length, data); a record that runs past the end ends the walk.
+fn renames(extra: &[u8], name: &[u8]) -> bool {
+    let mut at = 0;
+    while at + 4 <= extra.len() {
+        let id = u16::from_le_bytes([extra[at], extra[at + 1]]);
+        let length = usize::from(u16::from_le_bytes([extra[at + 2], extra[at + 3]]));
+        let Some(data) = extra.get(at + 4..at + 4 + length) else {
+            return false;
+        };
+        // Version (1 byte), CRC-32 of the header name (4 bytes), the name.
+        if id == 0x7075 && data.get(5..) != Some(name) {
+            return true;
+        }
+        at += 4 + length;
+    }
+    false
+}
+
 fn is_symlink(entry: &Entry) -> bool {
     entry.made_by >> 8 == 3 && (entry.external >> 16) & 0o170_000 == 0o120_000
 }
+
+/// The flag bits P9 compares: encrypted (0), data descriptor (3), strong
+/// encryption (6).
+const COMPARED_FLAGS: u16 = 0x49;
 
 /// Steps 1 to 5 of the reading order: everything that is checked without
 /// inflating a byte.
@@ -374,8 +415,8 @@ fn read_structure(bytes: &[u8]) -> Result<Vec<Entry>, Report> {
     if u64::from(total) > MAX_ENTRIES {
         return Err(Report::new(Code::TooManyEntries));
     }
-    let directory_end = directory_offset + directory_size;
-    if directory_end > end {
+    // The central directory ends where the end record starts.
+    if directory_offset + directory_size != end {
         return Err(malformed());
     }
 
@@ -383,7 +424,7 @@ fn read_structure(bytes: &[u8]) -> Result<Vec<Entry>, Report> {
     let mut entries = Vec::new();
     let mut at = directory_offset;
     for _ in 0..total {
-        if at + 46 > directory_end || u32_at(bytes, at) != Some(0x0201_4b50) {
+        if at + 46 > end || u32_at(bytes, at) != Some(0x0201_4b50) {
             return Err(malformed());
         }
         let get16 = |offset: u64| u16_at(bytes, at + offset).expect("inside the directory");
@@ -394,7 +435,7 @@ fn read_structure(bytes: &[u8]) -> Result<Vec<Entry>, Report> {
             u64::from(get16(32)),
         );
         let next = at + 46 + name_length + extra_length + comment_length;
-        if next > directory_end {
+        if next > end {
             return Err(malformed());
         }
         entries.push(Entry {
@@ -405,16 +446,18 @@ fn read_structure(bytes: &[u8]) -> Result<Vec<Entry>, Report> {
             compressed: u64::from(get32(20)),
             size: u64::from(get32(24)),
             name: slice(bytes, at + 46, name_length).expect("inside").to_vec(),
-            central_extra: extra_length as usize,
+            central_extra: slice(bytes, at + 46 + name_length, extra_length)
+                .expect("inside")
+                .to_vec(),
             disk_start: get16(34),
             external: get32(38),
             local_offset: u64::from(get32(42)),
-            local_extra: 0,
+            local_extra: Vec::new(),
             data_start: 0,
         });
         at = next;
     }
-    if at != directory_end {
+    if at != end {
         return Err(malformed());
     }
 
@@ -434,7 +477,7 @@ fn read_structure(bytes: &[u8]) -> Result<Vec<Entry>, Report> {
         if entry.method != 0 && entry.method != 8 {
             return refuse(Code::CompressionMethod);
         }
-        if is_unsafe_name(&entry.name) {
+        if is_unsafe_name(&entry.name) || renames(&entry.central_extra, &entry.name) {
             return refuse(Code::UnsafeName);
         }
         if is_symlink(entry) {
@@ -464,30 +507,71 @@ fn read_structure(bytes: &[u8]) -> Result<Vec<Entry>, Report> {
         return Err(Report::new(Code::TotalTooLarge));
     }
 
-    // Step 5: local headers.
+    // Step 5: local headers and data descriptors.
+    let mut ranges: Vec<(u64, u64)> = Vec::new();
     for (index, entry) in entries.iter_mut().enumerate() {
         let at = entry.local_offset;
         if at + 30 > directory_offset || u32_at(bytes, at) != Some(0x0403_4b50) {
             return Err(malformed());
         }
-        let name_length = u64::from(u16_at(bytes, at + 26).expect("inside"));
-        let extra_length = u64::from(u16_at(bytes, at + 28).expect("inside"));
-        entry.local_extra = extra_length as usize;
+        let get16 = |offset: u64| u16_at(bytes, at + offset).expect("inside");
+        let get32 = |offset: u64| u32_at(bytes, at + offset).expect("inside");
+        let (local_flags, local_method) = (get16(6), get16(8));
+        let (local_crc, local_compressed, local_size) = (get32(14), get32(18), get32(22));
+        let name_length = u64::from(get16(26));
+        let extra_length = u64::from(get16(28));
         entry.data_start = at + 30 + name_length + extra_length;
-        if entry.data_start + entry.compressed > directory_offset {
+        let data_end = entry.data_start + entry.compressed;
+        if data_end > directory_offset {
             return Err(malformed());
         }
+        // A data descriptor: an optional signature, then CRC-32 and sizes.
+        let descriptor = if entry.flags & 0x08 != 0 {
+            let signed = u32_at(bytes, data_end) == Some(0x0807_4b50);
+            let start = data_end + if signed { 4 } else { 0 };
+            if start + 12 > directory_offset {
+                return Err(malformed());
+            }
+            Some((start, start + 12))
+        } else {
+            None
+        };
+        ranges.push((at, descriptor.map_or(data_end, |(_, end)| end)));
+
         let local_name = slice(bytes, at + 30, name_length).expect("inside");
-        if local_name != entry.name.as_slice() || u16_at(bytes, at + 8) != Some(entry.method) {
+        entry.local_extra = slice(bytes, at + 30 + name_length, extra_length)
+            .expect("inside")
+            .to_vec();
+        let values_agree = match descriptor {
+            None => {
+                (
+                    local_crc,
+                    u64::from(local_compressed),
+                    u64::from(local_size),
+                ) == (entry.crc, entry.compressed, entry.size)
+            }
+            Some((start, _)) => {
+                let read = |offset| u64::from(u32_at(bytes, start + offset).expect("inside"));
+                (read(0), read(4), read(8)) == (u64::from(entry.crc), entry.compressed, entry.size)
+            }
+        };
+        if local_name != entry.name.as_slice()
+            || local_method != entry.method
+            || local_flags & COMPARED_FLAGS != entry.flags & COMPARED_FLAGS
+            || !values_agree
+        {
             return Err(Report::entry(Code::LocalHeaderMismatch, index));
         }
+        if renames(&entry.local_extra, &entry.name) {
+            return Err(Report::entry(Code::UnsafeName, index));
+        }
     }
-    let mut ranges: Vec<(u64, u64)> = entries
-        .iter()
-        .map(|entry| (entry.local_offset, entry.data_start + entry.compressed))
-        .collect();
+    // The entries follow each other with nothing between them or before the
+    // central directory, and do not overlap.
     ranges.sort();
-    if ranges.windows(2).any(|pair| pair[0].1 > pair[1].0) {
+    let tiled = ranges.windows(2).all(|pair| pair[0].1 == pair[1].0)
+        && ranges.last().is_none_or(|last| last.1 == directory_offset);
+    if !tiled {
         return Err(malformed());
     }
     Ok(entries)
@@ -496,41 +580,100 @@ fn read_structure(bytes: &[u8]) -> Result<Vec<Entry>, Report> {
 /// P11: the bytes of one entry, inflated at most one byte past the size the
 /// central directory declares, which step 3 held to 100 times the
 /// compressed size.
-fn read_entry(
-    archive: &mut zip::ZipArchive<Cursor<&[u8]>>,
-    entries: &[Entry],
-    index: usize,
-) -> Result<Vec<u8>, Report> {
+fn read_entry(bytes: &[u8], entries: &[Entry], index: usize) -> Result<Vec<u8>, Report> {
     let entry = &entries[index];
-    let mut raw = Vec::new();
-    archive
-        .by_index_raw(index)
-        .and_then(|mut file| Ok(file.read_to_end(&mut raw)?))
-        .map_err(|_| Report::entry(Code::Malformed, index))?;
-    assert_eq!(
-        raw.len() as u64,
-        entry.compressed,
-        "zip returned the compressed bytes"
-    );
+    let refuse = |code| Report::entry(code, index);
+    let raw = slice(bytes, entry.data_start, entry.compressed).expect("checked in step 5");
     let data = if entry.method == 0 {
-        raw
+        raw.to_vec()
     } else {
-        let mut out = Vec::new();
-        flate2::read::DeflateDecoder::new(raw.as_slice())
-            .take(entry.size + 1)
-            .read_to_end(&mut out)
-            .map_err(|_| Report::entry(Code::Malformed, index))?;
+        let limit = entry.size + 1;
+        let mut out: Vec<u8> = Vec::new();
+        let mut inflater = Decompress::new(false);
+        loop {
+            // Never ask for more than the declared size plus one byte, so
+            // nothing past that byte is ever examined.
+            let room = (limit - out.len() as u64).min(64 * 1024) as usize;
+            let mut chunk = vec![0u8; room];
+            let (before_in, before_out) = (inflater.total_in(), inflater.total_out());
+            let input = &raw[before_in as usize..];
+            let status = inflater
+                .decompress(input, &mut chunk, FlushDecompress::None)
+                .map_err(|_| refuse(Code::Malformed))?;
+            let produced = (inflater.total_out() - before_out) as usize;
+            out.extend_from_slice(&chunk[..produced]);
+            if out.len() as u64 > entry.size {
+                return Err(refuse(Code::SizeMismatch));
+            }
+            match status {
+                Status::StreamEnd => break,
+                _ if produced == 0 && inflater.total_in() == before_in => {
+                    // The compressed bytes ran out before the final block.
+                    return Err(refuse(Code::Malformed));
+                }
+                _ => {}
+            }
+        }
+        if inflater.total_in() != raw.len() as u64 {
+            // Bytes after the final block.
+            return Err(refuse(Code::Malformed));
+        }
         out
     };
     if data.len() as u64 != entry.size {
-        return Err(Report::entry(Code::SizeMismatch, index));
+        return Err(refuse(Code::SizeMismatch));
     }
     let mut hasher = crc32fast::Hasher::new();
     hasher.update(&data);
     if hasher.finalize() != entry.crc {
-        return Err(Report::entry(Code::CrcMismatch, index));
+        return Err(refuse(Code::CrcMismatch));
     }
     Ok(data)
+}
+
+/// The largest integer a JSON number may hold, as in I-JSON (RFC 7493).
+const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
+
+/// P13: JSON as `document.json` and `meta.json` hold it. UTF-8 without a
+/// byte-order mark, decoded strictly; no lone surrogate; finite numbers; a
+/// member that appears twice keeps its last value (serde_json's map does
+/// that); a number without a fractional part is an integer, and integers
+/// stay within +-(2^53 - 1). `None` when the bytes break any of this.
+pub fn parse_json(bytes: &[u8]) -> Option<Value> {
+    if bytes.starts_with(b"\xEF\xBB\xBF") {
+        return None;
+    }
+    let text = std::str::from_utf8(bytes).ok()?;
+    // serde_json refuses lone surrogates and numbers out of the f64 range.
+    let mut value: Value = serde_json::from_str(text).ok()?;
+    normalise_numbers(&mut value).then_some(value)
+}
+
+fn normalise_numbers(value: &mut Value) -> bool {
+    match value {
+        Value::Array(items) => items.iter_mut().all(normalise_numbers),
+        Value::Object(members) => members.values_mut().all(normalise_numbers),
+        Value::Number(number) => {
+            let float = number.as_f64().expect("every JSON number has an f64 value");
+            if !float.is_finite() {
+                return false;
+            }
+            if let Some(integer) = number.as_i64() {
+                return integer.unsigned_abs() <= MAX_SAFE_INTEGER as u64;
+            }
+            if number.is_u64() {
+                return false; // above i64::MAX, so above 2^53 - 1
+            }
+            if float.fract() == 0.0 {
+                if float.abs() > MAX_SAFE_INTEGER {
+                    return false;
+                }
+                *value = Value::from(float as i64);
+            }
+            true
+        }
+        _ => true,
+    }
 }
 
 fn schema_validator() -> &'static jsonschema::Validator {
@@ -552,12 +695,14 @@ fn schema_validator() -> &'static jsonschema::Validator {
 /// `jsonschema` 0.33, as `tests/schema.rs` does. E1-05 replaces the schema
 /// check with `model::validate(json, Container::Package, &DocumentLimits)`,
 /// which adds rules 1 to 9 of `schema/studio-v6.md`, and maps any failure to
-/// `package.document_invalid`. The `dataBase64` check stays in front of it,
-/// so the code of that refusal does not depend on the order of E1-05's
-/// checks.
+/// `package.document_invalid`. For a reader to agree with this one, E1-05
+/// must validate the value `parse_json` returns, not the raw text: duplicate
+/// members are resolved (last wins) and integral floats such as `6.0` are
+/// integers before the schema and the typed deserialisation see them. The
+/// `dataBase64` check stays in front of it, so the code of that refusal does
+/// not depend on the order of E1-05's checks.
 pub fn validate_document_json(bytes: &[u8]) -> Result<Value, Report> {
-    let document: Value =
-        serde_json::from_slice(bytes).map_err(|_| Report::new(Code::DocumentInvalid))?;
+    let document = parse_json(bytes).ok_or(Report::new(Code::DocumentInvalid))?;
     if let Some(index) = document
         .get("resources")
         .and_then(Value::as_array)
@@ -584,18 +729,18 @@ fn is_thumbnail(png: &[u8]) -> bool {
     (1..=MAX_THUMBNAIL_SIDE).contains(&width) && (1..=MAX_THUMBNAIL_SIDE).contains(&height)
 }
 
+/// P17: values compare as JSON values after `parse_json`: numbers by value,
+/// strings code point for code point.
 fn meta_agrees(meta: &[u8], document: &Value) -> bool {
-    let Ok(meta) = serde_json::from_slice::<Value>(meta) else {
+    let Some(meta) = parse_json(meta) else {
         return false;
     };
+    let same = |key: &str, theirs: &Value| meta.get(key).is_some_and(|ours| ours == theirs);
     meta["generator"]["name"].is_string()
         && meta["generator"]["version"].is_string()
-        && meta.get("schemaVersion").is_some()
-        && meta["schemaVersion"] == document["version"]
-        && meta.get("createdAt").is_some()
-        && meta["createdAt"] == document["createdAt"]
-        && meta.get("modifiedAt").is_some()
-        && meta["modifiedAt"] == document["modifiedAt"]
+        && same("schemaVersion", &document["version"])
+        && same("createdAt", &document["createdAt"])
+        && same("modifiedAt", &document["modifiedAt"])
 }
 
 /// Reads a package as `schema/studio-package.md` says, loading every
@@ -603,46 +748,19 @@ fn meta_agrees(meta: &[u8], document: &Value) -> bool {
 pub fn read_package(bytes: &[u8]) -> Result<Package, Report> {
     let entries = read_structure(bytes)?;
 
-    let mut archive = zip::ZipArchive::new(Cursor::new(bytes))
-        .unwrap_or_else(|error| panic!("zip refuses what the structure checks accepted: {error}"));
-    assert_eq!(archive.len(), entries.len(), "zip sees the same entries");
-    for (index, entry) in entries.iter().enumerate() {
-        let file = archive.by_index_raw(index).expect("zip reads the entry");
-        let theirs = (
-            file.name_raw().to_vec(),
-            file.header_start(),
-            file.data_start(),
-            file.compressed_size(),
-            file.size(),
-            file.crc32(),
-        );
-        let ours = (
-            entry.name.clone(),
-            entry.local_offset,
-            Some(entry.data_start),
-            entry.compressed,
-            entry.size,
-            entry.crc,
-        );
-        assert_eq!(
-            theirs, ours,
-            "zip and the reference parser disagree on entry {index}"
-        );
-    }
-
     // Step 6: the mimetype.
     let first = entries.first().ok_or(Report::new(Code::Mimetype))?;
     if first.name != b"mimetype"
         || first.local_offset != 0
         || first.method != 0
         || first.flags & 0x08 != 0
-        || first.central_extra != 0
-        || first.local_extra != 0
+        || !first.central_extra.is_empty()
+        || !first.local_extra.is_empty()
         || first.size != MIMETYPE.len() as u64
     {
         return Err(Report::new(Code::Mimetype));
     }
-    if read_entry(&mut archive, &entries, 0)? != MIMETYPE {
+    if read_entry(bytes, &entries, 0)? != MIMETYPE {
         return Err(Report::new(Code::Mimetype));
     }
 
@@ -654,7 +772,7 @@ pub fn read_package(bytes: &[u8]) -> Result<Package, Report> {
 
     // Step 7: document.json.
     let document_index = find(&Role::Document).ok_or(Report::new(Code::MissingDocument))?;
-    let document = validate_document_json(&read_entry(&mut archive, &entries, document_index)?)?;
+    let document = validate_document_json(&read_entry(bytes, &entries, document_index)?)?;
 
     // Step 8: the resources the document names, in its order.
     let mut resources = BTreeMap::new();
@@ -674,7 +792,7 @@ pub fn read_package(bytes: &[u8]) -> Result<Package, Report> {
         if entries[entry].size != byte_length {
             return Err(Report::resource(Code::ResourceLength, index));
         }
-        let bytes = read_entry(&mut archive, &entries, entry)?;
+        let bytes = read_entry(bytes, &entries, entry)?;
         if sha256_hex(&bytes) != hash {
             return Err(Report::resource(Code::ResourceHash, index));
         }
@@ -696,7 +814,7 @@ pub fn read_package(bytes: &[u8]) -> Result<Package, Report> {
         None => notices.push(Report::new(Code::MetaIgnored)),
         Some(index) => {
             let agrees = entries[index].size <= MAX_META_BYTES
-                && read_entry(&mut archive, &entries, index)
+                && read_entry(bytes, &entries, index)
                     .is_ok_and(|meta| meta_agrees(&meta, &document));
             if !agrees {
                 notices.push(Report::entry(Code::MetaIgnored, index));
@@ -705,7 +823,7 @@ pub fn read_package(bytes: &[u8]) -> Result<Package, Report> {
     }
     if let Some(index) = find(&Role::Thumbnail) {
         let usable = entries[index].size <= MAX_THUMBNAIL_BYTES
-            && read_entry(&mut archive, &entries, index).is_ok_and(|png| is_thumbnail(&png));
+            && read_entry(bytes, &entries, index).is_ok_and(|png| is_thumbnail(&png));
         if !usable {
             notices.push(Report::entry(Code::ThumbnailIgnored, index));
         }
@@ -716,8 +834,18 @@ pub fn read_package(bytes: &[u8]) -> Result<Package, Report> {
         document,
         resources,
         notices,
-        names: entries.iter().map(|entry| entry.name.clone()).collect(),
-        methods: entries.iter().map(|entry| entry.method).collect(),
+        entries: entries
+            .iter()
+            .map(|entry| EntryInfo {
+                name: entry.name.clone(),
+                method: entry.method,
+                crc: entry.crc,
+                compressed: entry.compressed,
+                size: entry.size,
+                local_offset: entry.local_offset,
+                data_start: entry.data_start,
+            })
+            .collect(),
     })
 }
 
@@ -728,12 +856,17 @@ pub fn check_writer_rules(bytes: &[u8]) -> Result<(), String> {
     if !package.notices.is_empty() {
         return Err(format!("notices: {:?}", package.notices));
     }
+    let names: Vec<&[u8]> = package
+        .entries
+        .iter()
+        .map(|entry| entry.name.as_slice())
+        .collect();
     let mut expected: Vec<Vec<u8>> = vec![
         b"mimetype".to_vec(),
         b"document.json".to_vec(),
         b"meta.json".to_vec(),
     ];
-    if package.names.iter().any(|name| name == b"thumbnail.png") {
+    if names.contains(&b"thumbnail.png".as_slice()) {
         expected.push(b"thumbnail.png".to_vec());
     }
     expected.extend(
@@ -742,12 +875,16 @@ pub fn check_writer_rules(bytes: &[u8]) -> Result<(), String> {
             .keys()
             .map(|hash| format!("resources/{hash}").into_bytes()),
     );
-    if package.names != expected {
+    if names != expected.iter().map(Vec::as_slice).collect::<Vec<_>>() {
         return Err("entries are not in the writer's order".into());
     }
-    for (name, &method) in package.names.iter().zip(&package.methods) {
-        if method != 0 && name != b"document.json" && name != b"meta.json" {
-            return Err(format!("{} is not stored", String::from_utf8_lossy(name)));
+    for entry in &package.entries {
+        let text = entry.name == b"document.json" || entry.name == b"meta.json";
+        if entry.method != 0 && !text {
+            return Err(format!(
+                "{} is not stored",
+                String::from_utf8_lossy(&entry.name)
+            ));
         }
     }
     Ok(())

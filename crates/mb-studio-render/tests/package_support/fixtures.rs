@@ -9,7 +9,9 @@
 
 use std::path::Path;
 
-use super::writer::{Archive, DEFLATE, Entry, SYMLINK, info_zip_extra, png};
+use super::writer::{
+    Archive, DEFLATE, Entry, SYMLINK, crc32, deflate, info_zip_extra, png, unicode_path_extra,
+};
 
 pub const MIMETYPE: &[u8] = b"application/vnd.makersbrain.studio+zip";
 /// Put in every entry name and every byte a fixture adds, so a test can
@@ -97,9 +99,9 @@ pub fn meta_json(document: &serde_json::Value, modified_at: Option<&str>) -> Vec
     .into_bytes()
 }
 
-/// The thumbnail of the thermal label: 250 by 150 pixels, its page's shape.
+/// The thumbnail of the thermal label: 10 by 6 pixels, its page's shape.
 pub fn label_thumbnail() -> Vec<u8> {
-    png(250, 150)
+    png(10, 6)
 }
 
 fn base64_decode(text: &str) -> Vec<u8> {
@@ -144,6 +146,15 @@ fn marker_file(suffix: &str) -> Vec<u8> {
     format!("{MARKER} {suffix}\n").into_bytes()
 }
 
+/// The label's `document.json` with `from` replaced by `to` once.
+fn edited(document: &[u8], from: &str, to: &[u8]) -> Vec<u8> {
+    let at = document
+        .windows(from.len())
+        .position(|window| window == from.as_bytes())
+        .unwrap_or_else(|| panic!("the label has {from}"));
+    [&document[..at], to, &document[at + from.len()..]].concat()
+}
+
 /// Every committed fixture: its path under `fixtures/package/` and its bytes.
 pub fn all(crate_dir: &Path) -> Vec<(String, Vec<u8>)> {
     let label = Parts::load(crate_dir, "label-thermal");
@@ -152,10 +163,31 @@ pub fn all(crate_dir: &Path) -> Vec<(String, Vec<u8>)> {
     // mimetype, document.json, meta.json, thumbnail.png, resources/<logo>.
     let base = label.entries(Some(thumbnail.clone()));
     let logo = label.resources[0].clone();
+    const DOCUMENT: usize = 1;
+    const META: usize = 2;
+    const THUMBNAIL: usize = 3;
     const RESOURCE: usize = 4;
+    let document: serde_json::Value =
+        serde_json::from_slice(&label.document).expect("document.json is JSON");
 
     let mut out: Vec<(String, Vec<u8>)> = Vec::new();
     let mut add = |name: &str, bytes: Vec<u8>| out.push((name.to_owned(), bytes));
+    let changed =
+        |index: usize, change: &dyn Fn(&mut Entry)| zip(with(base.clone(), index, change));
+    let added = |entry: Entry| zip(plus(base.clone(), entry));
+    let archive = |change: &dyn Fn(&mut Archive)| {
+        let mut archive = Archive::of(base.clone());
+        change(&mut archive);
+        archive.build()
+    };
+    let unknown = |name: &[u8]| Entry::stored(name, marker_file("unknown entry"));
+    let declared = |name: &str, size: u32, compressed_length: usize| {
+        let mut entry = Entry::deflated(name, Vec::new());
+        entry.compressed = Some(vec![0x5A; compressed_length]);
+        entry.declared_size = Some(size);
+        entry
+    };
+    let corrupt_deflate = || vec![0xFFu8; 100]; // block type 3 does not exist
 
     // Valid packages.
     add("valid/label-thermal.mbs", zip(base.clone()));
@@ -178,6 +210,13 @@ pub fn all(crate_dir: &Path) -> Vec<(String, Vec<u8>)> {
         );
         add("valid/unknown-entries.mbs", zip(entries));
     }
+    add(
+        "valid/odd-names.mbs",
+        zip(plus(
+            plus(base.clone(), unknown(b"./notes.txt")),
+            unknown(b"notes-\xFF.txt"),
+        )),
+    );
     {
         // As `zip -r` re-saves a package on Linux: a directory entry,
         // Info-ZIP extra fields and data descriptors, everything deflated but
@@ -202,96 +241,271 @@ pub fn all(crate_dir: &Path) -> Vec<(String, Vec<u8>)> {
         ];
         add("valid/resaved-with-deflate.mbs", zip(entries));
     }
+    add(
+        "valid/archive-comment.mbs",
+        archive(&|archive| archive.comment = marker_file("archive comment")),
+    );
+    add(
+        "valid/document-json-variants.mbs",
+        changed(DOCUMENT, &|entry| {
+            entry.data = edited(
+                &label.document,
+                "\"version\": 6,",
+                b"\"version\": 5, \"version\": 6.0,",
+            );
+        }),
+    );
+    add(
+        "valid/ratio-at-limit.mbs",
+        added(declared("ratio.bin", 1_000, 10)),
+    );
     {
-        let document: serde_json::Value =
-            serde_json::from_slice(&label.document).expect("document.json is JSON");
-        let entries = with(
-            with(base.clone(), 2, |entry| {
+        let mut corrupt = Entry::deflated("notes.txt", Vec::new());
+        corrupt.compressed = Some(corrupt_deflate());
+        corrupt.declared_size = Some(1_000);
+        let wrong = Entry::stored(
+            format!("resources/{}", "b".repeat(64)),
+            marker_file("wrong bytes"),
+        );
+        add(
+            "valid/ignored-entries-not-inflated.mbs",
+            zip(plus(plus(base.clone(), corrupt), wrong)),
+        );
+    }
+    add(
+        "valid/meta-and-thumbnail-ignored.mbs",
+        zip(with(
+            with(base.clone(), META, |entry| {
                 entry.data = meta_json(&document, Some("2026-12-21T09:30:00Z"));
             }),
-            3,
+            THUMBNAIL,
             |entry| entry.data = png(2048, 1),
-        );
-        add("valid/meta-and-thumbnail-ignored.mbs", zip(entries));
+        )),
+    );
+    add(
+        "valid/meta-and-thumbnail-not-parsed.mbs",
+        zip(with(
+            with(base.clone(), META, |entry| {
+                entry.data = marker_file("not JSON")
+            }),
+            THUMBNAIL,
+            |entry| entry.data = marker_file("not a PNG"),
+        )),
+    );
+    add(
+        "valid/meta-and-thumbnail-crc.mbs",
+        zip(with(
+            with(base.clone(), META, |entry| {
+                entry.crc = Some(crc32(&entry.data) ^ 1)
+            }),
+            THUMBNAIL,
+            |entry| entry.crc = Some(crc32(&entry.data) ^ 1),
+        )),
+    );
+    {
+        let mut entries = with(base.clone(), THUMBNAIL, |entry| entry.data = png(10, 1025));
+        entries.remove(META);
+        add("valid/meta-missing-thumbnail-too-tall.mbs", zip(entries));
     }
+    add(
+        "valid/thumbnail-at-limit.mbs",
+        changed(THUMBNAIL, &|entry| entry.data = png(1, 1024)),
+    );
+    add(
+        "valid/thumbnail-zero-width.mbs",
+        changed(THUMBNAIL, &|entry| entry.data = png(0, 10)),
+    );
 
     // Invalid packages, one per refusal.
+    add("invalid/empty-file.mbs", Vec::new());
     add("invalid/not-a-zip.mbs", label.flat.clone());
     {
         let whole = zip(base.clone());
         add("invalid/truncated.mbs", whole[..whole.len() - 10].to_vec());
     }
     add(
+        "invalid/trailing-bytes.mbs",
+        archive(&|archive| archive.trailing = marker_file("after the end record")),
+    );
+    add(
+        "invalid/comment-fake-end-record.mbs",
+        archive(&|archive| {
+            // The last 22 bytes of the comment look like an end record whose
+            // central directory starts past the end of the file.
+            let mut fake = b"PK\x05\x06\0\0\0\0\0\0\0\0\0\0\0\0".to_vec();
+            fake.extend_from_slice(&0x00FF_FFFFu32.to_le_bytes());
+            fake.extend_from_slice(&[0, 0]);
+            archive.comment = [marker_file("comment").as_slice(), &fake].concat();
+        }),
+    );
+    add(
+        "invalid/short-directory.mbs",
+        archive(&|archive| archive.total_entries = Some(6)),
+    );
+    add(
+        "invalid/bytes-before-directory.mbs",
+        archive(&|archive| archive.before_directory = marker_file("before the directory")),
+    );
+    add(
+        "invalid/gap-between-entries.mbs",
+        changed(DOCUMENT, &|entry| {
+            entry.gap_after = marker_file("between entries")
+        }),
+    );
+    {
+        // a.txt claims 50 bytes, which run into b.txt's local header.
+        let mut overlapping = Entry::stored("a.txt", vec![b'a'; 10]);
+        overlapping.declared_size = Some(50);
+        overlapping.declared_compressed_size = Some(50);
+        add(
+            "invalid/overlapping-entries.mbs",
+            zip(plus(
+                plus(base.clone(), overlapping),
+                Entry::stored("b.txt", vec![b'b'; 10]),
+            )),
+        );
+    }
+    {
+        let mut long = Entry::stored("a.txt", vec![b'a'; 10]);
+        long.declared_size = Some(20);
+        long.declared_compressed_size = Some(20);
+        add("invalid/data-into-directory.mbs", added(long));
+    }
+    add(
+        "invalid/deflate-corrupt.mbs",
+        changed(DOCUMENT, &|entry| {
+            entry.compressed = Some(corrupt_deflate())
+        }),
+    );
+    add(
+        "invalid/deflate-truncated.mbs",
+        changed(DOCUMENT, &|entry| {
+            let whole = deflate(&entry.data);
+            entry.compressed = Some(whole[..whole.len() - 20].to_vec());
+        }),
+    );
+    add(
+        "invalid/deflate-trailing-bytes.mbs",
+        changed(DOCUMENT, &|entry| {
+            entry.compressed = Some([deflate(&entry.data), vec![0; 8]].concat());
+        }),
+    );
+    add(
         "invalid/multiple-disks.mbs",
-        Archive {
-            disk: 1,
-            central_directory_disk: 1,
-            ..Archive::of(base.clone())
-        }
-        .build(),
+        archive(&|archive| {
+            archive.disk = 1;
+            archive.central_directory_disk = 1;
+        }),
+    );
+    add(
+        "invalid/entries-on-disk-mismatch.mbs",
+        archive(&|archive| archive.entries_on_disk = Some(4)),
+    );
+    add(
+        "invalid/entry-on-disk-1.mbs",
+        changed(RESOURCE, &|entry| entry.disk_start = 1),
     );
     add(
         "invalid/zip64.mbs",
-        Archive {
-            zip64: true,
-            ..Archive::of(base.clone())
-        }
-        .build(),
+        archive(&|archive| archive.zip64 = true),
+    );
+    add(
+        "invalid/zip64-size.mbs",
+        changed(RESOURCE, &|entry| entry.declared_size = Some(0xFFFF_FFFF)),
     );
     add(
         "invalid/encrypted.mbs",
-        zip(with(base.clone(), RESOURCE, |entry| entry.flags |= 1)),
+        changed(RESOURCE, &|entry| entry.flags |= 1),
+    );
+    add(
+        "invalid/encrypted-strong.mbs",
+        changed(RESOURCE, &|entry| entry.flags |= 0x40),
+    );
+    add(
+        "invalid/encrypted-aes.mbs",
+        changed(RESOURCE, &|entry| {
+            entry.method = 99;
+            entry.compressed = Some(entry.data.clone());
+        }),
     );
     add(
         "invalid/compression-method.mbs",
-        zip(with(base.clone(), RESOURCE, |entry| {
+        changed(RESOURCE, &|entry| {
             entry.method = 12; // bzip2
             entry.compressed = Some(entry.data.clone());
-        })),
+        }),
     );
-    let unknown = |name: &str| Entry::stored(name, marker_file("unknown entry"));
-    add(
-        "invalid/name-absolute.mbs",
-        zip(plus(base.clone(), unknown(&format!("/{MARKER}.txt")))),
-    );
+    let name = |text: &str| text.replace("M", MARKER).into_bytes();
+    add("invalid/name-absolute.mbs", added(unknown(&name("/M.txt"))));
     add(
         "invalid/name-parent.mbs",
-        zip(plus(
-            base.clone(),
-            unknown(&format!("resources/../{MARKER}.txt")),
-        )),
+        added(unknown(&name("resources/../M.txt"))),
+    );
+    add(
+        "invalid/name-dots-inside.mbs",
+        added(unknown(&name("M..txt"))),
     );
     add(
         "invalid/name-backslash.mbs",
-        zip(plus(
-            base.clone(),
-            unknown(&format!("resources\\{MARKER}.txt")),
-        )),
+        added(unknown(&name("resources\\M.txt"))),
+    );
+    add("invalid/name-colon.mbs", added(unknown(&name("c:M.txt"))));
+    add("invalid/name-nul.mbs", added(unknown(&name("M.txt\0.png"))));
+    add("invalid/name-empty.mbs", added(unknown(b"")));
+    add(
+        "invalid/name-unicode-path-central.mbs",
+        changed(RESOURCE, &|entry| {
+            entry.central_extra = unicode_path_extra(&entry.name, b"document.json");
+        }),
+    );
+    add(
+        "invalid/name-unicode-path-local.mbs",
+        changed(RESOURCE, &|entry| {
+            entry.local_extra = unicode_path_extra(&entry.name, b"document.json");
+        }),
     );
     add(
         "invalid/symlink.mbs",
-        zip(plus(base.clone(), {
+        added({
             let mut link = Entry::stored(format!("{MARKER}-link"), b"document.json".to_vec());
             link.external = SYMLINK;
             link
-        })),
+        }),
     );
     add(
         "invalid/duplicate-name.mbs",
-        zip(plus(
-            base.clone(),
-            Entry::deflated("document.json", label.document.clone()),
-        )),
+        added(Entry::deflated("document.json", label.document.clone())),
     );
     add(
         "invalid/local-name-mismatch.mbs",
-        zip(with(base.clone(), RESOURCE, |entry| {
+        changed(RESOURCE, &|entry| {
             entry.local_name = Some(format!("{MARKER}.png").into_bytes());
-        })),
+        }),
     );
     add(
         "invalid/local-method-mismatch.mbs",
-        zip(with(base.clone(), 1, |entry| entry.local_method = Some(0))),
+        changed(DOCUMENT, &|entry| entry.local_method = Some(0)),
+    );
+    add(
+        "invalid/local-flags-mismatch.mbs",
+        changed(DOCUMENT, &|entry| entry.local_flags = Some(0x08)),
+    );
+    add(
+        "invalid/local-crc-mismatch.mbs",
+        changed(RESOURCE, &|entry| {
+            entry.local_crc = Some(crc32(&entry.data) ^ 1)
+        }),
+    );
+    add(
+        "invalid/local-size-mismatch.mbs",
+        changed(RESOURCE, &|entry| entry.local_size = Some(74)),
+    );
+    add(
+        "invalid/data-descriptor-mismatch.mbs",
+        changed(DOCUMENT, &|entry| {
+            entry.data_descriptor = true;
+            entry.descriptor_crc = Some(crc32(&entry.data) ^ 1);
+        }),
     );
     add("invalid/mimetype-missing.mbs", zip(base[1..].to_vec()));
     {
@@ -301,46 +515,80 @@ pub fn all(crate_dir: &Path) -> Vec<(String, Vec<u8>)> {
     }
     add(
         "invalid/mimetype-deflated.mbs",
-        zip(with(base.clone(), 0, |entry| entry.method = DEFLATE)),
+        changed(0, &|entry| entry.method = DEFLATE),
     );
     add(
         "invalid/mimetype-extra-field.mbs",
-        zip(with(base.clone(), 0, |entry| {
+        changed(0, &|entry| {
             entry.local_extra = info_zip_extra();
             entry.central_extra = info_zip_extra();
-        })),
+        }),
+    );
+    add(
+        "invalid/mimetype-data-descriptor.mbs",
+        changed(0, &|entry| entry.data_descriptor = true),
     );
     add(
         "invalid/mimetype-wrong-type.mbs",
-        zip(with(base.clone(), 0, |entry| {
-            entry.data = b"application/zip".to_vec();
-        })),
+        changed(0, &|entry| entry.data = b"application/zip".to_vec()),
+    );
+    add(
+        "invalid/mimetype-after-prefix.mbs",
+        archive(&|archive| archive.prefix = vec![0; 16]),
     );
     {
         let mut entries = base.clone();
-        entries.remove(1);
+        entries.remove(DOCUMENT);
         add("invalid/document-missing.mbs", zip(entries));
     }
+    let document_is = |data: Vec<u8>| changed(DOCUMENT, &|entry| entry.data = data.clone());
     add(
         "invalid/document-not-json.mbs",
-        zip(with(base.clone(), 1, |entry| {
-            entry.data = marker_file("not JSON")
-        })),
+        document_is(marker_file("not JSON")),
     );
     add(
         "invalid/document-schema-invalid.mbs",
-        zip(with(base.clone(), 1, |entry| {
-            let text = String::from_utf8(label.document.clone()).expect("UTF-8");
-            let changed = text.replacen("\"version\": 6", "\"version\": 5", 1);
-            assert_ne!(text, changed, "the label names its version");
-            entry.data = changed.into_bytes();
-        })),
+        document_is(edited(&label.document, "\"version\": 6", b"\"version\": 5")),
+    );
+    add(
+        "invalid/document-bom.mbs",
+        document_is([b"\xEF\xBB\xBF".as_slice(), &label.document].concat()),
+    );
+    add(
+        "invalid/document-invalid-utf8.mbs",
+        document_is(edited(&label.document, "mug label\"", b"mug label\xFF\"")),
+    );
+    add(
+        "invalid/document-lone-surrogate.mbs",
+        document_is(edited(
+            &label.document,
+            "mug label\"",
+            b"mug label\\udc00\"",
+        )),
+    );
+    let extension = |value: &str| {
+        let member = format!("\"extensions\": {{ \"example:value\": {value} }},\n  \"display\"");
+        edited(&label.document, "\"display\"", member.as_bytes())
+    };
+    add(
+        "invalid/document-infinite-number.mbs",
+        document_is(extension("1e400")),
+    );
+    add(
+        "invalid/document-unsafe-integer.mbs",
+        document_is(extension("9007199254740993")),
     );
     add(
         "invalid/document-data-base64.mbs",
-        zip(with(base.clone(), 1, |entry| {
-            entry.data = label.flat.clone()
-        })),
+        document_is(label.flat.clone()),
+    );
+    add(
+        "invalid/document-data-base64-null.mbs",
+        document_is(edited(
+            &label.document,
+            "\"byteLength\": 73",
+            b"\"byteLength\": 73, \"dataBase64\": null",
+        )),
     );
     {
         let mut entries = base.clone();
@@ -349,50 +597,82 @@ pub fn all(crate_dir: &Path) -> Vec<(String, Vec<u8>)> {
     }
     add(
         "invalid/resource-length.mbs",
-        zip(with(base.clone(), RESOURCE, |entry| entry.data.push(0))),
+        changed(RESOURCE, &|entry| entry.data.push(0)),
     );
     add(
         "invalid/resource-hash.mbs",
-        zip(with(base.clone(), RESOURCE, |entry| {
+        changed(RESOURCE, &|entry| {
             let last = entry.data.len() - 1;
             entry.data[last] ^= 1;
-        })),
+        }),
     );
     add(
         "invalid/crc-mismatch.mbs",
-        zip(with(base.clone(), RESOURCE, |entry| {
-            entry.crc = Some(super::writer::crc32(&entry.data) ^ 1);
-        })),
+        changed(RESOURCE, &|entry| entry.crc = Some(crc32(&entry.data) ^ 1)),
+    );
+    add(
+        "invalid/document-crc-mismatch.mbs",
+        changed(DOCUMENT, &|entry| entry.crc = Some(crc32(&entry.data) ^ 1)),
     );
     add(
         "invalid/stored-size-mismatch.mbs",
-        zip(with(base.clone(), RESOURCE, |entry| {
-            entry.declared_size = Some(entry.data.len() as u32 + 1);
-        })),
+        changed(RESOURCE, &|entry| {
+            entry.declared_size = Some(entry.data.len() as u32 + 1)
+        }),
     );
     add(
         "invalid/inflates-past-declared-size.mbs",
-        zip(with(base.clone(), 1, |entry| {
-            entry.declared_size = Some(entry.data.len() as u32 - 100);
-        })),
+        changed(DOCUMENT, &|entry| {
+            entry.declared_size = Some(entry.data.len() as u32 - 100)
+        }),
     );
     add(
         "invalid/inflates-short-of-declared-size.mbs",
-        zip(with(base.clone(), 1, |entry| {
-            entry.declared_size = Some(entry.data.len() as u32 + 100);
-        })),
+        changed(DOCUMENT, &|entry| {
+            entry.declared_size = Some(entry.data.len() as u32 + 100)
+        }),
     );
-    {
-        // 100 KiB of zeros deflate to about 640 bytes: a ratio of about 160,
-        // refused from the central directory without inflating.
-        let bomb = Entry::deflated(format!("{MARKER}.bin"), vec![0u8; 100 * 1024]);
-        add(
-            "invalid/compression-ratio.mbs",
-            zip(plus(base.clone(), bomb)),
-        );
-    }
+    add(
+        "invalid/lying-declared-size.mbs",
+        changed(RESOURCE, &|entry| {
+            // Declares the logo's 73 bytes, which the central directory
+            // accepts, but inflates to 64 KiB.
+            entry.data = vec![0; 64 * 1024];
+            entry.method = DEFLATE;
+            entry.declared_size = Some(73);
+        }),
+    );
+    // 100 KiB of zeros deflate to a few hundred bytes: refused from the
+    // central directory without inflating.
+    add(
+        "invalid/compression-ratio.mbs",
+        added(Entry::deflated(
+            format!("{MARKER}.bin"),
+            vec![0u8; 100 * 1024],
+        )),
+    );
+    add(
+        "invalid/ratio-over-limit.mbs",
+        added(declared("ratio.bin", 1_001, 10)),
+    );
+    add(
+        "invalid/document-deflated-past-ratio.mbs",
+        changed(DOCUMENT, &|entry| {
+            // What a writer that deflates everything makes of a document
+            // padded with whitespace: P19 says to store it instead.
+            entry.data = [
+                entry.data.as_slice(),
+                &vec![b' '; DEFLATE_PAST_RATIO_PADDING],
+            ]
+            .concat();
+        }),
+    );
     out
 }
+
+/// The whitespace after the label's `document.json` in
+/// `document-deflated-past-ratio.mbs`: enough for a ratio above 100.
+pub const DEFLATE_PAST_RATIO_PADDING: usize = 400 * 1024;
 
 pub fn sha256_hex(bytes: &[u8]) -> String {
     use sha2::Digest;

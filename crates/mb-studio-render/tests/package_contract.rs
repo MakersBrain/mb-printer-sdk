@@ -1,22 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The `.mbs` package contract, `schema/studio-package.md`, checked by its
 //! reference reader against the fixtures in `fixtures/package/` and against
-//! cases built here: the limits, which would be too large to commit, and the
-//! structural faults a zip tool never writes.
+//! the cases too large to commit, which the tests below build as the
+//! contract's "Cases built by the test" describes.
 //!
 //! Each table row names the rule of the contract it tests. A fixture without
 //! a row, a row without a fixture, a rule without a case or a code without a
-//! case fails the build.
+//! case fails the build. Every package the reader accepts is also opened
+//! with the `zip` crate, which must see the same entries and bytes.
 
 mod package_support;
 
 use std::collections::BTreeSet;
 use std::fs;
+use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
 
 use package_support::fixtures::{self, MARKER, Parts, sha256_hex};
-use package_support::reader::{self, Code, Report, read_package};
-use package_support::writer::{Archive, Entry, png};
+use package_support::reader::{self, Code, Package, Report, read_package};
+use package_support::writer::{Archive, Entry, STORED, png};
 
 fn crate_dir() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -58,14 +60,33 @@ fn report(code_text: &str, item: Option<usize>) -> Report {
 /// A notice as the tables write it: its code and `details.item`.
 type Notice = (&'static str, Option<usize>);
 
-/// The rules each valid fixture shows, and the notices it must produce.
+/// The rules each valid fixture shows, and the notices it must produce, in
+/// the contract's order (by item, none first, then by code).
 const VALID: &[(&str, &[&str], &[Notice])] = &[
+    ("archive-comment.mbs", &["P1"], &[]),
+    ("document-json-variants.mbs", &["P13", "P17"], &[]),
+    (
+        "ignored-entries-not-inflated.mbs",
+        &["P16"],
+        &[
+            ("package.unknown_entry", Some(5)),
+            ("package.unreferenced_resource", Some(6)),
+        ],
+    ),
     (
         "label-thermal.mbs",
         &["P12", "P13", "P15", "P17", "P18", "P19"],
         &[],
     ),
     ("leaflet-a5.mbs", &["P12", "P13", "P15", "P17", "P19"], &[]),
+    (
+        "meta-and-thumbnail-crc.mbs",
+        &["P11", "P17", "P18"],
+        &[
+            ("package.meta_ignored", Some(2)),
+            ("package.thumbnail_ignored", Some(3)),
+        ],
+    ),
     (
         "meta-and-thumbnail-ignored.mbs",
         &["P17", "P18"],
@@ -75,9 +96,44 @@ const VALID: &[(&str, &[&str], &[Notice])] = &[
         ],
     ),
     (
+        "meta-and-thumbnail-not-parsed.mbs",
+        &["P17", "P18"],
+        &[
+            ("package.meta_ignored", Some(2)),
+            ("package.thumbnail_ignored", Some(3)),
+        ],
+    ),
+    (
+        "meta-missing-thumbnail-too-tall.mbs",
+        &["P17", "P18"],
+        &[
+            ("package.meta_ignored", None),
+            ("package.thumbnail_ignored", Some(2)),
+        ],
+    ),
+    (
+        "odd-names.mbs",
+        &["P6", "P16"],
+        &[
+            ("package.unknown_entry", Some(5)),
+            ("package.unknown_entry", Some(6)),
+        ],
+    ),
+    (
+        "ratio-at-limit.mbs",
+        &["P10"],
+        &[("package.unknown_entry", Some(5))],
+    ),
+    (
         "resaved-with-deflate.mbs",
-        &["P5", "P11", "P16"],
+        &["P5", "P9", "P11", "P16"],
         &[("package.unknown_entry", Some(3))],
+    ),
+    ("thumbnail-at-limit.mbs", &["P18"], &[]),
+    (
+        "thumbnail-zero-width.mbs",
+        &["P18"],
+        &[("package.thumbnail_ignored", Some(3))],
     ),
     (
         "unknown-entries.mbs",
@@ -93,6 +149,18 @@ const VALID: &[(&str, &[&str], &[Notice])] = &[
 /// Each invalid fixture: the rule it breaks, the code and `details.item`.
 const INVALID: &[(&str, &str, &str, Option<usize>)] = &[
     (
+        "bytes-before-directory.mbs",
+        "P1",
+        "package.malformed",
+        None,
+    ),
+    (
+        "comment-fake-end-record.mbs",
+        "P1",
+        "package.malformed",
+        None,
+    ),
+    (
         "compression-method.mbs",
         "P5",
         "package.compression_method",
@@ -106,10 +174,62 @@ const INVALID: &[(&str, &str, &str, Option<usize>)] = &[
     ),
     ("crc-mismatch.mbs", "P11", "package.crc_mismatch", Some(4)),
     (
+        "data-descriptor-mismatch.mbs",
+        "P9",
+        "package.local_header_mismatch",
+        Some(1),
+    ),
+    ("data-into-directory.mbs", "P1", "package.malformed", None),
+    ("deflate-corrupt.mbs", "P11", "package.malformed", Some(1)),
+    (
+        "deflate-trailing-bytes.mbs",
+        "P11",
+        "package.malformed",
+        Some(1),
+    ),
+    ("deflate-truncated.mbs", "P11", "package.malformed", Some(1)),
+    ("document-bom.mbs", "P13", "package.document_invalid", None),
+    (
+        "document-crc-mismatch.mbs",
+        "P11",
+        "package.crc_mismatch",
+        Some(1),
+    ),
+    (
+        "document-data-base64-null.mbs",
+        "P14",
+        "package.data_base64",
+        Some(0),
+    ),
+    (
         "document-data-base64.mbs",
         "P14",
         "package.data_base64",
         Some(0),
+    ),
+    (
+        "document-deflated-past-ratio.mbs",
+        "P19",
+        "package.compression_ratio",
+        Some(1),
+    ),
+    (
+        "document-infinite-number.mbs",
+        "P13",
+        "package.document_invalid",
+        None,
+    ),
+    (
+        "document-invalid-utf8.mbs",
+        "P13",
+        "package.document_invalid",
+        None,
+    ),
+    (
+        "document-lone-surrogate.mbs",
+        "P13",
+        "package.document_invalid",
+        None,
     ),
     (
         "document-missing.mbs",
@@ -130,12 +250,34 @@ const INVALID: &[(&str, &str, &str, Option<usize>)] = &[
         None,
     ),
     (
+        "document-unsafe-integer.mbs",
+        "P13",
+        "package.document_invalid",
+        None,
+    ),
+    (
         "duplicate-name.mbs",
         "P8",
         "package.duplicate_name",
         Some(5),
     ),
+    ("empty-file.mbs", "P1", "package.malformed", None),
+    ("encrypted-aes.mbs", "P4", "package.encrypted", Some(4)),
+    ("encrypted-strong.mbs", "P4", "package.encrypted", Some(4)),
     ("encrypted.mbs", "P4", "package.encrypted", Some(4)),
+    (
+        "entries-on-disk-mismatch.mbs",
+        "P2",
+        "package.multiple_disks",
+        None,
+    ),
+    (
+        "entry-on-disk-1.mbs",
+        "P2",
+        "package.multiple_disks",
+        Some(4),
+    ),
+    ("gap-between-entries.mbs", "P1", "package.malformed", None),
     (
         "inflates-past-declared-size.mbs",
         "P11",
@@ -146,6 +288,18 @@ const INVALID: &[(&str, &str, &str, Option<usize>)] = &[
         "inflates-short-of-declared-size.mbs",
         "P11",
         "package.size_mismatch",
+        Some(1),
+    ),
+    (
+        "local-crc-mismatch.mbs",
+        "P9",
+        "package.local_header_mismatch",
+        Some(4),
+    ),
+    (
+        "local-flags-mismatch.mbs",
+        "P9",
+        "package.local_header_mismatch",
         Some(1),
     ),
     (
@@ -160,6 +314,25 @@ const INVALID: &[(&str, &str, &str, Option<usize>)] = &[
         "package.local_header_mismatch",
         Some(4),
     ),
+    (
+        "local-size-mismatch.mbs",
+        "P9",
+        "package.local_header_mismatch",
+        Some(4),
+    ),
+    (
+        "lying-declared-size.mbs",
+        "P11",
+        "package.size_mismatch",
+        Some(4),
+    ),
+    ("mimetype-after-prefix.mbs", "P12", "package.mimetype", None),
+    (
+        "mimetype-data-descriptor.mbs",
+        "P12",
+        "package.mimetype",
+        None,
+    ),
     ("mimetype-deflated.mbs", "P12", "package.mimetype", None),
     ("mimetype-extra-field.mbs", "P12", "package.mimetype", None),
     ("mimetype-missing.mbs", "P12", "package.mimetype", None),
@@ -168,8 +341,31 @@ const INVALID: &[(&str, &str, &str, Option<usize>)] = &[
     ("multiple-disks.mbs", "P2", "package.multiple_disks", None),
     ("name-absolute.mbs", "P6", "package.unsafe_name", Some(5)),
     ("name-backslash.mbs", "P6", "package.unsafe_name", Some(5)),
+    ("name-colon.mbs", "P6", "package.unsafe_name", Some(5)),
+    ("name-dots-inside.mbs", "P6", "package.unsafe_name", Some(5)),
+    ("name-empty.mbs", "P6", "package.unsafe_name", Some(5)),
+    ("name-nul.mbs", "P6", "package.unsafe_name", Some(5)),
     ("name-parent.mbs", "P6", "package.unsafe_name", Some(5)),
+    (
+        "name-unicode-path-central.mbs",
+        "P6",
+        "package.unsafe_name",
+        Some(4),
+    ),
+    (
+        "name-unicode-path-local.mbs",
+        "P6",
+        "package.unsafe_name",
+        Some(4),
+    ),
     ("not-a-zip.mbs", "P1", "package.malformed", None),
+    ("overlapping-entries.mbs", "P1", "package.malformed", None),
+    (
+        "ratio-over-limit.mbs",
+        "P10",
+        "package.compression_ratio",
+        Some(5),
+    ),
     ("resource-hash.mbs", "P15", "package.resource_hash", Some(0)),
     (
         "resource-length.mbs",
@@ -183,6 +379,7 @@ const INVALID: &[(&str, &str, &str, Option<usize>)] = &[
         "package.missing_resource",
         Some(0),
     ),
+    ("short-directory.mbs", "P1", "package.malformed", None),
     (
         "stored-size-mismatch.mbs",
         "P11",
@@ -190,12 +387,15 @@ const INVALID: &[(&str, &str, &str, Option<usize>)] = &[
         Some(4),
     ),
     ("symlink.mbs", "P7", "package.symlink", Some(5)),
+    ("trailing-bytes.mbs", "P1", "package.malformed", None),
     ("truncated.mbs", "P1", "package.malformed", None),
+    ("zip64-size.mbs", "P3", "package.zip64", Some(4)),
     ("zip64.mbs", "P3", "package.zip64", None),
 ];
 
-/// The cases built by the tests below: test name, rules, codes.
-const GENERATED: &[(&str, &[&str], &[&str])] = &[
+/// The cases too large to commit, built by the tests of the same name as
+/// the contract's "Cases built by the test" describes: rules and codes.
+const BUILT: &[(&str, &[&str], &[&str])] = &[
     (
         "package_size_limit",
         &["P10"],
@@ -222,35 +422,14 @@ const GENERATED: &[(&str, &[&str], &[&str])] = &[
         &["package.total_too_large", "package.unknown_entry"],
     ),
     (
-        "compression_ratio_from_the_central_directory",
-        &["P10"],
-        &["package.compression_ratio"],
+        "meta_and_thumbnail_size_limits",
+        &["P17", "P18"],
+        &["package.meta_ignored", "package.thumbnail_ignored"],
     ),
     (
-        "a_lying_declared_size_stops_inflating",
-        &["P10", "P11"],
-        &["package.size_mismatch"],
-    ),
-    (
-        "broken_structures_are_malformed",
-        &["P1", "P11"],
-        &["package.malformed"],
-    ),
-    (
-        "an_empty_archive_has_no_mimetype",
-        &["P12"],
-        &["package.mimetype"],
-    ),
-    (
-        "ignored_entries_are_never_inflated",
-        &["P16"],
-        &["package.unknown_entry", "package.unreferenced_resource"],
-    ),
-    ("meta_json_notices", &["P17"], &["package.meta_ignored"]),
-    (
-        "thumbnail_notices",
-        &["P18"],
-        &["package.thumbnail_ignored"],
+        "a_document_stored_past_the_ratio_is_read",
+        &["P10", "P19"],
+        &[],
     ),
 ];
 
@@ -286,6 +465,7 @@ fn valid_fixtures_are_read_with_their_notices() {
         match read_package(&bytes) {
             Err(error) => problems.push(format!("{fixture}: refused with {:?}", error)),
             Ok(package) => {
+                zip_agrees(&bytes, &package);
                 // In the order the contract sorts notices: by item, then code.
                 let expected: Vec<Report> = notices
                     .iter()
@@ -393,9 +573,10 @@ fn committed_fixtures_are_what_the_generator_writes() {
         );
         total += bytes.len();
     }
+    // One copy; the repository holds two (fixtures/package and the crate's).
     assert!(
         total < 200 * 1024,
-        "the package fixtures total {total} bytes, over 200 KiB"
+        "one copy of the package fixtures totals {total} bytes, over 200 KiB"
     );
 }
 
@@ -419,13 +600,13 @@ fn every_rule_and_code_has_a_case() {
     );
     covered.extend(INVALID.iter().map(|row| row.1.to_owned()));
     covered.extend(
-        GENERATED
+        BUILT
             .iter()
             .flat_map(|row| row.1.iter().map(|rule| (*rule).to_owned())),
     );
     assert_eq!(
         rules, covered,
-        "every rule of the contract needs a fixture or a generated case"
+        "every rule of the contract needs a fixture or a built case"
     );
 
     let mut codes: BTreeSet<&str> = BTreeSet::new();
@@ -435,9 +616,9 @@ fn every_rule_and_code_has_a_case() {
             .flat_map(|row| row.2.iter().map(|notice| notice.0)),
     );
     codes.extend(INVALID.iter().map(|row| row.2));
-    codes.extend(GENERATED.iter().flat_map(|row| row.2.iter().copied()));
+    codes.extend(BUILT.iter().flat_map(|row| row.2.iter().copied()));
     let all: BTreeSet<&str> = Code::ALL.iter().map(|code| code.as_str()).collect();
-    assert_eq!(all, codes, "every code needs a fixture or a generated case");
+    assert_eq!(all, codes, "every code needs a fixture or a built case");
 
     // The contract's table of codes: | `package.x` | refusal or notice | Pn | message |
     let table: Vec<Vec<String>> = contract
@@ -470,16 +651,66 @@ fn every_rule_and_code_has_a_case() {
         assert_eq!(cells[1], kind, "the kind of {}", cells[0]);
         assert_eq!(cells[3], code.message(), "the message of {}", cells[0]);
     }
-    for &(test, _, _) in GENERATED {
-        let source = include_str!("package_contract.rs");
+    // Each built case is a test here and a row of the contract's table of
+    // built cases, and the contract has no other row.
+    let source = include_str!("package_contract.rs");
+    let described: BTreeSet<&str> = contract
+        .lines()
+        .filter_map(|line| line.strip_prefix("| `case."))
+        .map(|rest| rest.split('`').next().unwrap())
+        .collect();
+    let built: BTreeSet<&str> = BUILT.iter().map(|row| row.0).collect();
+    assert_eq!(described, built, "the contract describes every built case");
+    for test in built {
         assert!(
             source.contains(&format!("fn {test}()")),
-            "GENERATED names a missing test {test}"
+            "BUILT names a missing test {test}"
         );
     }
 }
 
-// Generated cases. The thermal label package has the entries mimetype (0),
+/// The `zip` crate's view of an accepted package: the same entries, at the
+/// same offsets, with the same sizes, CRC-32 and raw bytes.
+fn zip_agrees(bytes: &[u8], package: &Package) {
+    let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).expect("zip opens the package");
+    assert_eq!(
+        archive.len(),
+        package.entries.len(),
+        "zip sees the same entries"
+    );
+    for (index, entry) in package.entries.iter().enumerate() {
+        let mut file = archive.by_index_raw(index).expect("zip reads the entry");
+        let theirs = (
+            file.name_raw().to_vec(),
+            file.header_start(),
+            file.data_start(),
+            file.compressed_size(),
+            file.size(),
+            file.crc32(),
+        );
+        let ours = (
+            entry.name.clone(),
+            entry.local_offset,
+            Some(entry.data_start),
+            entry.compressed,
+            entry.size,
+            entry.crc,
+        );
+        assert_eq!(
+            theirs, ours,
+            "zip and the reference reader disagree on entry {index}"
+        );
+        let mut raw = Vec::new();
+        file.read_to_end(&mut raw).expect("zip reads the raw bytes");
+        let start = entry.data_start as usize;
+        assert!(
+            raw == bytes[start..start + entry.compressed as usize],
+            "zip reads other bytes for entry {index}"
+        );
+    }
+}
+
+// Built cases. The thermal label package has the entries mimetype (0),
 // document.json (1), meta.json (2), thumbnail.png (3) and its logo (4).
 
 fn label() -> Parts {
@@ -490,8 +721,13 @@ fn label_entries() -> Vec<Entry> {
     label().entries(Some(fixtures::label_thumbnail()))
 }
 
-fn read(entries: Vec<Entry>) -> Result<reader::Package, Report> {
-    read_package(&Archive::of(entries).build())
+fn read(entries: Vec<Entry>) -> Result<Package, Report> {
+    let bytes = Archive::of(entries).build();
+    let result = read_package(&bytes);
+    if let Ok(package) = &result {
+        zip_agrees(&bytes, package);
+    }
+    result
 }
 
 fn refusal(entries: Vec<Entry>) -> Report {
@@ -557,13 +793,12 @@ fn entry_count_limit() {
 
 #[test]
 fn resource_size_limit() {
-    let over = declared(
+    let mut entries = label_entries();
+    entries.push(declared(
         &format!("resources/{}", "a".repeat(64)),
         reader::MAX_RESOURCE_BYTES as u32 + 1,
         16,
-    );
-    let mut entries = label_entries();
-    entries.push(over);
+    ));
     assert_eq!(refusal(entries), report("package.entry_too_large", Some(5)));
 
     // A resource of exactly 50 MiB, named by the document, is read.
@@ -613,164 +848,78 @@ fn total_uncompressed_limit() {
 }
 
 #[test]
-fn compression_ratio_from_the_central_directory() {
-    let mut at = label_entries();
-    at.push(declared("ratio.bin", 1_000, 10));
-    assert_eq!(notices(at), vec![report("package.unknown_entry", Some(5))]);
-    let mut over = label_entries();
-    over.push(declared("ratio.bin", 1_001, 10));
-    assert_eq!(refusal(over), report("package.compression_ratio", Some(5)));
+fn meta_and_thumbnail_size_limits() {
+    // meta.json padded with spaces, stored (deflated, spaces pass the ratio
+    // limit): 64 KiB is read, one byte more is ignored.
+    let padded = |length: usize| {
+        let mut entries = label_entries();
+        let mut meta = entries[2].data.clone();
+        meta.resize(length, b' ');
+        entries[2].data = meta;
+        entries[2].method = STORED;
+        entries
+    };
+    assert_eq!(notices(padded(reader::MAX_META_BYTES as usize)), Vec::new());
+    assert_eq!(
+        notices(padded(reader::MAX_META_BYTES as usize + 1)),
+        vec![report("package.meta_ignored", Some(2))]
+    );
+
+    // A PNG padded with zeros after its last chunk: 512 KiB is used, one
+    // byte more is ignored.
+    let thumbnail = |length: usize| {
+        let mut entries = label_entries();
+        let mut png = png(100, 100);
+        png.resize(length, 0);
+        entries[3].data = png;
+        entries
+    };
+    assert_eq!(
+        notices(thumbnail(reader::MAX_THUMBNAIL_BYTES as usize)),
+        Vec::new()
+    );
+    assert_eq!(
+        notices(thumbnail(reader::MAX_THUMBNAIL_BYTES as usize + 1)),
+        vec![report("package.thumbnail_ignored", Some(3))]
+    );
 }
 
 #[test]
-fn a_lying_declared_size_stops_inflating() {
-    // The logo's entry declares the logo's 73 bytes, which passes the
-    // central directory (ratio far below 100), but inflates to 1 MiB.
+fn a_document_stored_past_the_ratio_is_read() {
+    // The document.json of document-deflated-past-ratio.mbs, stored as P19
+    // asks, is read.
     let mut entries = label_entries();
-    entries[4].data = vec![0u8; 1024 * 1024];
-    entries[4].method = package_support::writer::DEFLATE;
-    entries[4].declared_size = Some(73);
-    assert_eq!(refusal(entries), report("package.size_mismatch", Some(4)));
+    let padded = entries[1].data.len() + fixtures::DEFLATE_PAST_RATIO_PADDING;
+    entries[1].data.resize(padded, b' ');
+    entries[1].method = STORED;
+    assert_eq!(notices(entries), Vec::new());
 }
 
+/// The reader returns a result for any input: every truncation of the label
+/// package and every byte of it inverted. What it accepts, `zip` reads the
+/// same way.
 #[test]
-fn broken_structures_are_malformed() {
-    let malformed = report("package.malformed", None);
-    assert_eq!(
-        read_package(&[]).err(),
-        Some(malformed.clone()),
-        "an empty file"
-    );
-
-    // An entry whose data runs into the next entry's local header.
-    let mut entries = label_entries();
-    let mut overlapping = Entry::stored("a.txt", vec![b'a'; 10]);
-    overlapping.declared_size = Some(50);
-    overlapping.declared_compressed_size = Some(50);
-    entries.push(overlapping);
-    entries.push(Entry::stored("b.txt", vec![b'b'; 10]));
-    assert_eq!(refusal(entries), malformed, "overlapping entries");
-
-    // The last entry's data runs into the central directory.
-    let mut entries = label_entries();
-    let mut long = Entry::stored("a.txt", vec![b'a'; 10]);
-    long.declared_size = Some(20);
-    long.declared_compressed_size = Some(20);
-    entries.push(long);
-    assert_eq!(
-        refusal(entries),
-        malformed,
-        "data inside the central directory"
-    );
-
-    // The end record counts one entry more than the directory holds.
-    let mut bytes = Archive::of(label_entries()).build();
-    let end = bytes.len() - 22;
-    for offset in [8, 10] {
-        let count = u16::from_le_bytes([bytes[end + offset], bytes[end + offset + 1]]) + 1;
-        bytes[end + offset..end + offset + 2].copy_from_slice(&count.to_le_bytes());
+fn no_damaged_label_makes_the_reader_panic() {
+    let bytes = fs::read(crate_dir().join("fixtures/package/valid/label-thermal.mbs")).unwrap();
+    let mut accepted = 0;
+    for length in 0..bytes.len() {
+        assert!(
+            read_package(&bytes[..length]).is_err(),
+            "a truncation is refused"
+        );
     }
-    assert_eq!(
-        read_package(&bytes).err(),
-        Some(malformed),
-        "a short central directory"
-    );
-
-    // document.json is not a deflate stream (block type 3 does not exist).
-    let mut entries = label_entries();
-    entries[1].compressed = Some(vec![0xFF; 100]);
-    assert_eq!(
-        refusal(entries),
-        report("package.malformed", Some(1)),
-        "corrupt deflate data"
-    );
-}
-
-#[test]
-fn an_empty_archive_has_no_mimetype() {
-    assert_eq!(refusal(Vec::new()), report("package.mimetype", None));
-}
-
-#[test]
-fn ignored_entries_are_never_inflated() {
-    let mut entries = label_entries();
-    let mut corrupt = Entry::deflated("notes.txt", Vec::new());
-    corrupt.compressed = Some(vec![0xFF; 100]);
-    corrupt.declared_size = Some(1_000);
-    entries.push(corrupt);
-    let wrong = b"bytes that do not hash to the name".to_vec();
-    entries.push(Entry::stored(
-        format!("resources/{}", "b".repeat(64)),
-        wrong,
-    ));
-    assert_eq!(
-        notices(entries),
-        vec![
-            report("package.unknown_entry", Some(5)),
-            report("package.unreferenced_resource", Some(6)),
-        ]
-    );
-}
-
-#[test]
-fn meta_json_notices() {
-    let mut missing = label_entries();
-    missing.remove(2);
-    assert_eq!(notices(missing), vec![report("package.meta_ignored", None)]);
-
-    let mut not_json = label_entries();
-    not_json[2].data = b"not JSON".to_vec();
-    assert_eq!(
-        notices(not_json),
-        vec![report("package.meta_ignored", Some(2))]
-    );
-
-    let mut too_large = label_entries();
-    let mut padded = too_large[2].data.clone();
-    padded.resize(reader::MAX_META_BYTES as usize + 1, b' ');
-    too_large[2].data = padded.clone();
-    // Stored: spaces deflate past the ratio limit.
-    too_large[2].method = package_support::writer::STORED;
-    assert_eq!(
-        notices(too_large),
-        vec![report("package.meta_ignored", Some(2))]
-    );
-    padded.truncate(reader::MAX_META_BYTES as usize);
-    let mut at = label_entries();
-    at[2].data = padded;
-    at[2].method = package_support::writer::STORED;
-    assert_eq!(notices(at), Vec::new(), "64 KiB of meta.json is read");
-}
-
-#[test]
-fn thumbnail_notices() {
-    let mut not_png = label_entries();
-    not_png[3].data = b"not a PNG".to_vec();
-    assert_eq!(
-        notices(not_png),
-        vec![report("package.thumbnail_ignored", Some(3))]
-    );
-
-    let mut too_large = label_entries();
-    let mut padded = png(100, 100);
-    padded.resize(reader::MAX_THUMBNAIL_BYTES as usize + 1, 0);
-    too_large[3].data = padded;
-    assert_eq!(
-        notices(too_large),
-        vec![report("package.thumbnail_ignored", Some(3))]
-    );
-
-    let mut at = label_entries();
-    at[3].data = png(1, reader::MAX_THUMBNAIL_SIDE);
-    assert_eq!(
-        notices(at),
-        Vec::new(),
-        "a long side of 1,024 px is accepted"
-    );
-    let mut empty = label_entries();
-    empty[3].data = png(0, 10);
-    assert_eq!(
-        notices(empty),
-        vec![report("package.thumbnail_ignored", Some(3))]
+    for at in 0..bytes.len() {
+        let mut damaged = bytes.clone();
+        damaged[at] ^= 0xFF;
+        if let Ok(package) = read_package(&damaged) {
+            zip_agrees(&damaged, &package);
+            accepted += 1;
+        }
+    }
+    // Inverting a byte of the DOS time or date, or of an unchecked field such
+    // as "version needed", leaves a readable package.
+    assert!(
+        accepted < bytes.len() / 4,
+        "{accepted} damaged packages accepted"
     );
 }
