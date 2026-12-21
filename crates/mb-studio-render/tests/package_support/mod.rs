@@ -3,4 +3,5 @@
 //! `examples/write_package_fixtures.rs`.
 
 pub mod fixtures;
+pub mod reader;
 pub mod writer;
