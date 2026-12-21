@@ -1,0 +1,9 @@
+{
+  "name": "s2-web",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "dependencies": {
+    "playwright-core": "^1.62.1"
+  }
+}

@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Spike S2 (text layout). Standalone workspace: not part of the SDK build.
+[workspace]
+members = ["textlayout", "outputs"]
+resolver = "2"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.bench]
+inherits = "release"
+opt-level = 3
+
+# Same as release but optimised for speed, to see what opt-level "z" costs in layout time.
+[profile.speed]
+inherits = "release"
+opt-level = 3

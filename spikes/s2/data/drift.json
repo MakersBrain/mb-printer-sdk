@@ -1,0 +1,65 @@
+{
+ "rb/fixtures": {
+  "pieces": 8,
+  "meanDriftPx": 0.11382816344869591,
+  "maxDriftPx": 0.23305842842919988,
+  "worstAt": "label-thermal:title: Stoneware, 350 ml",
+  "exactPathMaxErrorPx": 0.000043137918288692845
+ },
+ "rb/stress": {
+  "pieces": 60,
+  "meanDriftPx": 0.09406140785629384,
+  "maxDriftPx": 0.16300054595419597,
+  "worstAt": "french: 12,50 € » : l’œuvre ",
+  "exactPathMaxErrorPx": 0.00001937746063745597
+ },
+ "rb/200": {
+  "pieces": 648,
+  "meanDriftPx": 0.19915789021761707,
+  "maxDriftPx": 6.951666077223317,
+  "worstAt": "body-47: and inventory to céramique efficient eff",
+  "exactPathMaxErrorPx": 0.000043137918288692845
+ },
+ "parley/fixtures": {
+  "pieces": 8,
+  "meanDriftPx": 0.11382816344869591,
+  "maxDriftPx": 0.23305842842919988,
+  "worstAt": "label-thermal:title: Stoneware, 350 ml",
+  "exactPathMaxErrorPx": 0.000043137918288692845
+ },
+ "parley/stress": {
+  "pieces": 60,
+  "meanDriftPx": 0.09406140785629384,
+  "maxDriftPx": 0.16300054595419597,
+  "worstAt": "french: 12,50 € » : l’œuvre ",
+  "exactPathMaxErrorPx": 0.00001937746063745597
+ },
+ "parley/200": {
+  "pieces": 648,
+  "meanDriftPx": 0.1654267130393311,
+  "maxDriftPx": 0.8795775406108194,
+  "worstAt": "body-87: morning of to in your céramique workshop",
+  "exactPathMaxErrorPx": 0.000043137918288692845
+ },
+ "cosmic/fixtures": {
+  "pieces": 8,
+  "meanDriftPx": 0.11382816344869591,
+  "maxDriftPx": 0.23305842842919988,
+  "worstAt": "label-thermal:title: Stoneware, 350 ml",
+  "exactPathMaxErrorPx": 0.000043137918288692845
+ },
+ "cosmic/stress": {
+  "pieces": 61,
+  "meanDriftPx": 0.10368396448445923,
+  "maxDriftPx": 0.568400552110581,
+  "worstAt": "french: où êtes-vous ? Où",
+  "exactPathMaxErrorPx": 0.00001937746063745597
+ },
+ "cosmic/200": {
+  "pieces": 648,
+  "meanDriftPx": 0.1940553368263018,
+  "maxDriftPx": 6.951666077223317,
+  "worstAt": "body-47: and inventory to céramique efficient eff",
+  "exactPathMaxErrorPx": 0.000043137918288692845
+ }
+}

@@ -1,0 +1,6 @@
+target/
+web/node_modules/
+wasm/
+build-*.log
+*.pgm
+out/*-bbox.html

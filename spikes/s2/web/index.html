@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html><head><meta charset="utf-8"><title>S2</title>
+<style>
+  body { margin: 0; }
+  #host { position: absolute; left: 0; top: 0; width: 4000px; }
+  #host .element { position: relative; margin: 0 0 8px 0; outline: 1px solid #ccc; }
+  /* The editor's scoped rule from ElementLayer.svelte, toggled to see what it does to run spans. */
+  body.flex-runs .element span { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; overflow: hidden; }
+  body.flex-runs .element span.text-body { display: block; width: 100%; min-width: 0; height: auto; overflow: visible; position: relative; z-index: 1; }
+  #host .element > span { width: 100%; height: 100%; }
+  #host .element span.text-body { display: block; width: 100%; min-width: 0; height: auto; overflow: visible; }
+  svg { display: block; }
+  svg text { white-space: pre; }
+</style></head>
+<body>
+<div id="host"></div>
+<svg id="svg" viewBox="0 0 400 400" style="width:1512px;height:1512px" font-family="S2 DejaVu Sans"></svg>
+<svg id="canvas"></svg>
+<script type="module" src="/web/compare.js"></script>
+<script type="module" src="/web/bench.js"></script>
+</body></html>

@@ -1,0 +1,49 @@
+{
+ "size": [
+  1183,
+  1678
+ ],
+ "sizes": {
+  "canvas": [
+   1184,
+   1679
+  ],
+  "pdf": [
+   1183,
+   1679
+  ],
+  "thermal": [
+   1183,
+   1678
+  ]
+ },
+ "canvas->pdf": {
+  "ink": 18521,
+  "matched": 0.9693861022622968
+ },
+ "pdf->canvas": {
+  "ink": 17875,
+  "matched": 1
+ },
+ "canvas->thermal": {
+  "ink": 18521,
+  "matched": 0.9683602397278764
+ },
+ "thermal->canvas": {
+  "ink": 18080,
+  "matched": 0.9988384955752212
+ },
+ "pdf->thermal": {
+  "ink": 17875,
+  "matched": 1
+ },
+ "thermal->pdf": {
+  "ink": 18080,
+  "matched": 1
+ },
+ "pdfText": {
+  "engineLines": 3,
+  "pdfLinesIdentical": 3,
+  "diffs": []
+ }
+}
