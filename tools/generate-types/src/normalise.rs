@@ -74,9 +74,8 @@ pub fn normalise(mut schema: Value) -> Result<Value, Error> {
     add_titles(&mut schema)?;
     drop_conditionals(&mut schema)?;
     flatten_all_of(&mut schema)?;
-    for definition in ["paint", "pathCommand"] {
-        split_multi_value_tags(&mut schema, definition)?;
-    }
+    split_multi_value_tags(&mut schema, "paint", &[("radial", "angle")])?;
+    split_multi_value_tags(&mut schema, "pathCommand", &[])?;
     type_empty_z_values(&mut schema)?;
     inline_elements(&mut schema)?;
     rewrite_keywords(&mut schema);
@@ -286,7 +285,17 @@ fn flatten_object(
 /// and radial gradients of `paint` (tag `type`) and the M and L commands of
 /// `pathCommand` (tag `kind`). The copies keep every property, `angle` of a
 /// radial gradient included: the schema accepts it, so the types must too.
-fn split_multi_value_tags(schema: &mut Value, name: &str) -> Result<(), Error> {
+///
+/// `no_default` lists `(tag value, property)` pairs whose `default` the copy
+/// for that tag value drops, so the property becomes an `Option` that is
+/// written only when the document has it. `angle` is for linear gradients
+/// only; with its default, every radial gradient would be written with an
+/// `angle: 0` it never had.
+fn split_multi_value_tags(
+    schema: &mut Value,
+    name: &str,
+    no_default: &[(&str, &str)],
+) -> Result<(), Error> {
     let definition = definition_mut(schema, name)?;
     let variants = definition["oneOf"]
         .as_array_mut()
@@ -300,6 +309,7 @@ fn split_multi_value_tags(schema: &mut Value, name: &str) -> Result<(), Error> {
         })
         .ok_or_else(|| format!("$defs/{name}: no tag property common to every variant"))?;
     let mut split = Vec::new();
+    let mut applied = 0;
     for variant in variants.drain(..) {
         match variant["properties"][tag]
             .get("enum")
@@ -309,6 +319,21 @@ fn split_multi_value_tags(schema: &mut Value, name: &str) -> Result<(), Error> {
                 for value in values {
                     let mut copy = variant.clone();
                     copy["properties"][tag] = json!({ "const": value });
+                    for (tag_value, property) in no_default {
+                        if value != tag_value {
+                            continue;
+                        }
+                        let removed = copy["properties"]
+                            .get_mut(*property)
+                            .and_then(Value::as_object_mut)
+                            .and_then(|schema| schema.remove("default"));
+                        if removed.is_none() {
+                            return Err(format!(
+                                "$defs/{name}: the {tag_value} variant has no {property} with a default"
+                            ));
+                        }
+                        applied += 1;
+                    }
                     split.push(copy);
                 }
             }
@@ -316,7 +341,13 @@ fn split_multi_value_tags(schema: &mut Value, name: &str) -> Result<(), Error> {
         }
     }
     *variants = split;
-    Ok(())
+    if applied == no_default.len() {
+        Ok(())
+    } else {
+        Err(format!(
+            "$defs/{name}: a tag value in {no_default:?} is not one of the split variants"
+        ))
+    }
 }
 
 /// Step: give the `values` of the Z path command an item type. The schema

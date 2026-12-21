@@ -3458,8 +3458,12 @@ pub enum Paint {
     #[serde(rename = "radial")]
     Radial {
         ///Linear gradients only.
-        #[serde(default = "defaults::paint_radial_angle")]
-        angle: Millidegrees,
+        #[serde(
+            default,
+            deserialize_with = "::json_serde::deserialize_some",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        angle: ::std::option::Option<Millidegrees>,
         stops: ::std::vec::Vec<GradientStop>,
     },
     #[serde(rename = "pattern")]
@@ -6108,9 +6112,6 @@ pub mod defaults {
         super::PageTrimShape::Rectangle
     }
     pub(super) fn paint_linear_angle() -> super::Millidegrees {
-        super::Millidegrees(0_i64)
-    }
-    pub(super) fn paint_radial_angle() -> super::Millidegrees {
         super::Millidegrees(0_i64)
     }
     pub(super) fn stroke_cap() -> super::StrokeCap {
