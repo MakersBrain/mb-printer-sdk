@@ -3,7 +3,9 @@
 # Build the native release bins and write every PDF of the spike into out/. Run inside the
 # default dev shell, from spikes/s4.
 set -euo pipefail
-F=${FONT:-/home/rick/projects-caddy/makersbrain/mb-studio/packages/studio-editor/assets/fonts/dejavu-sans-400.ttf}
+# The font defaults to the copy bundled in a sibling mb-studio checkout.
+WORKSPACE=$(cd "$(dirname "$0")/../../../.." && pwd)
+F=${FONT:-$WORKSPACE/mb-studio/packages/studio-editor/assets/fonts/dejavu-sans-400.ttf}
 I=inputs
 args="$I/photo.jpg $I/badge.png $I/spring-workshop.mbs $I/sRGB-v4.icc"
 mkdir -p out/bin

@@ -321,6 +321,6 @@ Patterns (1):
 --- gs inkcov
  0.97795  0.98503  0.97711  0.46872 CMYK OK
  1.00000  1.00000  1.00000  0.07834 CMYK OK
-PASS /tmp/claude-1000/s/009373925217/scratchpad/spike-s4/spikes/s4/out/krilla-pdfa3.pdf 3b
+PASS <worktree>/spikes/s4/out/krilla-pdfa3.pdf 3b
 krilla font raw 13762 filtered 363429f8069c 25880
 pdf-writer font raw 13762 filtered 363429f8069c 25880
