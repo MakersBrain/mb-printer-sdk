@@ -6,6 +6,8 @@
 //! nothing else allocates meanwhile, and it has one test so that its cases
 //! run one at a time.
 
+#![cfg(feature = "model")]
+
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
