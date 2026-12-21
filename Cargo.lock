@@ -1977,6 +1977,7 @@ dependencies = [
 name = "mb-studio-render"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "crc32fast",
  "flate2",
  "json-serde",

@@ -15,6 +15,32 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
   `crates/mb-printer-wasm/tests/engine_api.rs` fails when an export is
   missing from that table, listed twice or not exported. Nothing in the label
   formats, the crates' APIs or the npm package changes.
+- `mb-studio-render` can now validate a Studio version 6 document:
+  `model::validate(json, Container, &DocumentLimits)` refuses an input over
+  16 MiB before parsing it, reads the JSON as I-JSON (RFC 7493) with every
+  integral number an integer within plus or minus 2^53 - 1, checks the
+  per-document limits (200 pages, 10,000 elements, 1,000 resources, 50 MiB
+  per resource), validates against `schema/studio-v6.schema.json`,
+  deserialises into the generated types and checks rules 1 to 9 and 11 of
+  `schema/studio-v6.md`. Rule 7 differs between a flat file
+  (`Container::Flat`) and a package's `document.json`
+  (`Container::Package`). `model::parse_document_json` and
+  `model::validate_value` are its two halves and `model::MAX_DOCUMENT_BYTES`
+  its 16 MiB cap; the `.mbs` contract's reference reader now reads and
+  validates `document.json` with them. Errors are `ModelError`s
+  with a code such as `document.reference`, a fixed message and details
+  limited to a page index and a field made of schema names and indices, so
+  they never carry document data; at most 100 are returned, and hostile
+  documents cost time and memory in proportion to their size. The schema is
+  checked by an interpreter written for it (`model::check_schema`), so the
+  wasm32 build validates without the `jsonschema` crate; `jsonschema` is
+  native and test only, behind the new `schema` feature
+  (`model::conforms_with_jsonschema`), and the tests require both to agree.
+  The `model` feature adds base64 and sha2 for the resource checks.
+  `fixtures/v6/invalid-semantic/` holds 47 schema-valid documents, each
+  breaking one rule, derived from the marked document in `fixtures/v6/marked/`.
+  Nothing in the label formats, the published crates' APIs or the npm
+  package changes.
 
 - Add `schema/studio-output-profile.md`, the output profile contract of
   Studio version 6 documents: for every profile field, whether the schema,

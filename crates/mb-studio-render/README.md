@@ -2,8 +2,10 @@
 # mb-studio-render
 
 The Studio document crate: the v6 document model now, the renderer later. The
-`model` feature, on by default, holds the types generated from the v6 schema,
-and will hold their validation and the document limits. A consumer that only
+`model` feature, on by default, holds the types generated from the v6 schema
+and `model::validate`, which accepts or refuses a document against the
+schema, the rules of `schema/studio-v6.md` and the document limits, with
+errors that carry no document data. A consumer that only
 validates documents builds with `default-features = false, features =
 ["model"]` and does not compile the renderer once it exists. Without `model`
 the crate has no dependencies.
@@ -31,7 +33,14 @@ fixtures against mb-printer-core's catalogue
 (`schema/studio-output-profile.md`). The names are recorded in
 `docs/studio-sdk-names.md`.
 
-It builds for native Rust and `wasm32-unknown-unknown`.
+It builds for native Rust and `wasm32-unknown-unknown`. `validate` checks
+the schema with an interpreter of its own, written for the keywords the v6
+schema uses, so the wasm32 build validates exactly as the native one without
+the `jsonschema` crate. The `schema` feature, native only, adds
+`jsonschema` and `model::conforms_with_jsonschema`, the reference that
+`tests/agreement.rs` holds the interpreter to; on wasm32 it adds nothing.
+`validate` uses the interpreter whatever the features, so a document gets
+the same answer everywhere.
 
 Its tests check the v6 schema and fixtures (`tests/schema.rs`) and hold the
 reference reader of the `.mbs` package contract, `schema/studio-package.md`

@@ -44,6 +44,14 @@ minor version until epic E3 switches the editor to it (see `VERSIONING.md`).
 - [fixtures/v6/invalid/](../fixtures/v6/invalid/): documents the schema must
   reject. Each one is a valid fixture with one change, so it tests only the
   constraint it is named after.
+- [fixtures/v6/marked/user-data.json](../fixtures/v6/marked/user-data.json):
+  a valid flat document whose every id, title, text, name, field key, field
+  value, extension and resource byte holds the marker `USERDATA-7f3a`. Its
+  resources are a few marked bytes, not a real font or picture, so it is not
+  among the valid fixtures that renderers read.
+- [fixtures/v6/invalid-semantic/](../fixtures/v6/invalid-semantic/):
+  documents that pass the schema and break one of the rules below. Each one
+  is the marked document with one change, named after the rule it breaks.
 
 `crates/mb-studio-render/tests/schema.rs` checks on every CI run, with the
 Rust `jsonschema` crate 0.33, that the schema passes the 2020-12 metaschema,
@@ -153,7 +161,53 @@ and the questions cited here are the decisions recorded there.
 
 ## Rules beyond JSON Schema
 
-The model feature of `mb-studio-render` checks these after the schema:
+`mb_studio_render::model::validate` checks these after the schema, in the
+`model` feature of `mb-studio-render`. It takes the document's bytes, the
+container (a flat file or a package's `document.json`, for rule 7) and the
+`DocumentLimits`, and returns the document as the generated types or a list
+of errors. In order, it refuses an input over 16 MiB before parsing it
+(saying, for a flat file, to save a package instead), parses it as I-JSON
+(RFC 7493: no byte order mark, strict UTF-8, no lone surrogate, finite
+numbers, and the last of members with the same name counts), reads every
+number with a zero fraction, such as `6.0` or `5e4`, as an integer and
+refuses any integer outside plus or minus 2^53 - 1, as rule P13 of the
+package format does, checks the per-document limits (200 pages, 10,000
+elements on all pages together, 1,000 resources, 50 MiB per resource;
+records are not limited), validates against this schema with formats
+checked, deserialises, and checks the rules. It stops after the first of
+these steps that finds errors and returns at most 100. Each error has a
+code such as `document.reference` or `document.group_cycle`, a fixed
+message, and details limited to a page index and a field: a JSON pointer of
+schema property names and array indices, cut at the keys of `extensions`
+and of a record. No error carries an id, a value or anything else from the
+document, as the architecture plan's wire error (8.2) requires. The parsing
+is public as `parse_document_json`, and the steps after it as
+`validate_value`, so that the package reader reads `document.json` the same
+way.
+
+The schema step is a small JSON Schema interpreter written for the keywords
+this schema uses, so that the editor's wasm32 build validates as the native
+one does without carrying the `jsonschema` crate. It checks each value once,
+stops at 100 errors, and reports a `oneOf` that nothing matches inside the
+one branch whose tags fit the value. `jsonschema` is native and test only:
+feature `schema` exposes its verdict as `conforms_with_jsonschema`, and
+`crates/mb-studio-render/tests/agreement.rs` requires both to accept or
+refuse alike every fixture, about 26,000 one-node changes of the valid
+fixtures, and the hostile documents of `tests/hostile.rs`, which checks
+time and memory. The one difference known is a `jsonschema` 0.33 bug,
+recorded there: it reads the bytes `:` to `?` as date digits.
+
+`crates/mb-studio-render/tests/validate.rs` checks that every valid fixture
+is accepted, as a flat file and, without `dataBase64`, as a package; that
+every invalid fixture is refused by the schema, including the ten that serde
+alone accepts; and, with its table `SEMANTIC`, that every file in
+`fixtures/v6/invalid-semantic/` passes the schema, differs from the marked
+document only under one pointer, and is refused with exactly the codes of
+its row, none of which carries the marker. Every rule code has a row. The
+limits are tested on documents the test builds from the marked one, because
+files over a limit would be large.
+
+The rules:
 
 1. Element ids are unique across all pages. Page, story, font, swatch,
    profile and zone ids are unique within their kind. Resource hashes are
@@ -161,8 +215,12 @@ The model feature of `mb-studio-render` checks these after the schema:
 2. Every reference resolves: a frame's `story`, a run's `font`, a colour's
    `swatch`, an image's `resource`, a font's `source.resource`, a group's
    `children` (on the same page), a frame's `path.element` (a path on the
-   same page), `constraints.zone` (a zone of the same page),
-   `defaultOutput`, a profile's `pages`, and `story.frames`.
+   same page), `constraints.zone` (a zone of the same page), a zone's
+   `cloneOf` (another zone of the same page, without a loop of clones),
+   `outlinedText.font`, `defaultOutput`, a profile's `pages`, and
+   `story.frames` (text frames). A resource's `mediaType` fits its use, as
+   in v5: an image's is `image/png` or `image/jpeg`, an SVG's
+   `image/svg+xml`, and a font's `font/` followed by a subtype.
 3. An element belongs to at most one group, and groups do not form cycles.
 4. A story's runs join to exactly its `text`, as in v5. `paragraphs` has no
    more entries than the text has paragraphs.
@@ -170,16 +228,39 @@ The model feature of `mb-studio-render` checks these after the schema:
    rejected.
 6. Gradient stop offsets do not decrease. When `lengthMode` is `fixed`,
    `fixedLength` is present. `minLength` is at most `maxLength`.
-7. In a flat file every resource has `dataBase64`. In a package none does,
-   and `resources/<sha256>` exists. Hashes and `byteLength` match the bytes.
-8. Field keys are unique, derived names do not repeat a field, and
-   `quantityField` names a field or a derived column. Every `{{...}}`
-   expression parses.
+7. In a flat file every resource has `dataBase64`, in standard base64. In a
+   package none does, and `resources/<sha256>` exists. Hashes and
+   `byteLength` match the bytes. `validate` checks the document's part; the
+   package reader checks the entries.
+8. Field keys are unique, derived names do not repeat a field or each other,
+   and `quantityField` names a field or a derived column. Every `{{...}}`
+   expression in a story's text, a barcode's or QR code's data and a derived
+   column parses: it is closed, and both template evaluators (mb-printer-core
+   and the editor) accept each transform it names. A field that no record
+   has is not an error here.
 9. Spot names are unique.
 10. Printer models and media presets are checked by `mb-printer-core` when a
     job is prepared, not here (D4). See
     [studio-output-profile.md](studio-output-profile.md), which says who
     checks each field of a profile.
+11. Zones lie inside their page, and a profile's `media.printableBounds`
+    inside every page the profile outputs, as in v5. An imposition grid has
+    at most 1,000 slots (`rows` times `columns`), the limit of an explicit
+    sheet. A profile with `media.preset` names `printer.model`, which the
+    preset belongs to.
+
+Left for epic E2, which bounds what a document may cost:
+
+- Memory before the schema. A 16 MiB input parses into a value that can
+  take about 1.3 GB (many small objects or deeply nested arrays), and a
+  document the schema accepts with many records about 1.5 GB once
+  deserialised. A counting scan of the bytes before parsing is to refuse
+  these. The schema step and the rules add at most a few bytes per input
+  byte and keep at most 100 errors.
+- Story length. The schema's `maxLength` of a story's `text`, 1,000,000,
+  counts code points; `template.rs` of mb-printer-core refuses a template,
+  or its expansion, over 1,000,000 bytes, and `evaluate.ts` of the editor
+  counts UTF-16 units. One unit is to be chosen.
 
 ## Workshop questions
 
@@ -238,5 +319,6 @@ and wide-gamut colours.
 3. Done on 2026-12-21: story E1-03 moved the schema and fixtures from
    mb-studio into this repository, where CI validates them.
 4. Generate the Rust and TypeScript types from the schema (plan 3.2).
-5. Write the rule checks above in the model feature, and the one-time v5
-   converter (D6).
+5. Done on 2026-12-21: story E1-05 wrote the rule checks above and the
+   document limits as `model::validate`.
+6. Write the one-time v5 converter (D6).

@@ -9,6 +9,8 @@
 //! case fails the build. Every package the reader accepts is also opened
 //! with the `zip` crate, which must see the same entries and bytes.
 
+#![cfg(feature = "model")]
+
 mod package_support;
 
 use std::collections::BTreeSet;

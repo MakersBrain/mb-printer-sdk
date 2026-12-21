@@ -259,15 +259,21 @@ every reader:
 - a member name that appears twice in an object keeps its last value, as
   JavaScript's `JSON.parse` does.
 
+This reading is `model::parse_document_json` of `mb-studio-render`, and
+`model::MAX_SAFE_INTEGER` is the bound.
+
 The value read that way is a v6 document that passes validation for a
-package, that is `model::validate(json, Container::Package,
-&DocumentLimits)` of `mb-studio-render` (story E1-05), which checks the
-schema and rules 1 to 9 of [studio-v6.md](studio-v6.md). Anything else:
-`package.document_invalid`. Until E1-05 lands, the reference reader checks
-the schema only, with the Rust `jsonschema` crate 0.33
-(`validate_document_json` in the reader); E1-05 replaces that function's
-body and validates the value above, not the raw text. Its size is capped by
-P10. A reader may pass the validation's own errors on after this one.
+package. Validating `document.json` is `model::validate`'s job, not this
+contract's: `model::validate(json, Container::Package, &DocumentLimits)`
+decides, which checks the document limits, the schema and the rules of
+[studio-v6.md](studio-v6.md). Anything it refuses:
+`package.document_invalid`. The reference reader (`validate_document_json`)
+calls its second half, `model::validate_value`, on the value above, not the
+raw text, after the P14 check; a reader in another language agrees with it
+by validating as `model::validate` does, which the v6 fixtures in
+`fixtures/v6/` pin down. Its size is capped by P10, at
+`model::MAX_DOCUMENT_BYTES`. A reader may pass the validation's own errors
+on after this one.
 
 ### P14. No `dataBase64` in a package
 
