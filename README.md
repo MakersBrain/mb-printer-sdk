@@ -2,8 +2,9 @@
 # Makers' Brain printer SDK
 
 Deterministic Rust foundations for `.mb-label.json` v4 documents and thermal
-printer protocol execution. The workspace has six crates with one-way dependency
-flow from contracts and portable domain logic toward platform integration:
+printer protocol execution. The workspace has seven crates with one-way
+dependency flow from contracts and portable domain logic toward platform
+integration:
 
 - `mb-printer-core` owns printer models, BLE profiles, rendering, and protocol plans.
 - `mb-printer-executor` owns the runtime-independent asynchronous transport
@@ -16,6 +17,9 @@ flow from contracts and portable domain logic toward platform integration:
   fail-closed request validation.
 - `mb-printer-agent` is the native policy boundary that resolves published
   printers and delegates authorized operations to native transports.
+- `mb-studio-render` will hold the v6 Studio document model. It depends on no
+  other crate here, is not published, and moves to `mb-studio-sdk` in phase 2
+  (see `docs/studio-sdk-names.md`).
 
 `mb-printer-core` has no dependency on an async runtime or platform transport.
 Both native and WebAssembly adapters depend on the shared executor; the executor
