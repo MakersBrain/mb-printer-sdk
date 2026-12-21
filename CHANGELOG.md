@@ -14,6 +14,8 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
   `tests/thermal_records.rs` records what today's renderer prints for each
   file in `tools/convert-v5/fixtures/expected/` and fails when the output
   changes. Nothing in the label formats, the published crates or the npm
+  package changes.
+
 - `mb-studio-render` can now validate a Studio version 6 document:
   `model::validate(json, Container, &DocumentLimits)` refuses an input over
   16 MiB before parsing it, reads the JSON as I-JSON (RFC 7493) with every
