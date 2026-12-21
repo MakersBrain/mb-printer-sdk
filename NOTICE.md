@@ -8,6 +8,12 @@ This SDK is licensed under AGPL-3.0-or-later. The complete license is in
 fixtures were produced by executing the AGPL Python reference implementation;
 their JSON metadata records source commit and capture method.
 
+The Studio v6 fixtures in `fixtures/v6/` (mirrored in
+`crates/mb-studio-render/fixtures/v6/`) embed a printable-ASCII subset of
+DejaVu Sans 2.37 as base64 data. DejaVu Sans is under the Bitstream Vera Fonts
+licence, with the DejaVu changes in the public domain; the subset keeps the
+font's copyright and licence strings.
+
 Third-party components retain their own copyrights and licenses. The generated
 inventory is in `THIRD_PARTY_LICENSES.md`; release artifacts additionally include
 an SPDX JSON SBOM. Current dependencies declare permissive or weak-copyleft
