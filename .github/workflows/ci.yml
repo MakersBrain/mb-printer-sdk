@@ -40,6 +40,9 @@ jobs:
           cargo package --workspace --locked --no-verify
       - name: Test unpacked core crate archive
         run: cd target/package/mb-printer-core-$(cat VERSION) && cargo test --locked
+      - name: Test unpacked Studio render crate archive
+        # cargo package --no-verify writes only the .crate, so unpack it first.
+        run: tar -xzf target/package/mb-studio-render-$(cat VERSION).crate -C target/package && cd target/package/mb-studio-render-$(cat VERSION) && cargo test --locked
       - name: Check that mb-printer-core mirrors the label schemas and fixtures
         run: diff -qr -x 'studio-*' schema crates/mb-printer-core/schema && diff -qr fixtures/v4 crates/mb-printer-core/fixtures/v4 && diff -qr fixtures/v5 crates/mb-printer-core/fixtures/v5 && diff -qr fixtures/v3 crates/mb-printer-core/fixtures/v3 && diff -qr fixtures/template crates/mb-printer-core/fixtures/template && diff -qr fixtures/protocol crates/mb-printer-core/fixtures/protocol && diff -qr fixtures/wasm crates/mb-printer-core/fixtures/wasm && test -z "$(find crates/mb-printer-core/schema -name 'studio-*')"
       - name: Check that mb-studio-render mirrors the Studio schema and fixtures

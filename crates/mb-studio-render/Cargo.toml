@@ -15,6 +15,7 @@ readme = "README.md"
 publish = false
 # The catalogue test needs mb-printer-core, a dev-dependency that the archive
 # leaves out (see [dev-dependencies]), so the archive leaves the test out too.
+# Rule: exclude every test that needs mb-printer-core; CI tests the archive.
 exclude = ["/tests/catalogue.rs", "/tests/support/"]
 
 [lints]
