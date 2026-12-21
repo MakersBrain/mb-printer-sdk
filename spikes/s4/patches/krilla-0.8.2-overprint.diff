@@ -1,0 +1,90 @@
+diff -ru a/src/content.rs b/src/content.rs
+--- a/src/content.rs	2006-07-24 03:21:28.000000000 +0200
++++ b/src/content.rs	2026-12-21 14:15:12.419193766 +0100
+@@ -183,6 +183,11 @@
+         }
+     }
+ 
++    pub(crate) fn set_overprint(&mut self, fill: bool, stroke: bool) {
++        let state = ExtGState::new().overprint(fill, stroke);
++        self.graphics_states.combine(&state);
++    }
++
+     pub(crate) fn expand_bbox(&mut self, new_bbox: Rect) {
+         let new_bbox = self.graphics_states.transform_bbox(new_bbox);
+         if let Some(bbox) = &mut self.bbox {
+diff -ru a/src/graphics/graphics_state.rs b/src/graphics/graphics_state.rs
+--- a/src/graphics/graphics_state.rs	2006-07-24 03:21:28.000000000 +0200
++++ b/src/graphics/graphics_state.rs	2026-12-21 14:15:12.419017769 +0100
+@@ -24,6 +24,8 @@
+     blend_mode: Option<BlendMode>,
+     /// An active mask.
+     mask: Option<Ref>,
++    /// Overprint for fills (`op`) and strokes (`OP`), with overprint mode 1 (`OPM`).
++    overprint: Option<(bool, bool)>,
+ }
+ 
+ /// A graphics state containing information about
+@@ -79,12 +81,20 @@
+         self
+     }
+ 
++    /// Create a new graphics state with overprint for fills and strokes.
++    #[must_use]
++    pub(crate) fn overprint(mut self, fill: bool, stroke: bool) -> Self {
++        Arc::make_mut(&mut self.0).overprint = Some((fill, stroke));
++        self
++    }
++
+     /// Check whether the graphics state is empty.
+     pub(crate) fn empty(&self) -> bool {
+         self.0.mask.is_none()
+             && self.0.stroking_alpha.is_none()
+             && self.0.non_stroking_alpha.is_none()
+             && self.0.blend_mode.is_none()
++            && self.0.overprint.is_none()
+     }
+ 
+     /// Integrate another graphics state into the current one. This is done by replacing
+@@ -106,6 +116,10 @@
+         if let Some(mask) = other.0.mask {
+             Arc::make_mut(&mut self.0).mask = Some(mask);
+         }
++
++        if let Some(overprint) = other.0.overprint {
++            Arc::make_mut(&mut self.0).overprint = Some(overprint);
++        }
+     }
+ }
+ 
+@@ -149,6 +163,12 @@
+             ext_st.pair(Name(b"SMask"), mask_ref);
+         }
+ 
++        if let Some((fill, stroke)) = self.0.overprint {
++            ext_st.overprint_fill(fill);
++            ext_st.overprint(stroke);
++            ext_st.overprint_mode(pdf_writer::types::OverprintMode::IgnoreZeroChannel);
++        }
++
+         ext_st.finish();
+     }
+ }
+diff -ru a/src/surface.rs b/src/surface.rs
+--- a/src/surface.rs	2006-07-24 03:21:28.000000000 +0200
++++ b/src/surface.rs	2026-12-21 14:15:12.419285488 +0100
+@@ -422,6 +422,14 @@
+         self.bd.get_mut().set_blend_mode(blend_mode.to_pdf());
+     }
+ 
++    /// Push overprint for fills and strokes (`op`, `OP`, `OPM 1`), so that spot colours such
++    /// as cut, white ink or varnish do not knock out what is under them. Pop with [`Surface::pop`].
++    pub fn push_overprint(&mut self, fill: bool, stroke: bool) {
++        self.push_instructions.push(PushInstruction::BlendMode);
++        self.bd.get_mut().save_graphics_state();
++        self.bd.get_mut().set_overprint(fill, stroke);
++    }
++
+     /// Push a new clip path.
+     pub fn push_clip_path(&mut self, path: &Path, clip_rule: &FillRule) {
+         self.push_instructions.push(PushInstruction::ClipPath);

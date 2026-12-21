@@ -2,6 +2,7 @@
 # Spike S4: krilla or pdf-writer. Standalone workspace, not part of the SDK workspace.
 [workspace]
 members = ["common", "with-krilla", "with-pdf-writer", "baseline"]
+exclude = ["krilla-op"]
 resolver = "2"
 
 [workspace.package]

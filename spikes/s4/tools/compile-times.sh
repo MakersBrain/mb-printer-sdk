@@ -5,7 +5,8 @@
 set -euo pipefail
 runs=${RUNS:-5}
 for c in s4-krilla s4-pdf-writer s4-baseline; do
-  for cfg in "dev-native:build -p $c --lib" "release-wasm32:build --release --target wasm32-unknown-unknown -p $c --lib"; do
+  for cfg in "dev-native:build -p $c --lib" "release-wasm32:rustc --release --target wasm32-unknown-unknown -p $c --lib --crate-type cdylib"; do
+    [ -n "${ONLY_WASM:-}" ] && [ "${cfg%%:*}" = dev-native ] && continue
     name=${cfg%%:*}; args=${cfg#*:}
     for i in $(seq 1 "$runs"); do
       cargo clean -q

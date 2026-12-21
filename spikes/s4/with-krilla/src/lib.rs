@@ -70,7 +70,8 @@ pub fn generate_opts(inputs: &Inputs, pdfa3: bool, ignore_fstype: bool) -> Resul
     // X5: krilla only checks fsType (value 2) as a PDF/A or PDF/UA validation error, so the
     // engine checks it first and asks krilla to outline the glyphs itself.
     let face = s4_common::ttf_parser::Face::parse(inputs.font, 0).map_err(|e| format!("font: {e}"))?;
-    let outline = !ignore_fstype && s4_common::font_use(&face) == FontUse::Outline;
+    // krilla always subsets, so a font that forbids subsetting (fsType bit 8) is outlined too.
+    let outline = !ignore_fstype && s4_common::font_use(&face) != FontUse::EmbedSubset;
     let upem = face.units_per_em() as f32;
     let font = Font::new(Data::from(inputs.font.to_vec()), 0).ok_or("krilla: font")?;
     let jpeg = Image::from_jpeg(Data::from(inputs.jpeg.to_vec()), !pdfa3)?;
@@ -84,7 +85,18 @@ pub fn generate_opts(inputs: &Inputs, pdfa3: bool, ignore_fstype: bool) -> Resul
 
     let (w, h) = ((TRIM_W + 2.0 * BLEED) * PT_PER_MM, (TRIM_H + 2.0 * BLEED) * PT_PER_MM);
     let trim = Rect::from_xywh(BLEED * PT_PER_MM, BLEED * PT_PER_MM, TRIM_W * PT_PER_MM, TRIM_H * PT_PER_MM);
-    for page_scene in s4_common::scene(inputs.font)? {
+    // `pdf` feature: place page 1 of `inputs.extra` over page 1, in place of krilla's own cut
+    // lines (to test a pdf-writer cut layer drawn through draw_pdf_page).
+    #[cfg(feature = "pdf")]
+    let placed = if inputs.extra.is_empty() {
+        None
+    } else {
+        let pdf = krilla::pdf::Pdf::new(inputs.extra.to_vec()).map_err(|e| format!("placed pdf: {e:?}"))?;
+        Some(krilla::pdf::PdfDocument::new(std::sync::Arc::new(pdf)))
+    };
+    #[cfg(not(feature = "pdf"))]
+    let placed: Option<()> = None;
+    for (page_index, page_scene) in s4_common::scene(inputs.font)?.into_iter().enumerate() {
         let settings = PageSettings::new(Size::from_wh(w, h).unwrap())
             .with_bleed_box(Rect::from_xywh(0.0, 0.0, w, h))
             .with_trim_box(trim);
@@ -128,8 +140,12 @@ pub fn generate_opts(inputs: &Inputs, pdfa3: bool, ignore_fstype: bool) -> Resul
                     }));
                     surface.draw_path(&path(segs).ok_or("path")?);
                 }
+                Item::Cut { .. } if placed.is_some() && page_index == 0 => {}
                 Item::Cut { path: segs, width_pt } => {
-                    // No overprint in krilla 0.8: the cut line knocks out what is under it.
+                    // No overprint in krilla 0.8.2: the cut line knocks out what is under it,
+                    // unless built against the patched krilla (`overprint` feature).
+                    #[cfg(feature = "overprint")]
+                    surface.push_overprint(true, true);
                     surface.set_fill(None);
                     surface.set_stroke(Some(Stroke {
                         paint: krilla::color::Color::from(separation::Color::new(255, spot.clone())).into(),
@@ -137,6 +153,8 @@ pub fn generate_opts(inputs: &Inputs, pdfa3: bool, ignore_fstype: bool) -> Resul
                         ..Default::default()
                     }));
                     surface.draw_path(&path(segs).ok_or("path")?);
+                    #[cfg(feature = "overprint")]
+                    surface.pop();
                 }
                 Item::Image { kind, x, y, w, h } => {
                     let img = match kind {
@@ -175,6 +193,10 @@ pub fn generate_opts(inputs: &Inputs, pdfa3: bool, ignore_fstype: bool) -> Resul
                     );
                 }
             }
+        }
+        #[cfg(feature = "pdf")]
+        if let (Some(doc), 0) = (&placed, page_index) {
+            surface.draw_pdf_page(doc, Size::from_wh(w, h).unwrap(), 0);
         }
         surface.finish();
         page.finish();

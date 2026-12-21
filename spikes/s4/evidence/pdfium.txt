@@ -1,0 +1,9 @@
+out/pdfium/krilla.pdf pages 2 attachments ['spring-workshop.mbs']
+  page 1 chars 110 has €«→: 
+  page 2 chars 579 has €«→: True
+out/pdfium/pdf-writer.pdf pages 2 attachments ['spring-workshop.mbs']
+  page 1 chars 110 has €«→: 
+  page 2 chars 579 has €«→: True
+out/pdfium/krilla-op.pdf pages 2 attachments ['spring-workshop.mbs']
+  page 1 chars 110 has €«→: 
+  page 2 chars 579 has €«→: True

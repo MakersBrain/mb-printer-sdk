@@ -584,3 +584,50 @@ fn write_font(
     pdf.cmap(cmap_id, &cmap);
     Ok(())
 }
+
+/// Page 1's cut lines alone, overprinting, on a page the size of the document: a layer for
+/// krilla to place with `draw_pdf_page`, to see whether overprint survives placement.
+pub fn cut_layer(inputs: &Inputs) -> Result<Vec<u8>, String> {
+    let pages = s4_common::scene(inputs.font)?;
+    let mut refs = Refs(0);
+    let (catalog_id, tree_id, page_id, content_id, spot_id, op_id) =
+        (refs.next(), refs.next(), refs.next(), refs.next(), refs.next(), refs.next());
+    let mut pdf = Pdf::new();
+    let mut content = Content::new();
+    for item in &pages[0].items {
+        if let Item::Cut { path: segs, width_pt } = item {
+            content.save_state();
+            content.set_parameters(Name(b"GSop"));
+            content.set_stroke_color_space(Name(b"CSspot"));
+            content.set_stroke_color([1.0]);
+            content.set_line_width(*width_pt);
+            path(&mut content, segs);
+            content.stroke();
+            content.restore_state();
+        }
+    }
+    pdf.stream(content_id, &content.finish());
+    let mut spot = pdf.indirect(spot_id).start::<ColorSpace>().separation(Name(s4_common::SPOT_NAME.as_bytes()));
+    spot.alternate_color_space().device_cmyk();
+    spot.tint_exponential()
+        .domain([0.0, 1.0])
+        .range([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])
+        .c0([0.0, 0.0, 0.0, 0.0])
+        .c1(s4_common::SPOT_ALT_CMYK)
+        .n(1.0);
+    spot.finish();
+    pdf.ext_graphics(op_id)
+        .overprint(true)
+        .overprint_fill(true)
+        .overprint_mode(pdf_writer::types::OverprintMode::IgnoreZeroChannel);
+    let mut p = pdf.page(page_id);
+    p.parent(tree_id).media_box(Rect::new(0.0, 0.0, PAGE_W, PAGE_H)).contents(content_id);
+    let mut res = p.resources();
+    res.color_spaces().pair(Name(b"CSspot"), spot_id);
+    res.ext_g_states().pair(Name(b"GSop"), op_id);
+    res.finish();
+    p.finish();
+    pdf.pages(tree_id).kids([page_id]).count(1);
+    pdf.catalog(catalog_id).pages(tree_id);
+    Ok(pdf.finish())
+}

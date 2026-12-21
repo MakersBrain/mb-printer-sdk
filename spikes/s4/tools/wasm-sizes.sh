@@ -7,7 +7,7 @@ mkdir -p out/wasm
 printf "%-14s %-9s %10s %10s %10s %10s\n" crate profile raw wasm-opt gzip-9 brotli-11
 for p in release release-z; do
   flag=-Os; [ $p = release-z ] && flag=-Oz
-  for c in s4_baseline s4_krilla s4_pdf_writer; do
+  for c in s4_baseline s4_krilla s4_krilla_pdf s4_pdf_writer; do
     src=out/wasm/$c.$p.raw.wasm; dst=out/wasm/$c.$p.wasm
     wasm-opt $flag --strip-debug --strip-producers --enable-bulk-memory --enable-sign-ext --enable-nontrapping-float-to-int --enable-mutable-globals "$src" -o "$dst"
     gz=$(gzip -9 -c "$dst" | wc -c); br=$(brotli -q 11 -c "$dst" | wc -c)

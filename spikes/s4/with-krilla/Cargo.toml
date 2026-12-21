@@ -11,3 +11,9 @@ crate-type = ["rlib", "cdylib"]
 [dependencies]
 s4-common = { path = "../common" }
 krilla = { version = "0.8.2", default-features = false, features = ["raster-images"] }
+
+[features]
+# Place a PDF page (krilla's `pdf` feature, hayro-write); measured for size.
+pdf = ["krilla/pdf"]
+# Overprinting cut lines; only builds against the patched krilla in ../krilla-op.
+overprint = []

@@ -1,3 +1,5 @@
+# Clean builds. dev-native and the first release-wasm32 set used 'cargo build --lib' on an
+# rlib+cdylib crate (no LTO); the second release-wasm32 set uses 'cargo rustc --crate-type cdylib' (LTO).
 s4-krilla dev-native run1 23.491 s load(1/5/15m) 3.28 4.45 4.63
 s4-krilla dev-native run2 26.588 s load(1/5/15m) 9.75 5.78 5.06
 s4-krilla dev-native run3 19.227 s load(1/5/15m) 13.84 7.09 5.52
@@ -28,3 +30,19 @@ s4-baseline release-wasm32 run2 1.761 s load(1/5/15m) 15.38 10.11 6.94
 s4-baseline release-wasm32 run3 1.817 s load(1/5/15m) 14.55 10.03 6.93
 s4-baseline release-wasm32 run4 1.699 s load(1/5/15m) 14.55 10.03 6.93
 s4-baseline release-wasm32 run5 1.709 s load(1/5/15m) 13.54 9.89 6.90
+# release-wasm32, LTO cdylib:
+s4-krilla release-wasm32 run1 23.950 s load(1/5/15m) 4.78 5.57 5.64
+s4-krilla release-wasm32 run2 23.378 s load(1/5/15m) 5.22 5.63 5.66
+s4-krilla release-wasm32 run3 22.971 s load(1/5/15m) 4.77 5.50 5.62
+s4-krilla release-wasm32 run4 23.660 s load(1/5/15m) 4.32 5.35 5.57
+s4-krilla release-wasm32 run5 24.344 s load(1/5/15m) 6.93 5.87 5.73
+s4-pdf-writer release-wasm32 run1 5.591 s load(1/5/15m) 7.59 6.11 5.81
+s4-pdf-writer release-wasm32 run2 4.808 s load(1/5/15m) 9.38 6.51 5.94
+s4-pdf-writer release-wasm32 run3 5.150 s load(1/5/15m) 9.51 6.58 5.97
+s4-pdf-writer release-wasm32 run4 4.316 s load(1/5/15m) 9.87 6.71 6.01
+s4-pdf-writer release-wasm32 run5 4.317 s load(1/5/15m) 9.40 6.66 6.00
+s4-baseline release-wasm32 run1 1.716 s load(1/5/15m) 9.05 6.63 6.00
+s4-baseline release-wasm32 run2 1.711 s load(1/5/15m) 9.05 6.63 6.00
+s4-baseline release-wasm32 run3 1.695 s load(1/5/15m) 8.56 6.57 5.98
+s4-baseline release-wasm32 run4 1.742 s load(1/5/15m) 8.56 6.57 5.98
+s4-baseline release-wasm32 run5 1.737 s load(1/5/15m) 8.56 6.57 5.98

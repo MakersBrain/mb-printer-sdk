@@ -31,6 +31,8 @@ pub struct Inputs<'a> {
     pub png: &'a [u8],
     pub package: &'a [u8],
     pub icc_srgb: &'a [u8],
+    /// Optional PDF to place over page 1 (krilla's `pdf` feature); empty when unused.
+    pub extra: &'a [u8],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -282,6 +284,10 @@ pub fn scene(font: &[u8]) -> Result<Vec<Page>, String> {
     );
     cover.push(Item::Image { kind: ImageKind::Jpeg, x: 19.0, y: 98.0, w: 110.0, h: 73.33 });
     cover.push(Item::Cut { path: round_rect(17.0, 96.0, 114.0, 77.33, 4.0), width_pt: 0.25 });
+    // Cut lines over artwork, where knockout and overprint differ clearly: a kiss cut inside the
+    // photo and a circle on the gradient band.
+    cover.push(Item::Cut { path: round_rect(40.0, 110.0, 68.0, 50.0, 3.0), width_pt: 0.25 });
+    cover.push(Item::Cut { path: circle(126.0, 20.0, 10.0), width_pt: 0.25 });
     paragraph(
         &face,
         "Wheel throwing for beginners\nSaturdays in April, 9:00–12:30",
@@ -383,6 +389,8 @@ macro_rules! export_ffi {
             package_len: usize,
             icc: *const u8,
             icc_len: usize,
+            extra: *const u8,
+            extra_len: usize,
         ) -> i32 {
             let inputs = unsafe {
                 $crate::Inputs {
@@ -391,6 +399,7 @@ macro_rules! export_ffi {
                     png: std::slice::from_raw_parts(png, png_len),
                     package: std::slice::from_raw_parts(package, package_len),
                     icc_srgb: std::slice::from_raw_parts(icc, icc_len),
+                    extra: if extra_len == 0 { &[] } else { std::slice::from_raw_parts(extra, extra_len) },
                 }
             };
             match $generate(&inputs) {
@@ -420,13 +429,14 @@ macro_rules! export_ffi {
 /// Shared native driver: `<bin> <font> <jpeg> <png> <package> <icc> <out.pdf>`.
 pub fn native_main(generate: fn(&Inputs) -> Result<Vec<u8>, String>) {
     let args: Vec<String> = std::env::args().collect();
-    if args.len() != 7 {
-        eprintln!("usage: {} <font.ttf> <photo.jpg> <badge.png> <package.mbs> <srgb.icc> <out.pdf>", args[0]);
+    if args.len() != 7 && args.len() != 8 {
+        eprintln!("usage: {} <font.ttf> <photo.jpg> <badge.png> <package.mbs> <srgb.icc> <out.pdf> [place.pdf]", args[0]);
         std::process::exit(2);
     }
     let read = |p: &str| std::fs::read(p).unwrap_or_else(|e| panic!("{p}: {e}"));
     let (font, jpeg, png, package, icc) = (read(&args[1]), read(&args[2]), read(&args[3]), read(&args[4]), read(&args[5]));
-    let inputs = Inputs { font: &font, jpeg: &jpeg, png: &png, package: &package, icc_srgb: &icc };
+    let extra = args.get(7).map(|p| read(p)).unwrap_or_default();
+    let inputs = Inputs { font: &font, jpeg: &jpeg, png: &png, package: &package, icc_srgb: &icc, extra: &extra };
     let face = ttf_parser::Face::parse(&font, 0).expect("font");
     let t = std::time::Instant::now();
     let pdf = generate(&inputs).unwrap_or_else(|e| {

@@ -1,7 +1,9 @@
 crate          profile          raw   wasm-opt     gzip-9  brotli-11
-s4_baseline    release        67916      61014      36575      31920
-s4_krilla      release      2015478    1687546     622164     470984
-s4_pdf_writer  release       475768     415238     190770     162637
-s4_baseline    release-z      70155      62408      36998      32364
-s4_krilla      release-z    1894593    1524741     574650     441870
-s4_pdf_writer  release-z     446240     378873     184965     159777
+s4_baseline    release        68401      61475      36710      31991
+s4_krilla      release      1717048    1497035     574883     441558
+s4_krilla_pdf  release      2012170    1765592     671897     510524
+s4_pdf_writer  release       447516     401395     184106     156736
+s4_baseline    release-z      70462      62681      37114      32472
+s4_krilla      release-z    1511218    1277762     518029     405831
+s4_krilla_pdf  release-z    1720660    1461545     595277     462774
+s4_pdf_writer  release-z     391687     349112     173418     150072

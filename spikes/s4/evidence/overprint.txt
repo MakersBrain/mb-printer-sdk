@@ -1,5 +1,8 @@
-krilla page 1: 1058 CutContour pixels, mean Yellow under them 0/255
-krilla page 2: 345 CutContour pixels, mean Yellow under them 0/255
-pdf-writer page 1: 1058 CutContour pixels, mean Yellow under them 9/255
-pdf-writer page 2: 344 CutContour pixels, mean Yellow under them 9/255
-paper Yellow away from the line: 9/255
+krilla page 1: 1870 CutContour px; mean ink under them: Cyan 0.0 Magenta 0.0 Yellow 0.0 Black 0.0
+krilla page 2: 345 CutContour px; mean ink under them: Cyan 0.0 Magenta 0.0 Yellow 0.0 Black 0.0
+pdf-writer page 1: 1870 CutContour px; mean ink under them: Cyan 51.1 Magenta 60.0 Yellow 78.0 Black 12.9
+pdf-writer page 2: 344 CutContour px; mean ink under them: Cyan 1.0 Magenta 5.0 Yellow 9.0 Black 0.0
+krilla-op page 1: 1870 CutContour px; mean ink under them: Cyan 51.1 Magenta 60.2 Yellow 78.0 Black 13.0
+krilla-op page 2: 344 CutContour px; mean ink under them: Cyan 1.0 Magenta 4.0 Yellow 9.0 Black 0.0
+krilla-placed-cut page 1: 1866 CutContour px; mean ink under them: Cyan 0.0 Magenta 0.0 Yellow 0.0 Black 0.0
+krilla-placed-cut page 2: 345 CutContour px; mean ink under them: Cyan 0.0 Magenta 0.0 Yellow 0.0 Black 0.0

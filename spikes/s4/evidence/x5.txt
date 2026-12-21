@@ -1,2 +1,2 @@
-pdfa3=false: krilla embedded the font, 99355 bytes, no error
+pdfa3=false: krilla embedded the font, 99551 bytes, no error
 pdfa3=true: krilla refused: krilla: Validation([(RestrictedLicense(Font {..}), Validators { a: Some(A3_B), ua: None })])

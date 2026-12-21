@@ -20,6 +20,7 @@ for (let i = 0; i < runs; i++) {
     new Uint8Array(e.memory.buffer, ptr, bytes.length).set(bytes);
     args.push(ptr, bytes.length);
   }
+  args.push(0, 0); // no placed PDF
   const t = performance.now();
   const status = e.s4_generate(...args);
   times.push(performance.now() - t);
