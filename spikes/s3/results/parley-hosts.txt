@@ -1,4 +1,4 @@
-serving /tmp/claude-1000/s/009373925217/scratchpad/spike-s3/spikes/s3/ on http://127.0.0.1:4317/
+serving <worktree>/spikes/s3/ on http://127.0.0.1:4317/
 == compile in page
 group	n	compileMs	instantiateMs	firstCallMs	inlineReadyMs	secondCallMs	load1	codeCacheKB
 1x cold full-parley-shipped	5	49.0 (45.1-49.7)	1.4 (1.3-1.4)	10.8 (10.7-11.4)	61.2 (57.2-61.8)	0.3 (0.1-0.3)	1.1-1.6	

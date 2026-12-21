@@ -13,7 +13,8 @@ import { loadavg, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const { chromium } = await import(
-  process.env.PLAYWRIGHT_CORE ?? '/home/rick/projects-caddy/makersbrain/mb-studio/node_modules/playwright-core/index.mjs'
+  process.env.PLAYWRIGHT_CORE ??
+    new URL('../../../../mb-studio/node_modules/playwright-core/index.mjs', import.meta.url).href
 );
 const [port, runs, rates, httpVariants, swVariants = ''] = process.argv.slice(2);
 const origin = `http://127.0.0.1:${port}`;

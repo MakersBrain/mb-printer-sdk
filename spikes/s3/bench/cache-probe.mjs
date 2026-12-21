@@ -8,7 +8,8 @@ import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const { chromium } = await import(
-  process.env.PLAYWRIGHT_CORE ?? '/home/rick/projects-caddy/makersbrain/mb-studio/node_modules/playwright-core/index.mjs'
+  process.env.PLAYWRIGHT_CORE ??
+    new URL('../../../../mb-studio/node_modules/playwright-core/index.mjs', import.meta.url).href
 );
 const [port, variant, launches, heat, sw] = process.argv.slice(2);
 const dir = await mkdtemp(join(process.env.BENCH_TMP, 's3-probe-'));
