@@ -170,6 +170,11 @@ const DERIVED: &[(&str, &str, &str)] = &[
     ),
     ("no-output-profile.json", "label-thermal.json", "/outputs"),
     (
+        "output-empty-pages.json",
+        "label-thermal.json",
+        "/outputs/0/pages",
+    ),
+    (
         "raster-invert-in-profile.json",
         "label-thermal.json",
         "/outputs/0/raster/invert",

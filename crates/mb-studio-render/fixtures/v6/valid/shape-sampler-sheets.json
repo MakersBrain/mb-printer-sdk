@@ -1,0 +1,132 @@
+{
+  "format": "makersbrain.studio",
+  "version": 6,
+  "id": "fixture-shape-sampler",
+  "title": "Glaze shape sampler",
+  "createdAt": "2026-12-21T09:00:00Z",
+  "modifiedAt": "2026-12-21T09:30:00Z",
+  "pages": [
+    {
+      "id": "front",
+      "name": "Front",
+      "size": { "width": 105000, "height": 148000 },
+      "elements": [
+        {
+          "id": "badge",
+          "type": "svg",
+          "name": "Kiln badge",
+          "transform": { "x": 5000, "y": 5000, "width": 20000, "height": 20000 },
+          "resource": "d2b327302b64363e87733b36c66b4bde9636c265e335c0a87e8b20cf7561e3c2"
+        },
+        {
+          "id": "glaze-drop",
+          "type": "triangle",
+          "transform": { "x": 30000, "y": 5000, "width": 30000, "height": 26000, "rotation": 180000 },
+          "fill": {
+            "type": "radial",
+            "stops": [
+              { "offset": 0, "color": "#F4E9DF" },
+              { "offset": 1000, "color": "#2E5E4ECC" }
+            ]
+          }
+        },
+        {
+          "id": "hex-tile",
+          "type": "polygon",
+          "transform": { "x": 65000, "y": 5000, "width": 30000, "height": 30000 },
+          "fill": { "type": "solid", "color": "#B87333" },
+          "stroke": { "paint": { "type": "solid", "color": "#000000" }, "width": 500, "join": "round" },
+          "sides": 6,
+          "rounded": 150,
+          "randomAmount": 120,
+          "randomSeed": 42
+        },
+        {
+          "id": "handle-curve",
+          "type": "path",
+          "name": "Handle",
+          "transform": { "x": 5000, "y": 40000, "width": 40000, "height": 30000 },
+          "stroke": { "paint": { "type": "solid", "color": "#000000" }, "width": 800, "cap": "round" },
+          "commands": [
+            { "kind": "M", "values": [0, 1] },
+            { "kind": "C", "values": [0, 0.25, 0.5, 0, 0.75, 0.25] },
+            { "kind": "Q", "values": [1, 0.5, 0.75, 1] },
+            { "kind": "Z", "values": [] }
+          ]
+        },
+        {
+          "id": "swirl",
+          "type": "path",
+          "name": "Swirl",
+          "transform": { "x": 55000, "y": 40000, "width": 40000, "height": 40000 },
+          "stroke": { "paint": { "type": "solid", "color": "#2E5E4E" }, "width": 600 },
+          "commands": [
+            { "kind": "M", "values": [0.5, 0.5] },
+            { "kind": "C", "values": [0.6, 0.45, 0.65, 0.6, 0.5, 0.65] },
+            { "kind": "C", "values": [0.3, 0.7, 0.25, 0.4, 0.5, 0.25] },
+            { "kind": "C", "values": [0.85, 0.1, 0.95, 0.7, 0.5, 0.9] }
+          ],
+          "generator": { "kind": "spiral", "turns": 1500, "divergence": 1000, "innerRadius": 0, "reverse": false }
+        }
+      ]
+    },
+    {
+      "id": "back",
+      "name": "Back",
+      "size": { "width": 105000, "height": 148000 },
+      "elements": [
+        {
+          "id": "back-panel",
+          "type": "rectangle",
+          "transform": { "x": 5000, "y": 5000, "width": 95000, "height": 138000 },
+          "stroke": { "paint": { "type": "solid", "color": "#B87333" }, "width": 300, "dash": "dotted" },
+          "cornerRadius": 4000
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "sha256": "d2b327302b64363e87733b36c66b4bde9636c265e335c0a87e8b20cf7561e3c2",
+      "name": "kiln-badge.svg",
+      "mediaType": "image/svg+xml",
+      "byteLength": 111,
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMCAxMCI+PGNpcmNsZSBjeD0iNSIgY3k9IjUiIHI9IjQiIGZpbGw9IiNCODczMzMiLz48L3N2Zz4K"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "o-front-pdf",
+      "name": "Front only, PDF",
+      "kind": "pdf",
+      "pages": ["front"],
+      "colour": { "space": "srgb" }
+    },
+    {
+      "id": "o-a4-preset",
+      "name": "A4, four A6 per sheet",
+      "kind": "label-sheet",
+      "colour": { "space": "srgb" },
+      "imposition": { "sheet": { "preset": "a4-4up-a6" } }
+    },
+    {
+      "id": "o-a4-explicit",
+      "name": "A4, two A6 side by side",
+      "kind": "label-sheet",
+      "colour": { "space": "cmyk", "icc": "FOGRA39" },
+      "imposition": {
+        "sheet": {
+          "kind": "explicit",
+          "paperWidth": 297000,
+          "paperHeight": 210000,
+          "slots": [
+            { "x": 26000, "y": 31000, "width": 105000, "height": 148000 },
+            { "x": 166000, "y": 31000, "width": 105000, "height": 148000 }
+          ]
+        },
+        "fillOrder": "column-major"
+      }
+    }
+  ],
+  "defaultOutput": "o-front-pdf"
+}

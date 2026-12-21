@@ -17,12 +17,17 @@ minor version until epic E3 switches the editor to it (see `VERSIONING.md`).
 
 - [studio-v6.schema.json](studio-v6.schema.json): JSON Schema 2020-12.
 - [fixtures/v6/valid/](../fixtures/v6/valid/): a thermal label, a two-page
-  A5 leaflet, a price-tag batch with an A4 sheet profile, and a print-and-cut
-  sticker. These are flat `.mbs.json` files. In a `.mbs` package the same
-  JSON is `document.json`, without `dataBase64`, as
+  A5 leaflet, a price-tag batch with an A4 sheet profile, a print-and-cut
+  sticker, and a two-page A6 shape sampler that uses what the others do not:
+  an SVG, a triangle, a polygon, C and Q path commands, a spiral generator,
+  preset and explicit imposition sheets, and an output limited to one page.
+  Together they use every element type, paint, path command, generator and
+  sheet, which `crates/mb-studio-render/tests/model.rs` checks. These are
+  flat `.mbs.json` files. In a `.mbs` package the same JSON is
+  `document.json`, without `dataBase64`, as
   [studio-package.md](studio-package.md) describes. The thermal label uses the
-  built-in bitmap face. The other three embed DejaVu Sans as a resource
-  (W7). To keep them small, that resource is a printable-ASCII subset of
+  built-in bitmap face, and the sampler has no text. The other three embed DejaVu
+  Sans as a resource (W7). To keep them small, that resource is a printable-ASCII subset of
   Studio's bundled face (19,864 bytes), with the font's copyright and
   licence strings kept. Studio embeds the whole face. The leaflet has saved
   guides (W12), and the price-tag batch keeps an extension written by
@@ -46,6 +51,12 @@ its base does not validate, or when it differs from its base anywhere
 outside that pointer. A new invalid fixture therefore needs a row, and a
 change to a valid fixture must be made to the invalid fixtures derived from
 it too.
+
+The Rust types of `mb-studio-render` are generated from this schema by
+`tools/generate-types` into `crates/mb-studio-render/src/model/generated.rs`.
+After a change to the schema, copy it to the crate and run
+`cargo run --manifest-path tools/generate-types/Cargo.toml` from the
+repository root; CI fails while the generated file is out of date.
 
 The crate tests its own copies, in `crates/mb-studio-render/schema/` and
 `crates/mb-studio-render/fixtures/v6/`, and CI fails when they differ from

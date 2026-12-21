@@ -17,14 +17,20 @@ integration:
   fail-closed request validation.
 - `mb-printer-agent` is the native policy boundary that resolves published
   printers and delegates authorized operations to native transports.
-- `mb-studio-render` will hold the v6 Studio document model. It depends on no
+- `mb-studio-render` holds the v6 Studio document model. It depends on no
   other crate here, is not published, and moves to `mb-studio-sdk` in phase 2
   (see `docs/studio-sdk-names.md`). Its schema is
   [`schema/studio-v6.schema.json`](schema/studio-v6.schema.json), described in
   [`schema/studio-v6.md`](schema/studio-v6.md), with fixtures in
-  [`fixtures/v6/`](fixtures/v6/). The `.mbs` package that carries a v6
-  document is described in [`schema/studio-package.md`](schema/studio-package.md),
-  with fixtures in [`fixtures/package/`](fixtures/package/).
+  [`fixtures/v6/`](fixtures/v6/). Its Rust types are generated from the schema
+  by `tools/generate-types`
+  (`cargo run --manifest-path tools/generate-types/Cargo.toml`), a build tool
+  that is not published either. It is a Cargo workspace of its own with its
+  own `Cargo.lock`, excluded from this one, so its typify dependencies change
+  nothing in the crates the SDK ships; `THIRD_PARTY_LICENSES.md` lists them
+  apart. The `.mbs` package that carries a v6 document is described in
+  [`schema/studio-package.md`](schema/studio-package.md), with fixtures in
+  [`fixtures/package/`](fixtures/package/).
 
 `mb-printer-core` has no dependency on an async runtime or platform transport.
 Both native and WebAssembly adapters depend on the shared executor; the executor
