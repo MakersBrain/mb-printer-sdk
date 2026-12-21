@@ -1,0 +1,108 @@
+{
+  "editor": {
+    "black": 24595,
+    "dither": "Auto",
+    "height": 320,
+    "sha256": "ac732c388196cac31f871177735fecb8d607d68e11e10e9ff31d57d1f8caeffa",
+    "width": 559
+  },
+  "editorDrawings": [
+    {
+      "drawnIn": "saved file and print",
+      "element": "rectangle",
+      "id": "linear-gradient"
+    },
+    {
+      "drawnIn": "saved file and print",
+      "element": "triangle",
+      "id": "radial-gradient"
+    },
+    {
+      "drawnIn": "saved file and print",
+      "element": "ellipse",
+      "id": "dots"
+    },
+    {
+      "drawnIn": "saved file and print",
+      "element": "rectangle",
+      "id": "diagonal"
+    },
+    {
+      "drawnIn": "saved file and print",
+      "element": "polygon",
+      "id": "grid"
+    },
+    {
+      "drawnIn": "saved file and print",
+      "element": "line",
+      "id": "dashed"
+    },
+    {
+      "drawnIn": "saved file and print",
+      "element": "line",
+      "id": "dotted"
+    },
+    {
+      "drawnIn": "saved file and print",
+      "element": "line",
+      "id": "round-cap"
+    },
+    {
+      "drawnIn": "saved file and print",
+      "element": "line",
+      "id": "square-cap"
+    },
+    {
+      "drawnIn": "saved file and print",
+      "element": "rectangle",
+      "id": "rounded"
+    },
+    {
+      "drawnIn": "saved file and print",
+      "element": "ellipse",
+      "id": "dashed-ellipse"
+    },
+    {
+      "drawnIn": "saved file and print",
+      "element": "star",
+      "id": "star"
+    },
+    {
+      "drawnIn": "saved file and print",
+      "element": "path",
+      "id": "spiral"
+    },
+    {
+      "drawnIn": "saved file and print",
+      "element": "path",
+      "id": "box3d-one"
+    },
+    {
+      "drawnIn": "saved file and print",
+      "element": "path",
+      "id": "box3d-two"
+    },
+    {
+      "drawnIn": "saved file and print",
+      "element": "path",
+      "id": "dip-pen"
+    },
+    {
+      "drawnIn": "saved file and print",
+      "element": "path",
+      "id": "outlined-text"
+    },
+    {
+      "drawnIn": "saved file and print",
+      "element": "path",
+      "id": "nonzero"
+    }
+  ],
+  "saved": {
+    "black": 24595,
+    "dither": "Auto",
+    "height": 320,
+    "sha256": "ac732c388196cac31f871177735fecb8d607d68e11e10e9ff31d57d1f8caeffa",
+    "width": 559
+  }
+}

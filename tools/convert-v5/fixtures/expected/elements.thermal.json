@@ -1,0 +1,43 @@
+{
+  "editor": {
+    "black": 64188,
+    "dither": "Threshold(160)",
+    "height": 384,
+    "sha256": "df5b4fbc73ce2f78bd91e76cf79000767e5c17c840a9c32c70016e3d9b24d650",
+    "width": 719
+  },
+  "editorDrawings": [
+    {
+      "drawnIn": "saved file and print",
+      "element": "polygon",
+      "id": "polygon"
+    },
+    {
+      "drawnIn": "saved file and print",
+      "element": "star",
+      "id": "star"
+    },
+    {
+      "drawnIn": "saved file and print",
+      "element": "path",
+      "id": "path"
+    },
+    {
+      "drawnIn": "print only",
+      "element": "qr-code",
+      "id": "qr-q-fitted"
+    },
+    {
+      "drawnIn": "print only",
+      "element": "qr-code",
+      "id": "qr-h-fitted"
+    }
+  ],
+  "saved": {
+    "black": 63685,
+    "dither": "Threshold(160)",
+    "height": 384,
+    "sha256": "71ae49995b850cd3fda0f169577e31f7ad9f039100d4276630c5441dd8221fae",
+    "width": 719
+  }
+}
