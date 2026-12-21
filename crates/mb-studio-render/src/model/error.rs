@@ -68,6 +68,16 @@ pub enum ErrorCode {
     DataExpression,
     /// Rule 9: two swatches have the same spot name.
     SpotDuplicate,
+    /// Rule 2: a resource's `mediaType` does not fit its use: an image must
+    /// be PNG or JPEG, an SVG `image/svg+xml`, a font `font/*`.
+    ResourceMedia,
+    /// Rule 11: a zone is not inside its page, or a profile's printable
+    /// bounds are not inside every page it outputs.
+    Bounds,
+    /// Rule 11: an imposition grid has more slots than a sheet may have.
+    SheetSlots,
+    /// Rule 11: a profile names a media preset without a printer model.
+    MediaPreset,
 }
 
 impl ErrorCode {
@@ -100,6 +110,10 @@ impl ErrorCode {
         Self::DataQuantityField,
         Self::DataExpression,
         Self::SpotDuplicate,
+        Self::ResourceMedia,
+        Self::Bounds,
+        Self::SheetSlots,
+        Self::MediaPreset,
     ];
 
     /// The code as the wire error writes it, such as `document.reference`.
@@ -132,6 +146,10 @@ impl ErrorCode {
             Self::DataQuantityField => "document.data_quantity_field",
             Self::DataExpression => "document.data_expression",
             Self::SpotDuplicate => "document.spot_duplicate",
+            Self::ResourceMedia => "document.resource_media",
+            Self::Bounds => "document.bounds",
+            Self::SheetSlots => "document.sheet_slots",
+            Self::MediaPreset => "document.media_preset",
         }
     }
 }

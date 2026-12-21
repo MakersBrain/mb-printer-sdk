@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Rules 1 to 9 of `schema/studio-v6.md`: what JSON Schema cannot express.
-//! They run on a document that already matches the schema.
+//! Rules 1 to 9 and 11 of `schema/studio-v6.md`: what JSON Schema cannot
+//! express. They run on a document that already matches the schema, and
+//! keep at most [`MAX_ERRORS`] errors, so a document with a million broken
+//! references costs time in proportion to its size but no more memory.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -10,14 +12,26 @@ use sha2::{Digest, Sha256};
 use super::error::{ErrorCode, ModelError};
 use super::expression::check_template;
 use super::generated::{
-    ColorRef, Constraints, ContinuousLengthMode, Element, FontSource, OutputProfileMedia, Paint,
-    PathGenerator, Stroke,
+    Bounds, ColorRef, Constraints, ContinuousLengthMode, Element, FontSource, OutputProfileMedia,
+    Paint, PathGenerator, Sheet, Stroke,
 };
-use super::validate::Container;
+use super::validate::{Container, MAX_ERRORS};
 use super::{Page, StudioDocument};
 
+/// The errors found so far; those after the first [`MAX_ERRORS`] are dropped.
+#[derive(Default)]
+struct Errors(Vec<ModelError>);
+
+impl Errors {
+    fn push(&mut self, error: ModelError) {
+        if self.0.len() < MAX_ERRORS {
+            self.0.push(error);
+        }
+    }
+}
+
 pub(crate) fn check(document: &StudioDocument, container: Container) -> Vec<ModelError> {
-    let mut errors = Vec::new();
+    let mut errors = Errors::default();
     unique_ids(document, &mut errors);
     references(document, &mut errors);
     groups(document, &mut errors);
@@ -27,7 +41,8 @@ pub(crate) fn check(document: &StudioDocument, container: Container) -> Vec<Mode
     resources(document, container, &mut errors);
     data(document, &mut errors);
     spots(document, &mut errors);
-    errors
+    geometry_and_outputs(document, &mut errors);
+    errors.0
 }
 
 /// The id and constraints every element has.
@@ -95,12 +110,7 @@ fn paints(element: &Element) -> (Option<&Paint>, Option<&Stroke>) {
 }
 
 /// Records `id` at `field`, or an error when its kind already has it.
-fn first_use<'a>(
-    seen: &mut BTreeSet<&'a str>,
-    id: &'a str,
-    field: String,
-    errors: &mut Vec<ModelError>,
-) {
+fn first_use<'a>(seen: &mut BTreeSet<&'a str>, id: &'a str, field: String, errors: &mut Errors) {
     if !seen.insert(id) {
         errors.push(ModelError::at(
             ErrorCode::DuplicateId,
@@ -111,7 +121,7 @@ fn first_use<'a>(
 }
 
 /// Rule 1.
-fn unique_ids(document: &StudioDocument, errors: &mut Vec<ModelError>) {
+fn unique_ids(document: &StudioDocument, errors: &mut Errors) {
     let mut pages = BTreeSet::new();
     let mut elements = BTreeSet::new();
     let mut zones = BTreeSet::new();
@@ -167,6 +177,8 @@ struct Targets<'a> {
     outputs: BTreeSet<&'a str>,
     pages: BTreeSet<&'a str>,
     text_frames: BTreeSet<&'a str>,
+    /// The media type of each resource, by hash.
+    media: BTreeMap<&'a str, &'a str>,
 }
 
 impl<'a> Targets<'a> {
@@ -189,6 +201,11 @@ impl<'a> Targets<'a> {
                 .filter(|element| matches!(element, Element::Text { .. }))
                 .map(|element| common(element).0)
                 .collect(),
+            media: document
+                .resources
+                .iter()
+                .map(|r| (r.sha256.as_str(), r.media_type.as_str()))
+                .collect(),
         }
     }
 }
@@ -202,8 +219,28 @@ fn elements_by_id(page: &Page) -> BTreeMap<&str, &Element> {
     by_id
 }
 
+/// An error at `field` when the resource `hash` exists and its media type
+/// does not fit its use.
+fn media_fits(
+    targets: &Targets<'_>,
+    hash: &str,
+    fits: impl Fn(&str) -> bool,
+    field: String,
+    errors: &mut Errors,
+) {
+    if let Some(media) = targets.media.get(hash)
+        && !fits(media)
+    {
+        errors.push(ModelError::at(
+            ErrorCode::ResourceMedia,
+            "A resource's media type does not fit its use.",
+            field,
+        ));
+    }
+}
+
 /// An error at `field` unless `set` holds `id`.
-fn resolve(set: &BTreeSet<&str>, id: &str, field: String, errors: &mut Vec<ModelError>) {
+fn resolve(set: &BTreeSet<&str>, id: &str, field: String, errors: &mut Errors) {
     if !set.contains(id) {
         errors.push(unresolved(field));
     }
@@ -218,7 +255,7 @@ fn unresolved(field: String) -> ModelError {
 }
 
 /// Rule 2, except zone clones (see [`zone_clones`]).
-fn references(document: &StudioDocument, errors: &mut Vec<ModelError>) {
+fn references(document: &StudioDocument, errors: &mut Errors) {
     let targets = Targets::new(document);
     for (p, page) in document.pages.iter().enumerate() {
         let on_page = elements_by_id(page);
@@ -240,13 +277,17 @@ fn references(document: &StudioDocument, errors: &mut Vec<ModelError>) {
                         errors.push(unresolved(format!("{at}/path/element")));
                     }
                 }
-                Element::Image { resource, .. } | Element::Svg { resource, .. } => {
-                    resolve(
-                        &targets.resources,
-                        resource,
-                        format!("{at}/resource"),
-                        errors,
-                    );
+                Element::Image { resource, .. } => {
+                    let field = format!("{at}/resource");
+                    resolve(&targets.resources, resource, field.clone(), errors);
+                    let image = |media: &str| matches!(media, "image/png" | "image/jpeg");
+                    media_fits(&targets, resource, image, field, errors);
+                }
+                Element::Svg { resource, .. } => {
+                    let field = format!("{at}/resource");
+                    resolve(&targets.resources, resource, field.clone(), errors);
+                    let svg = |media: &str| media == "image/svg+xml";
+                    media_fits(&targets, resource, svg, field, errors);
                 }
                 Element::Path {
                     outlined_text: Some(outlined),
@@ -301,10 +342,13 @@ fn references(document: &StudioDocument, errors: &mut Vec<ModelError>) {
     }
     for (f, font) in document.fonts.iter().enumerate() {
         if let FontSource::Resource(resource) = &font.source {
-            resolve(
-                &targets.resources,
+            let field = format!("/fonts/{f}/source/resource");
+            resolve(&targets.resources, resource, field.clone(), errors);
+            media_fits(
+                &targets,
                 resource,
-                format!("/fonts/{f}/source/resource"),
+                |m| m.starts_with("font/"),
+                field,
                 errors,
             );
         }
@@ -404,7 +448,7 @@ fn for_each_paint(document: &StudioDocument, visit: &mut dyn FnMut(&Paint, Strin
 }
 
 /// Rule 3: each element in at most one group, and no group inside itself.
-fn groups(document: &StudioDocument, errors: &mut Vec<ModelError>) {
+fn groups(document: &StudioDocument, errors: &mut Errors) {
     for (p, page) in document.pages.iter().enumerate() {
         let index: BTreeMap<&str, usize> = page
             .elements
@@ -470,7 +514,7 @@ fn groups(document: &StudioDocument, errors: &mut Vec<ModelError>) {
 
 /// Rule 2 for `cloneOf`: a zone clones another zone of its page, and clones
 /// do not loop.
-fn zone_clones(document: &StudioDocument, errors: &mut Vec<ModelError>) {
+fn zone_clones(document: &StudioDocument, errors: &mut Errors) {
     for (p, page) in document.pages.iter().enumerate() {
         let index: BTreeMap<&str, usize> = page
             .zones
@@ -531,7 +575,7 @@ enum Walk {
 }
 
 /// Rules 4 and 5, and rule 8 for story texts.
-fn stories(document: &StudioDocument, errors: &mut Vec<ModelError>) {
+fn stories(document: &StudioDocument, errors: &mut Errors) {
     let mut frames: BTreeMap<&str, usize> = BTreeMap::new();
     for element in document.pages.iter().flat_map(|page| &page.elements) {
         if let Element::Text { story, .. } = element {
@@ -586,7 +630,7 @@ fn runs_join_to(story: &super::Story, text: &str) -> bool {
 }
 
 /// Rule 6.
-fn lengths_and_gradients(document: &StudioDocument, errors: &mut Vec<ModelError>) {
+fn lengths_and_gradients(document: &StudioDocument, errors: &mut Errors) {
     for_each_paint(document, &mut |paint, at| {
         if let Paint::Linear { stops, .. } | Paint::Radial { stops, .. } = paint {
             for (i, pair) in stops.windows(2).enumerate() {
@@ -632,7 +676,7 @@ fn lengths_and_gradients(document: &StudioDocument, errors: &mut Vec<ModelError>
 
 /// Rule 7, for the document itself. A package's entries are the package
 /// reader's to check.
-fn resources(document: &StudioDocument, container: Container, errors: &mut Vec<ModelError>) {
+fn resources(document: &StudioDocument, container: Container, errors: &mut Errors) {
     for (r, resource) in document.resources.iter().enumerate() {
         let at = format!("/resources/{r}");
         let data = resource.data_base64.as_deref();
@@ -704,7 +748,7 @@ fn bad_expression(field: String) -> ModelError {
 }
 
 /// Rule 8, except story texts (see [`stories`]).
-fn data(document: &StudioDocument, errors: &mut Vec<ModelError>) {
+fn data(document: &StudioDocument, errors: &mut Errors) {
     for (p, page) in document.pages.iter().enumerate() {
         for (e, element) in page.elements.iter().enumerate() {
             if let Element::Barcode { data, .. } | Element::QrCode { data, .. } = element
@@ -751,7 +795,7 @@ fn data(document: &StudioDocument, errors: &mut Vec<ModelError>) {
 }
 
 /// Rule 9.
-fn spots(document: &StudioDocument, errors: &mut Vec<ModelError>) {
+fn spots(document: &StudioDocument, errors: &mut Errors) {
     let mut names = BTreeSet::new();
     for (w, swatch) in document.swatches.iter().enumerate() {
         if let Some(spot) = &swatch.spot
@@ -761,6 +805,75 @@ fn spots(document: &StudioDocument, errors: &mut Vec<ModelError>) {
                 ErrorCode::SpotDuplicate,
                 "Two swatches have the same spot name.",
                 format!("/swatches/{w}/spot/name"),
+            ));
+        }
+    }
+}
+
+/// Whether `bounds` starts at or right of and below the origin and ends
+/// within `width` by `height`.
+fn inside(bounds: &Bounds, width: u64, height: u64) -> bool {
+    let right = u64::try_from(bounds.x.0)
+        .ok()
+        .and_then(|x| x.checked_add(bounds.width.0.get()));
+    let bottom = u64::try_from(bounds.y.0)
+        .ok()
+        .and_then(|y| y.checked_add(bounds.height.0.get()));
+    right.is_some_and(|right| right <= width) && bottom.is_some_and(|bottom| bottom <= height)
+}
+
+/// Rule 11: zones and printable bounds inside their pages, imposition grids
+/// within 1,000 slots, and a printer model for every media preset.
+fn geometry_and_outputs(document: &StudioDocument, errors: &mut Errors) {
+    let size = |page: &Page| (page.size.width.0.get(), page.size.height.0.get());
+    for (p, page) in document.pages.iter().enumerate() {
+        let (width, height) = size(page);
+        for (z, zone) in page.zones.iter().enumerate() {
+            if !inside(&zone.bounds, width, height) {
+                errors.push(ModelError::at(
+                    ErrorCode::Bounds,
+                    "A zone is not inside its page.",
+                    format!("/pages/{p}/zones/{z}/bounds"),
+                ));
+            }
+        }
+    }
+    for (o, output) in document.outputs.iter().enumerate() {
+        let media = output.media.as_ref();
+        if let Some(bounds) = media.and_then(|m| m.printable_bounds.as_ref()) {
+            let fits_every_page = document
+                .pages
+                .iter()
+                .filter(|page| {
+                    output.pages.is_empty() || output.pages.iter().any(|id| id == &page.id)
+                })
+                .all(|page| {
+                    let (width, height) = size(page);
+                    inside(bounds, width, height)
+                });
+            if !fits_every_page {
+                errors.push(ModelError::at(
+                    ErrorCode::Bounds,
+                    "A profile's printable bounds are not inside every page it outputs.",
+                    format!("/outputs/{o}/media/printableBounds"),
+                ));
+            }
+        }
+        if let Some(Sheet::Grid(grid)) = output.imposition.as_ref().map(|i| &i.sheet)
+            && grid.rows.get().saturating_mul(grid.columns.get()) > 1_000
+        {
+            errors.push(ModelError::at(
+                ErrorCode::SheetSlots,
+                "An imposition grid has more than 1,000 slots.",
+                format!("/outputs/{o}/imposition/sheet"),
+            ));
+        }
+        let model = output.printer.as_ref().and_then(|p| p.model.as_ref());
+        if media.is_some_and(|m| m.preset.is_some()) && model.is_none() {
+            errors.push(ModelError::at(
+                ErrorCode::MediaPreset,
+                "A profile names a media preset but no printer model.",
+                format!("/outputs/{o}/media/preset"),
             ));
         }
     }
