@@ -27,7 +27,7 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
   native and test only, behind the new `schema` feature
   (`model::conforms_with_jsonschema`), and the tests require both to agree.
   The `model` feature adds base64 and sha2 for the resource checks.
-  `fixtures/v6/invalid-semantic/` holds 45 schema-valid documents, each
+  `fixtures/v6/invalid-semantic/` holds 47 schema-valid documents, each
   breaking one rule, derived from the marked document in `fixtures/v6/marked/`.
   Nothing in the label formats, the published crates' APIs or the npm
   package changes.

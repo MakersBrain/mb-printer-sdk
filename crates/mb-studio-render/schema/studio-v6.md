@@ -192,9 +192,10 @@ stops at 100 errors, and reports a `oneOf` that nothing matches inside the
 one branch whose tags fit the value. `jsonschema` is native and test only:
 feature `schema` exposes its verdict as `conforms_with_jsonschema`, and
 `crates/mb-studio-render/tests/agreement.rs` requires both to accept or
-refuse alike every fixture, about 20,000 one-node changes of the valid
+refuse alike every fixture, about 26,000 one-node changes of the valid
 fixtures, and the hostile documents of `tests/hostile.rs`, which checks
-time and memory.
+time and memory. The one difference known is a `jsonschema` 0.33 bug,
+recorded there: it reads the bytes `:` to `?` as date digits.
 
 `crates/mb-studio-render/tests/validate.rs` checks that every valid fixture
 is accepted, as a flat file and, without `dataBase64`, as a package; that
