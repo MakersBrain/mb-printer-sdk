@@ -162,6 +162,7 @@
       "marks": {
         "registration": "generic"
       },
+      "media": { "preset": "50x30" },
       "printer": {
         "model": "m110"
       }

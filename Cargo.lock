@@ -1990,6 +1990,7 @@ dependencies = [
  "flate2",
  "json-serde",
  "jsonschema",
+ "mb-printer-core",
  "regress",
  "serde",
  "serde_json",

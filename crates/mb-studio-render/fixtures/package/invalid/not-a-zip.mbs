@@ -87,6 +87,7 @@
       "dpi": 203,
       "raster": { "dither": "threshold", "threshold": 128 },
       "marks": { "registration": "generic" },
+      "media": { "preset": "50x30" },
       "printer": { "model": "m110" }
     }
   ]

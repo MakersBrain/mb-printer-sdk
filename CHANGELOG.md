@@ -15,6 +15,20 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
   file in `tools/convert-v5/fixtures/expected/` and fails when the output
   changes. Nothing in the label formats, the published crates or the npm
   package changes.
+
+- Add `schema/studio-output-profile.md`, the output profile contract of
+  Studio version 6 documents: for every profile field, whether the schema,
+  the document rules or mb-printer-core when a job is prepared checks it, and
+  the values the printer fields take (`printer.model` is an id from
+  `crates/mb-printer-core/data/printers.json`, `media.preset` a preset that
+  `media::presets_for` lists for that model). A new test in `mb-studio-render`
+  checks every model and preset of the v6 fixtures against mb-printer-core's
+  catalogue, which becomes a dev-dependency of `mb-studio-render` for tests
+  only; the crate's archive leaves both the dependency and the test out. The
+  thermal label fixture, and the invalid fixtures derived from it, now name
+  the M110's `50x30` media preset. Nothing in the label formats, the
+  published crates' APIs or the npm package changes.
+
 - Add the `.mbs` package contract (`schema/studio-package.md`): the zip
   layout of a Studio v6 package, its limits, what a reader refuses with which
   `package.*` code, and what it ignores with a notice. Its fixtures are in
@@ -25,6 +39,7 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
   `crc32fast` and `sha2` as dev-dependencies of `mb-studio-render`. No Studio
   release reads or writes packages yet (see `VERSIONING.md`), and nothing in
   the label formats, the crates' APIs or the npm package changes.
+
 - `mb-studio-render` now has Rust types for Studio version 6 documents in its
   `model` feature: `StudioDocument`, `Page`, `Element`, `Story`, `Font`,
   `Resource`, `Swatch` and `OutputProfile`, generated from
