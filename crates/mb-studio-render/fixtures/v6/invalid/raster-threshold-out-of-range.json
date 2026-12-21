@@ -1,0 +1,170 @@
+{
+  "format": "makersbrain.studio",
+  "version": 6,
+  "id": "fixture-label-thermal",
+  "title": "Speckled mug label",
+  "createdAt": "2026-12-20T10:00:00Z",
+  "modifiedAt": "2026-12-20T10:00:00Z",
+  "display": {
+    "unit": "mm"
+  },
+  "pages": [
+    {
+      "id": "p1",
+      "size": {
+        "width": 50000,
+        "height": 30000
+      },
+      "safeArea": {
+        "x": 1000,
+        "y": 1000,
+        "width": 48000,
+        "height": 28000
+      },
+      "elements": [
+        {
+          "id": "border",
+          "type": "rectangle",
+          "name": "Border",
+          "transform": {
+            "x": 1000,
+            "y": 1000,
+            "width": 48000,
+            "height": 28000
+          },
+          "cornerRadius": 2000,
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 300,
+            "dash": "dashed"
+          }
+        },
+        {
+          "id": "logo",
+          "type": "image",
+          "name": "Logo",
+          "transform": {
+            "x": 3000,
+            "y": 3000,
+            "width": 5000,
+            "height": 5000
+          },
+          "resource": "e9d97f0607ac9c11dc93eedaca183e7a4ec1fe76668b551cb3f709f2ac008dec",
+          "crop": {
+            "x": 125,
+            "y": 125,
+            "width": 750,
+            "height": 750
+          },
+          "rasterHint": {
+            "dither": "floyd-steinberg"
+          }
+        },
+        {
+          "id": "title",
+          "type": "text",
+          "name": "Title",
+          "transform": {
+            "x": 9000,
+            "y": 3000,
+            "width": 26000,
+            "height": 12000
+          },
+          "story": "s-title",
+          "overflow": "shrink-to-fit",
+          "verticalAlign": "middle"
+        },
+        {
+          "id": "qr",
+          "type": "qr-code",
+          "transform": {
+            "x": 36000,
+            "y": 3000,
+            "width": 11000,
+            "height": 11000
+          },
+          "data": "https://example.com/p/MUG-001",
+          "errorCorrection": "M"
+        },
+        {
+          "id": "barcode",
+          "type": "barcode",
+          "transform": {
+            "x": 3000,
+            "y": 17000,
+            "width": 44000,
+            "height": 10000
+          },
+          "data": "MUG-001",
+          "symbology": "code128"
+        }
+      ]
+    }
+  ],
+  "stories": [
+    {
+      "id": "s-title",
+      "defaults": {
+        "font": "f-builtin",
+        "size": 4000,
+        "align": "center",
+        "lineHeight": 1100
+      },
+      "text": "Speckled mug\nStoneware, 350 ml",
+      "runs": [
+        {
+          "text": "Speckled mug"
+        },
+        {
+          "text": "\nStoneware, 350 ml",
+          "size": 2500,
+          "italic": true
+        }
+      ]
+    }
+  ],
+  "fonts": [
+    {
+      "id": "f-builtin",
+      "family": "Built-in 8x8",
+      "weight": 400,
+      "style": "normal",
+      "source": {
+        "builtin": "bitmap-8x8"
+      }
+    }
+  ],
+  "resources": [
+    {
+      "sha256": "e9d97f0607ac9c11dc93eedaca183e7a4ec1fe76668b551cb3f709f2ac008dec",
+      "name": "logo.png",
+      "mediaType": "image/png",
+      "byteLength": 73,
+      "dataBase64": "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAAAAADhZOFXAAAAEElEQVR42mNg+I8GGcgSAQB8BB/h+harkQAAAABJRU5ErkJggg=="
+    }
+  ],
+  "outputs": [
+    {
+      "id": "o-m110",
+      "name": "M110 50 × 30",
+      "kind": "thermal",
+      "colour": {
+        "space": "mono"
+      },
+      "dpi": 203,
+      "raster": {
+        "dither": "threshold",
+        "threshold": 256
+      },
+      "marks": {
+        "registration": "generic"
+      },
+      "printer": {
+        "model": "m110"
+      }
+    }
+  ]
+}
