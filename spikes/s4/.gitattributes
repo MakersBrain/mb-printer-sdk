@@ -1,0 +1,4 @@
+*.pdf binary
+*.wasm binary
+*.icc binary
+*.mbs binary
