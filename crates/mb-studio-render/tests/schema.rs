@@ -105,3 +105,175 @@ fn invalid_fixtures_are_rejected() {
         accepted.join(", ")
     );
 }
+
+/// Each invalid fixture is a valid fixture with one change, so it tests the
+/// constraint it is named after. A row names the fixture, the valid fixture
+/// it was derived from, and the JSON pointer under which the one change
+/// lies. Without this table, a later schema change could make a fixture fail
+/// for an unrelated reason and stop testing its constraint unnoticed.
+const DERIVED: &[(&str, &str, &str)] = &[
+    (
+        "box3d-depth-out-of-range.json",
+        "leaflet-a5.json",
+        "/pages/0/elements/4/generator/depth",
+    ),
+    (
+        "box3d-vanishing-micrometres.json",
+        "leaflet-a5.json",
+        "/pages/0/elements/4/generator/vanishing/0",
+    ),
+    ("builtin-dejavu.json", "label-thermal.json", "/fonts/0"),
+    (
+        "constraint-min-width.json",
+        "label-thermal.json",
+        "/pages/0/elements/1/constraints",
+    ),
+    (
+        "css-colour-name.json",
+        "label-thermal.json",
+        "/stories/0/runs/1/color",
+    ),
+    (
+        "device-in-profile.json",
+        "label-thermal.json",
+        "/outputs/0/printer/transport",
+    ),
+    (
+        "dippen-fixation-out-of-range.json",
+        "sticker-print-and-cut.json",
+        "/pages/0/elements/2/generator/fixation",
+    ),
+    (
+        "dippen-mass-unscaled.json",
+        "sticker-print-and-cut.json",
+        "/pages/0/elements/2/generator/mass",
+    ),
+    (
+        "dippen-negative-thinning.json",
+        "sticker-print-and-cut.json",
+        "/pages/0/elements/2/generator/thinning",
+    ),
+    (
+        "fractional-micrometre.json",
+        "label-thermal.json",
+        "/pages/0/elements/2/transform/x",
+    ),
+    (
+        "gradient-stop-opacity.json",
+        "leaflet-a5.json",
+        "/pages/0/elements/0/fill/stops/0/opacity",
+    ),
+    (
+        "makersbrain-extension.json",
+        "label-thermal.json",
+        "/extensions",
+    ),
+    ("no-output-profile.json", "label-thermal.json", "/outputs"),
+    (
+        "raster-invert-in-profile.json",
+        "label-thermal.json",
+        "/outputs/0/raster/invert",
+    ),
+    (
+        "raster-threshold-out-of-range.json",
+        "label-thermal.json",
+        "/outputs/0/raster/threshold",
+    ),
+    (
+        "raster-unknown-dither.json",
+        "label-thermal.json",
+        "/outputs/0/raster/dither",
+    ),
+    (
+        "story-without-font.json",
+        "label-thermal.json",
+        "/stories/0/defaults/font",
+    ),
+    (
+        "swatch-with-alpha.json",
+        "leaflet-a5.json",
+        "/swatches/0/color",
+    ),
+    (
+        "thermal-in-colour.json",
+        "label-thermal.json",
+        "/outputs/0/colour/space",
+    ),
+    (
+        "thermal-without-dpi.json",
+        "label-thermal.json",
+        "/outputs/0/dpi",
+    ),
+    (
+        "v5-style-shape-field.json",
+        "label-thermal.json",
+        "/pages/0/elements/0/fillColor",
+    ),
+    ("wrong-version.json", "label-thermal.json", "/version"),
+];
+
+/// The JSON pointers where `a` and `b` differ: a changed scalar, a member
+/// present on one side only, a value of another type, or an array of another
+/// length (reported at the array).
+fn differences(a: &Value, b: &Value, pointer: &str, out: &mut Vec<String>) {
+    match (a, b) {
+        (Value::Object(a), Value::Object(b)) => {
+            let mut keys: Vec<&String> = a.keys().chain(b.keys()).collect();
+            keys.sort();
+            keys.dedup();
+            for key in keys {
+                let escaped = key.replace('~', "~0").replace('/', "~1");
+                let child = format!("{pointer}/{escaped}");
+                match (a.get(key), b.get(key)) {
+                    (Some(a), Some(b)) => differences(a, b, &child, out),
+                    _ => out.push(child),
+                }
+            }
+        }
+        (Value::Array(a), Value::Array(b)) if a.len() == b.len() => {
+            for (index, (a, b)) in a.iter().zip(b).enumerate() {
+                differences(a, b, &format!("{pointer}/{index}"), out);
+            }
+        }
+        _ if a == b => {}
+        _ => out.push(pointer.to_owned()),
+    }
+}
+
+#[test]
+fn each_invalid_fixture_is_one_change_to_a_valid_fixture() {
+    let validator = validator();
+    let on_disk: Vec<String> = fixtures("invalid").iter().map(|path| name(path)).collect();
+    let mut in_table: Vec<String> = DERIVED.iter().map(|row| row.0.to_owned()).collect();
+    in_table.sort();
+    assert_eq!(
+        on_disk, in_table,
+        "every file in fixtures/v6/invalid needs exactly one row in DERIVED, and every row a file"
+    );
+
+    let mut problems = Vec::new();
+    for &(fixture, base, prefix) in DERIVED {
+        let base_document = read_json(&crate_path(&format!("fixtures/v6/valid/{base}")));
+        let document = read_json(&crate_path(&format!("fixtures/v6/invalid/{fixture}")));
+        if !validator.is_valid(&base_document) {
+            problems.push(format!("{fixture}: its base {base} does not validate"));
+        }
+        let mut changed = Vec::new();
+        differences(&base_document, &document, "", &mut changed);
+        let outside: Vec<&String> = changed
+            .iter()
+            .filter(|pointer| *pointer != prefix && !pointer.starts_with(&format!("{prefix}/")))
+            .collect();
+        if changed.is_empty() {
+            problems.push(format!("{fixture}: identical to {base}"));
+        } else if !outside.is_empty() {
+            problems.push(format!(
+                "{fixture}: differs from {base} outside {prefix}, at {outside:?}"
+            ));
+        }
+        if validator.is_valid(&document) {
+            problems.push(format!("{fixture}: accepted by the v6 schema"));
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}

@@ -19,27 +19,37 @@ minor version until epic E3 switches the editor to it (see `VERSIONING.md`).
 - [fixtures/v6/valid/](../fixtures/v6/valid/): a thermal label, a two-page
   A5 leaflet, a price-tag batch with an A4 sheet profile, and a print-and-cut
   sticker. These are flat `.mbs.json` files. In a `.mbs` package the same
-  JSON is `document.json`, without `dataBase64`. The thermal label uses the built-in bitmap face. The
-  other three embed DejaVu Sans as a resource (W7). To keep them small, that
-  resource is a printable-ASCII subset of Studio's bundled face (19,864
-  bytes), with the font's copyright and licence strings kept. Studio embeds
-  the whole face. The leaflet has saved guides (W12), and the price-tag
-  batch keeps an extension written by another program (W14). The thermal
-  label sets its profile's page raster and registration marks, which a
-  thermal output does not draw, and crops its logo. The sticker has a
-  dip-pen path and the leaflet a 3D box path, with the editor's default
-  generator values. On the leaflet the box sits in a group with an opacity
-  and a zone, and takes the group's zone because it has none of its own.
+  JSON is `document.json`, without `dataBase64`. The thermal label uses the
+  built-in bitmap face. The other three embed DejaVu Sans as a resource
+  (W7). To keep them small, that resource is a printable-ASCII subset of
+  Studio's bundled face (19,864 bytes), with the font's copyright and
+  licence strings kept. Studio embeds the whole face. The leaflet has saved
+  guides (W12), and the price-tag batch keeps an extension written by
+  another program (W14). The thermal label sets its profile's page raster
+  and registration marks, which a thermal output does not draw, and crops
+  its logo. The sticker has a dip-pen path and the leaflet a 3D box path,
+  with the editor's default generator values. On the leaflet the box sits
+  in a group with an opacity and a zone, and takes the group's zone because
+  it has none of its own.
 - [fixtures/v6/invalid/](../fixtures/v6/invalid/): documents the schema must
-  reject. Each one is a valid fixture with one change.
+  reject. Each one is a valid fixture with one change, so it tests only the
+  constraint it is named after.
 
 `crates/mb-studio-render/tests/schema.rs` checks on every CI run, with the
 Rust `jsonschema` crate 0.33, that the schema passes the 2020-12 metaschema,
 that every file in `fixtures/v6/valid/` validates and that every file in
-`fixtures/v6/invalid/` is rejected. The crate tests its own copies, in
-`crates/mb-studio-render/schema/` and `crates/mb-studio-render/fixtures/v6/`,
-and CI fails when they differ from the files here. Before the move, on 2026-12-21, `check-jsonschema` 0.37.2 and
-`jsonschema` 0.33 agreed on all of it, and each invalid document was
+`fixtures/v6/invalid/` is rejected. Its table `DERIVED` gives each invalid
+fixture a row: the valid fixture it was derived from, and the JSON pointer
+of its one change. The test fails when an invalid fixture has no row, when
+its base does not validate, or when it differs from its base anywhere
+outside that pointer. A new invalid fixture therefore needs a row, and a
+change to a valid fixture must be made to the invalid fixtures derived from
+it too.
+
+The crate tests its own copies, in `crates/mb-studio-render/schema/` and
+`crates/mb-studio-render/fixtures/v6/`, and CI fails when they differ from
+the files here. Before the move, on 2026-12-21, `check-jsonschema` 0.37.2
+and `jsonschema` 0.33 agreed on all of it, and each invalid document was
 rejected for the constraint it breaks. From the repository root:
 
 ```sh
