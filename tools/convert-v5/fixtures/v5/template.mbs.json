@@ -1,0 +1,223 @@
+{
+  "version": 5,
+  "name": "Template",
+  "media": {
+    "width": 60000,
+    "height": 22000,
+    "unit": "micrometre",
+    "dpi": 203,
+    "orientation": "landscape",
+    "printableBounds": {
+      "x": 0,
+      "y": 0,
+      "width": 60000,
+      "height": 22000
+    },
+    "shape": "rectangle",
+    "continuous": false,
+    "zones": []
+  },
+  "coordinateSystem": {
+    "unit": "micrometre",
+    "origin": "top-left",
+    "rounding": "half-away-from-zero"
+  },
+  "elements": [
+    {
+      "id": "name",
+      "transform": {
+        "x": 2000,
+        "y": 2000,
+        "width": 36000,
+        "height": 6000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 0,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "text",
+      "text": "{{name}}",
+      "fontResource": null,
+      "fontSize": 4000,
+      "horizontalAlign": "left",
+      "verticalAlign": "top",
+      "overflow": "word-wrap",
+      "lineHeightPermille": 1200
+    },
+    {
+      "id": "price",
+      "transform": {
+        "x": 2000,
+        "y": 9000,
+        "width": 36000,
+        "height": 5000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 1,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "text",
+      "text": "{{price}} EUR",
+      "fontResource": null,
+      "fontSize": 3000,
+      "horizontalAlign": "left",
+      "verticalAlign": "top",
+      "overflow": "word-wrap",
+      "lineHeightPermille": 1200
+    },
+    {
+      "id": "caption",
+      "transform": {
+        "x": 2000,
+        "y": 15000,
+        "width": 36000,
+        "height": 5000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 2,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "text",
+      "text": "{{caption}}",
+      "fontResource": null,
+      "fontSize": 3000,
+      "horizontalAlign": "left",
+      "verticalAlign": "top",
+      "overflow": "word-wrap",
+      "lineHeightPermille": 1200
+    },
+    {
+      "id": "record-qr",
+      "transform": {
+        "x": 40000,
+        "y": 2000,
+        "width": 16000,
+        "height": 16000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 3,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "qr-code",
+      "data": "{{name}}",
+      "errorCorrection": "M"
+    }
+  ],
+  "resources": [],
+  "fields": [
+    {
+      "key": "name",
+      "label": "Product"
+    },
+    {
+      "key": "price",
+      "label": "Price"
+    },
+    {
+      "key": "qty",
+      "label": "Copies"
+    },
+    {
+      "key": "caption",
+      "label": "Caption"
+    }
+  ],
+  "extensions": {
+    "makersbrain.render:dither": {
+      "algorithm": "auto",
+      "threshold": 128
+    },
+    "makersbrain.editor:state": {
+      "id": "9b0c2f0e-1111-4c6e-9a51-000000000011",
+      "createdAt": "2026-12-21T09:00:00.000Z",
+      "modifiedAt": "2026-12-21T10:30:00.000Z",
+      "template": {
+        "fields": [
+          "name",
+          "price",
+          "qty",
+          "caption"
+        ],
+        "fieldLabels": {
+          "name": "Product",
+          "price": "Price",
+          "qty": "Copies",
+          "caption": "Caption"
+        },
+        "quantityField": "qty",
+        "derived": [
+          {
+            "name": "caption",
+            "expression": "{{name}} at {{price}}"
+          }
+        ],
+        "records": [
+          {
+            "name": "Alpha",
+            "price": "1.00",
+            "qty": "2",
+            "caption": "Alpha at 1.00"
+          },
+          {
+            "name": "Beta",
+            "price": "2.50",
+            "qty": "1",
+            "caption": "Beta at 2.50"
+          }
+        ],
+        "currentRecord": 1
+      },
+      "mediaLayout": {
+        "safeArea": {
+          "x": 0,
+          "y": 0,
+          "width": 60,
+          "height": 22
+        },
+        "showCutLine": false
+      },
+      "fonts": [],
+      "resourceNames": {},
+      "elements": {
+        "name": {
+          "name": "name",
+          "visible": true,
+          "locked": false,
+          "fontFamily": "sans-serif",
+          "fontWeight": 400,
+          "lineHeight": 1.2
+        },
+        "price": {
+          "name": "price",
+          "visible": true,
+          "locked": false,
+          "fontFamily": "sans-serif",
+          "fontWeight": 400,
+          "lineHeight": 1.2
+        },
+        "caption": {
+          "name": "caption",
+          "visible": true,
+          "locked": false,
+          "fontFamily": "sans-serif",
+          "fontWeight": 400,
+          "lineHeight": 1.2
+        },
+        "record-qr": {
+          "name": "record-qr",
+          "visible": true,
+          "locked": false,
+          "fitToBox": true
+        }
+      }
+    }
+  }
+}

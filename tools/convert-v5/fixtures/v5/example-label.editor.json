@@ -1,0 +1,155 @@
+{
+  "version": 4,
+  "id": "a5f09815-610a-434e-8e53-246e3bb9f08f",
+  "title": "Workshop template",
+  "media": {
+    "width": 30,
+    "height": 20,
+    "unit": "mm",
+    "dpi": 203,
+    "orientation": "portrait",
+    "printableBounds": {
+      "x": 0,
+      "y": 0,
+      "width": 30,
+      "height": 20
+    },
+    "shape": "rectangle"
+  },
+  "coordinateSystem": {
+    "origin": "top-left",
+    "x": "right",
+    "y": "down",
+    "rounding": "half-away-from-zero",
+    "precision": 1000
+  },
+  "elements": [
+    {
+      "id": "qr",
+      "name": "qr-code",
+      "transform": {
+        "x": 0.5,
+        "y": 0.25,
+        "width": 16.5,
+        "height": 16.5,
+        "rotation": 0
+      },
+      "zIndex": 0,
+      "visible": true,
+      "locked": false,
+      "type": "qr",
+      "value": "{{qr}}",
+      "errorCorrection": "M"
+    },
+    {
+      "id": "ref",
+      "name": "text",
+      "transform": {
+        "x": 17.5,
+        "y": 1.5,
+        "width": 12,
+        "height": 3,
+        "rotation": 0
+      },
+      "zIndex": 1,
+      "visible": true,
+      "locked": false,
+      "type": "text",
+      "text": "{{ref}}",
+      "fontFamily": "DejaVu Sans",
+      "fontSize": 2,
+      "fontWeight": 400,
+      "horizontalAlign": "center",
+      "verticalAlign": "middle",
+      "overflow": "no-wrap"
+    },
+    {
+      "id": "price",
+      "name": "text",
+      "transform": {
+        "x": 17.5,
+        "y": 6.5,
+        "width": 12,
+        "height": 3.5,
+        "rotation": 0
+      },
+      "zIndex": 2,
+      "visible": true,
+      "locked": false,
+      "type": "text",
+      "text": "{{price_short}}€",
+      "fontFamily": "DejaVu Sans",
+      "fontSize": 2.25,
+      "fontWeight": 400,
+      "horizontalAlign": "center",
+      "verticalAlign": "middle",
+      "overflow": "no-wrap"
+    },
+    {
+      "id": "batch",
+      "name": "text",
+      "transform": {
+        "x": 17.5,
+        "y": 12,
+        "width": 12,
+        "height": 2.5,
+        "rotation": 0
+      },
+      "zIndex": 3,
+      "visible": true,
+      "locked": false,
+      "type": "text",
+      "text": "{{batch}}",
+      "fontFamily": "DejaVu Sans",
+      "fontSize": 1.5,
+      "fontWeight": 400,
+      "horizontalAlign": "center",
+      "verticalAlign": "middle",
+      "overflow": "no-wrap"
+    },
+    {
+      "id": "name",
+      "name": "text",
+      "transform": {
+        "x": 0.75,
+        "y": 17,
+        "width": 28.5,
+        "height": 2.75,
+        "rotation": 0
+      },
+      "zIndex": 4,
+      "visible": true,
+      "locked": false,
+      "type": "text",
+      "text": "{{name}}",
+      "fontFamily": "DejaVu Sans",
+      "fontSize": 1.75,
+      "fontWeight": 400,
+      "horizontalAlign": "center",
+      "verticalAlign": "middle",
+      "overflow": "no-wrap"
+    }
+  ],
+  "resources": [],
+  "fonts": [],
+  "template": {
+    "fields": [
+      "qr",
+      "name",
+      "ref",
+      "price_short",
+      "batch"
+    ],
+    "fieldLabels": {
+      "qr": "qr",
+      "name": "name",
+      "ref": "ref",
+      "price_short": "price_short",
+      "batch": "batch"
+    },
+    "records": [],
+    "currentRecord": 0
+  },
+  "createdAt": "2026-12-20T20:01:17.084Z",
+  "modifiedAt": "2026-12-20T20:01:17.084Z"
+}

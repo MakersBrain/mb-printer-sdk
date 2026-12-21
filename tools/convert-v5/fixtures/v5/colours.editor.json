@@ -1,0 +1,230 @@
+{
+  "version": 4,
+  "id": "9b0c2f0e-1111-4c6e-9a51-000000000013",
+  "title": "Colours",
+  "media": {
+    "width": 66,
+    "height": 25,
+    "unit": "mm",
+    "dpi": 203,
+    "orientation": "landscape",
+    "printableBounds": {
+      "x": 0,
+      "y": 0,
+      "width": 66,
+      "height": 25
+    },
+    "shape": "rectangle",
+    "safeArea": {
+      "x": 0,
+      "y": 0,
+      "width": 66,
+      "height": 25
+    },
+    "showCutLine": false,
+    "paperColor": "rgb(250, 248, 240)",
+    "background": "#ffffff"
+  },
+  "coordinateSystem": {
+    "origin": "top-left",
+    "x": "right",
+    "y": "down",
+    "rounding": "half-away-from-zero",
+    "precision": 1000
+  },
+  "elements": [
+    {
+      "id": "fill-1",
+      "name": "fill-1",
+      "transform": {
+        "x": 2,
+        "y": 2,
+        "width": 8,
+        "height": 8,
+        "rotation": 0
+      },
+      "zIndex": 0,
+      "visible": true,
+      "locked": false,
+      "fillColor": "navy",
+      "strokeColor": "rgb(10, 20, 30)",
+      "type": "rectangle",
+      "strokeWidth": 0.4,
+      "filled": true
+    },
+    {
+      "id": "fill-2",
+      "name": "fill-2",
+      "transform": {
+        "x": 11,
+        "y": 2,
+        "width": 8,
+        "height": 8,
+        "rotation": 0
+      },
+      "zIndex": 1,
+      "visible": true,
+      "locked": false,
+      "fillColor": "rgb(10, 20, 30)",
+      "strokeColor": "rgba(200, 0, 0, 0.5)",
+      "type": "rectangle",
+      "strokeWidth": 0.4,
+      "filled": true
+    },
+    {
+      "id": "fill-3",
+      "name": "fill-3",
+      "transform": {
+        "x": 20,
+        "y": 2,
+        "width": 8,
+        "height": 8,
+        "rotation": 0
+      },
+      "zIndex": 2,
+      "visible": true,
+      "locked": false,
+      "fillColor": "rgba(200, 0, 0, 0.5)",
+      "strokeColor": "#c63",
+      "type": "rectangle",
+      "strokeWidth": 0.4,
+      "filled": true
+    },
+    {
+      "id": "fill-4",
+      "name": "fill-4",
+      "transform": {
+        "x": 29,
+        "y": 2,
+        "width": 8,
+        "height": 8,
+        "rotation": 0
+      },
+      "zIndex": 3,
+      "visible": true,
+      "locked": false,
+      "fillColor": "#c63",
+      "strokeColor": "#33669980",
+      "type": "rectangle",
+      "strokeWidth": 0.4,
+      "filled": true
+    },
+    {
+      "id": "fill-5",
+      "name": "fill-5",
+      "transform": {
+        "x": 38,
+        "y": 2,
+        "width": 8,
+        "height": 8,
+        "rotation": 0
+      },
+      "zIndex": 4,
+      "visible": true,
+      "locked": false,
+      "fillColor": "#33669980",
+      "strokeColor": "transparent",
+      "type": "rectangle",
+      "strokeWidth": 0.4,
+      "filled": true
+    },
+    {
+      "id": "fill-6",
+      "name": "fill-6",
+      "transform": {
+        "x": 47,
+        "y": 2,
+        "width": 8,
+        "height": 8,
+        "rotation": 0
+      },
+      "zIndex": 5,
+      "visible": true,
+      "locked": false,
+      "fillColor": "transparent",
+      "strokeColor": "not-a-colour",
+      "type": "rectangle",
+      "strokeWidth": 0.4,
+      "filled": true
+    },
+    {
+      "id": "fill-7",
+      "name": "fill-7",
+      "transform": {
+        "x": 56,
+        "y": 2,
+        "width": 8,
+        "height": 8,
+        "rotation": 0
+      },
+      "zIndex": 6,
+      "visible": true,
+      "locked": false,
+      "fillColor": "not-a-colour",
+      "strokeColor": "navy",
+      "type": "rectangle",
+      "strokeWidth": 0.4,
+      "filled": true
+    },
+    {
+      "id": "stroke-line",
+      "name": "stroke-line",
+      "transform": {
+        "x": 2,
+        "y": 12,
+        "width": 60,
+        "height": 1,
+        "rotation": 0
+      },
+      "zIndex": 7,
+      "visible": true,
+      "locked": false,
+      "strokeColor": "rebeccapurple",
+      "type": "line",
+      "strokeWidth": 0.6,
+      "filled": false
+    },
+    {
+      "id": "run-colours",
+      "name": "run-colours",
+      "transform": {
+        "x": 2,
+        "y": 15,
+        "width": 60,
+        "height": 8,
+        "rotation": 0
+      },
+      "zIndex": 8,
+      "visible": true,
+      "locked": false,
+      "type": "text",
+      "text": "navy rgba short",
+      "fontFamily": "sans-serif",
+      "fontSize": 3,
+      "fontWeight": 400,
+      "horizontalAlign": "left",
+      "verticalAlign": "top",
+      "overflow": "word-wrap",
+      "color": "#101010",
+      "lineHeight": 1.2,
+      "runs": [
+        {
+          "text": "navy",
+          "color": "navy"
+        },
+        {
+          "text": " rgba ",
+          "color": "rgba(0, 0, 0, 0.4)"
+        },
+        {
+          "text": "short",
+          "color": "#333"
+        }
+      ]
+    }
+  ],
+  "resources": [],
+  "fonts": [],
+  "createdAt": "2026-12-21T09:00:00.000Z",
+  "modifiedAt": "2026-12-21T10:30:00.000Z"
+}

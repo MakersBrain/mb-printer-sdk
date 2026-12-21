@@ -1,0 +1,164 @@
+{
+  "version": 5,
+  "name": "Rectangle media",
+  "media": {
+    "width": 60000,
+    "height": 40000,
+    "unit": "micrometre",
+    "dpi": 203,
+    "orientation": "landscape",
+    "printableBounds": {
+      "x": 2000,
+      "y": 1000,
+      "width": 56000,
+      "height": 38000
+    },
+    "shape": "rectangle",
+    "continuous": false,
+    "zones": [
+      {
+        "id": "front",
+        "bounds": {
+          "x": 0,
+          "y": 0,
+          "width": 30000,
+          "height": 40000
+        },
+        "cloneOf": null
+      },
+      {
+        "id": "back",
+        "bounds": {
+          "x": 30000,
+          "y": 0,
+          "width": 30000,
+          "height": 40000
+        },
+        "cloneOf": "front"
+      }
+    ],
+    "background": "#eeeeee"
+  },
+  "coordinateSystem": {
+    "unit": "micrometre",
+    "origin": "top-left",
+    "rounding": "half-away-from-zero"
+  },
+  "elements": [
+    {
+      "id": "in-zone",
+      "transform": {
+        "x": 2000,
+        "y": 2000,
+        "width": 26000,
+        "height": 6000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 0,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": {
+        "preserveAspect": false,
+        "zone": "front"
+      },
+      "type": "text",
+      "text": "Front",
+      "fontResource": null,
+      "fontSize": 3000,
+      "horizontalAlign": "left",
+      "verticalAlign": "top",
+      "overflow": "word-wrap",
+      "lineHeightPermille": 1200
+    },
+    {
+      "id": "media-image",
+      "transform": {
+        "x": 4000,
+        "y": 10000,
+        "width": 20000,
+        "height": 20000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 1,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": {
+        "preserveAspect": true,
+        "zone": null
+      },
+      "type": "image",
+      "resource": "res-media",
+      "crop": null
+    }
+  ],
+  "resources": [
+    {
+      "id": "res-media",
+      "mediaType": "image/png",
+      "sha256": "389c71fbe92a6498666cdd8d1e71df7bcccf052f43e9cce2751652fd56f7c824",
+      "dataBase64": "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAAAAADhZOFXAAAAU0lEQVR4AQFIALf/ACgwOEBIUFhgADA4QEhQWGBoADhASFBYYGhwAEBIUFhgaHB4AEhQWGBocHiAAFBYYGhweICIAFhgaHB4gIiQAGBocHiAiJCY92YYATYMa5UAAAAASUVORK5CYII="
+    }
+  ],
+  "fields": [],
+  "extensions": {
+    "makersbrain.render:dither": {
+      "algorithm": "atkinson",
+      "threshold": 128
+    },
+    "makersbrain.editor:state": {
+      "id": "9b0c2f0e-1111-4c6e-9a51-000000000006",
+      "createdAt": "2026-12-21T09:00:00.000Z",
+      "modifiedAt": "2026-12-21T10:30:00.000Z",
+      "mediaLayout": {
+        "bleedMm": 2,
+        "safeArea": {
+          "x": 3,
+          "y": 3,
+          "width": 54,
+          "height": 34
+        },
+        "showCutLine": true,
+        "registrationMarks": true,
+        "paperColor": "#f5f0e6"
+      },
+      "fonts": [],
+      "resourceNames": {
+        "res-media": "media.png"
+      },
+      "elements": {
+        "in-zone": {
+          "name": "in-zone",
+          "visible": true,
+          "locked": false,
+          "fontFamily": "sans-serif",
+          "fontWeight": 400,
+          "lineHeight": 1.2,
+          "constraints": [
+            {
+              "kind": "zone",
+              "value": "front"
+            }
+          ]
+        },
+        "media-image": {
+          "name": "media-image",
+          "visible": true,
+          "locked": false,
+          "fit": "contain",
+          "dither": {
+            "algorithm": "atkinson",
+            "threshold": 128
+          },
+          "invert": false,
+          "constraints": [
+            {
+              "kind": "aspect"
+            }
+          ]
+        }
+      }
+    }
+  }
+}
