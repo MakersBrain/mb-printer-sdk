@@ -46,6 +46,12 @@ outside that pointer. A new invalid fixture therefore needs a row, and a
 change to a valid fixture must be made to the invalid fixtures derived from
 it too.
 
+The Rust types of `mb-studio-render` are generated from this schema by
+`tools/generate-types` into `crates/mb-studio-render/src/model/generated.rs`.
+After a change to the schema, copy it to the crate and run
+`cargo run -p generate-types` from the repository root; CI fails while the
+generated file is out of date.
+
 The crate tests its own copies, in `crates/mb-studio-render/schema/` and
 `crates/mb-studio-render/fixtures/v6/`, and CI fails when they differ from
 the files here. Before the move, on 2026-12-21, `check-jsonschema` 0.37.2

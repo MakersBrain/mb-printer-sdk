@@ -2,11 +2,20 @@
 # mb-studio-render
 
 The Studio document crate: the v6 document model now, the renderer later. The
-`model` feature, on by default, will hold the types generated from the v6
-schema, their validation and the document limits; it is empty until epic E1
-generates them. A
-consumer that only validates documents builds with `default-features = false,
-features = ["model"]` and does not compile the renderer once it exists.
+`model` feature, on by default, holds the types generated from the v6 schema,
+and will hold their validation and the document limits. A consumer that only
+validates documents builds with `default-features = false, features =
+["model"]` and does not compile the renderer once it exists. Without `model`
+the crate has no dependencies.
+
+The types are in `src/model/generated.rs`, written by `tools/generate-types`
+from `schema/studio-v6.schema.json` at the repository root. Do not edit that
+file: change the schema, run `cargo run -p generate-types` from the repository
+root and commit both. CI runs the generator with `--check` and fails when the
+file differs from what the schema generates. The `model` module re-exports the
+types under fixed names (`StudioDocument`, `Page`, `Element`, `Story`, `Font`,
+`Resource`, `Swatch`, `OutputProfile`); the generated module itself is
+private.
 
 The crate lives in mb-printer-sdk only until phase 2 of the universal editor
 plan, which moves it to the `mb-studio-sdk` repository with its history. It is
