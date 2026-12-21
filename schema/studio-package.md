@@ -44,7 +44,12 @@ powers of 1,024; 500 MB is 500,000,000 bytes.
   `INVALID` list the expected results, so E3's TypeScript reader can run the
   same tables over the same files. Every package the reference reader accepts
   is also opened with the `zip` crate, which must see the same entries,
-  offsets, sizes and bytes.
+  offsets, sizes and bytes. Three valid fixtures,
+  `ignored-entries-not-inflated.mbs`, `meta-and-thumbnail-crc.mbs` and
+  `ratio-at-limit.mbs`, fail generic zip testers such as `unzip -t` and
+  `7z t` by design: they hold entries whose data is corrupt or does not match
+  its CRC-32, which a package reader never inflates or only reports as a
+  notice.
 - Seven cases are too large to commit. "Cases built by the test" below gives
   a recipe for each, so a reader's test can build them without a zip writer
   of its own.
@@ -145,7 +150,9 @@ or one such as `./notes.txt`, is no defined name and is ignored (P16).
 Some zip libraries replace the name with the one in an Info-ZIP Unicode Path
 extra field (ID `0x7075`: a version byte, the CRC-32 of the header name, then
 a name). An entry with such a field, in either header, whose name differs
-from the header name is refused: `package.unsafe_name`. An extra field is a
+from the header name is refused: `package.unsafe_name`. A record shorter than
+5 bytes, too short for the version and the CRC-32, counts as giving a
+different name. An extra field is a
 run of records (ID, length, data, little-endian); a record that runs past the
 end of the field ends the walk.
 
@@ -169,7 +176,9 @@ When bit 3 is clear, the local header's CRC-32 and sizes equal the central
 directory's. When bit 3 is set, the local header's CRC-32 and sizes are not
 read; a data descriptor follows the data, an optional signature `PK\7\8` then
 the CRC-32 and the compressed and uncompressed sizes, four bytes each, and
-those equal the central directory's. Otherwise:
+those equal the central directory's. When the four bytes after the data are
+`PK\7\8`, they are always read as the signature, so a descriptor without one
+whose CRC-32 happens to equal that value is read one way only. Otherwise:
 `package.local_header_mismatch`. A reader that reads the local headers and
 one that reads the central directory then see the same entries. A Unicode
 Path extra field in the local header is P6.
@@ -243,7 +252,10 @@ every reader:
 - no escaped lone surrogate (`"\udc00"`);
 - every number finite (`1e400` is refused, not read as infinity);
 - a number with no fractional part is an integer (`6.0` is `6`), and every
-  integer lies within -(2^53 - 1) to 2^53 - 1;
+  integer lies within -(2^53 - 1) to 2^53 - 1. "No fractional part" is about
+  the number's value as an IEEE 754 double, not its text:
+  `9007199254740992.5` reads as the double 9007199254740992, which is
+  integral and outside that range, so it is refused;
 - a member name that appears twice in an object keeps its last value, as
   JavaScript's `JSON.parse` does.
 
@@ -336,8 +348,8 @@ A writer:
 - may deflate `document.json` and `meta.json`, which are text and always read
   whole, but stores an entry whose deflated form would be more than 100 times
   smaller than its data, so that its own packages never break P10's ratio (a
-  batch document of 10,000 repeated elements deflates about 110 times with
-  zlib at level 9);
+  pretty-printed batch document of 10,000 near-identical elements, indented
+  by two spaces, deflates about 110 times with zlib at level 9);
 - produces a package that the reference reader accepts with no notice.
 
 `check_writer_rules` in the reference reader checks this, and the test runs
