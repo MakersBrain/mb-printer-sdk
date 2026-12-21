@@ -29,9 +29,13 @@ does for the other unpublished crates. It depends on no other crate of this work
 this workspace depends on it. The names are recorded in
 `docs/studio-sdk-names.md`.
 
-It builds for native Rust and `wasm32-unknown-unknown`. On wasm32 the
-`model` feature turns on getrandom's `wasm_js` backend for jsonschema's
-hashing, so the module imports `crypto.getRandomValues` through
-wasm-bindgen.
+It builds for native Rust and `wasm32-unknown-unknown`. `validate` checks
+the schema with an interpreter of its own, written for the keywords the v6
+schema uses, so the wasm32 build validates exactly as the native one without
+the `jsonschema` crate. The `schema` feature, native only, adds
+`jsonschema` and `model::conforms_with_jsonschema`, the reference that
+`tests/agreement.rs` holds the interpreter to; on wasm32 it adds nothing.
+`validate` uses the interpreter whatever the features, so a document gets
+the same answer everywhere.
 
 Licensed under AGPL-3.0-or-later; see `LICENSE` at the repository root.

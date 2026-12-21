@@ -1,18 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! [`validate`]: the one function that accepts or refuses a v6 document.
 
-use std::collections::BTreeSet;
-use std::sync::OnceLock;
-
 use serde_json::{Number, Value};
 
 use super::StudioDocument;
 use super::error::{ErrorCode, ModelError};
-use super::rules;
-
-/// The schema this crate validates against: its copy of the repository's
-/// `schema/studio-v6.schema.json`, which CI keeps identical.
-const SCHEMA: &str = include_str!("../../schema/studio-v6.schema.json");
+use super::{rules, schema};
 
 /// At most this many errors are returned; the rest are dropped.
 pub const MAX_ERRORS: usize = 100;
@@ -79,25 +72,30 @@ impl Default for DocumentLimits {
 ///
 /// 1. refuses an input larger than [`DocumentLimits::max_input_bytes`]
 ///    before parsing it;
-/// 2. parses it as UTF-8 JSON into a `serde_json::Value`, as I-JSON
-///    (RFC 7493) wants it read: a byte order mark, invalid UTF-8, a lone
-///    surrogate escape such as `"\ud800"` and a number too large for an
-///    `f64`, such as `1e400`, are refused, and of an object's members with
-///    the same name the last one counts. It then writes every number that
-///    has a zero fraction and fits in an integer, such as `6.0`, `50000.0`
-///    or `5e4`, as that integer. The schema counts them as integers, and so
-///    does `validate`. Everything after this step reads that one value;
-/// 3. checks the other [`DocumentLimits`];
-/// 4. validates it against `studio-v6.schema.json` with formats checked;
-/// 5. deserialises it into [`StudioDocument`];
-/// 6. checks rules 1 to 9 of `schema/studio-v6.md`. Rule 7 depends on the
-///    [`Container`]. Rule 10, printer models and media presets, is checked by
+/// 2. reads it with [`parse_document_json`]: UTF-8 JSON as I-JSON (RFC 7493)
+///    wants it read, with every integral number an integer within
+///    ±(2^53 - 1);
+/// 3. hands the value to [`validate_value`], which checks the other
+///    [`DocumentLimits`], validates it against `studio-v6.schema.json` with
+///    formats checked ([`check_schema`](super::check_schema), the same on
+///    every target and with every feature), deserialises it into
+///    [`StudioDocument`] and checks rules 1 to 9 and 11 of
+///    `schema/studio-v6.md`. Rule 7 depends on the [`Container`]. Rule 10,
+///    printer models and media presets known to a printer, is checked by
 ///    mb-printer-core when a job is prepared.
 ///
 /// It stops after the first step that finds an error and returns that
 /// step's errors, at most [`MAX_ERRORS`] of them. No error carries document
 /// data: each has a code, a fixed message, and at most a page index and a
 /// field made of schema names and indices (see [`ModelError`]).
+///
+/// Memory: within the 16 MiB cap, the parsed value of a hostile input can
+/// take about 1.3 GB (many small objects, or deeply nested arrays), and a
+/// schema-valid document with many small records about 1.5 GB once
+/// deserialised. Epic E2 is to bound this with a counting scan before
+/// parsing. The steps after parsing add at most a few bytes per input byte
+/// besides the deserialised document, and keep at most [`MAX_ERRORS`]
+/// errors (`tests/hostile.rs`).
 ///
 /// ```
 /// use mb_studio_render::model::{Container, DocumentLimits, ErrorCode, validate};
@@ -121,16 +119,65 @@ pub fn validate(
         };
         return Err(vec![ModelError::new(ErrorCode::TooLarge, message)]);
     }
-    let mut value: Value = serde_json::from_slice(json).map_err(|_| {
-        vec![ModelError::new(
+    let value = parse_document_json(json).map_err(|error| vec![error])?;
+    validate_value(value, container, limits)
+}
+
+/// The largest integer a document may hold, 2^53 - 1: the largest that
+/// every JSON reader, JavaScript's included, holds exactly.
+pub const MAX_SAFE_INTEGER: i64 = (1 << 53) - 1;
+
+/// Reads a document's bytes as JSON the way rule P13 of
+/// `schema/studio-package.md` and [`validate`] read it, so that a package
+/// reader and `validate` agree on every input:
+///
+/// - UTF-8 without a byte order mark, decoded strictly;
+/// - no escaped lone surrogate (`"\udc00"`);
+/// - every number finite (`1e400` is refused, not read as infinity);
+/// - a number with no fractional part is an integer (`6.0` is `6`, `5e4` is
+///   `50000`), and every integer lies within ±[`MAX_SAFE_INTEGER`]. "No
+///   fractional part" is about the number as an IEEE 754 double, so
+///   `9007199254740992.5` is the double 9007199254740992 and is refused;
+/// - of an object's members with the same name the last one counts, as in
+///   JavaScript's `JSON.parse`.
+///
+/// It does not bound the input's size: [`validate`] refuses an input over
+/// [`DocumentLimits::max_input_bytes`] before calling it, and a package
+/// reader caps `document.json` at [`MAX_DOCUMENT_BYTES`]. Anything refused
+/// is [`ErrorCode::NotJson`].
+pub fn parse_document_json(json: &[u8]) -> Result<Value, ModelError> {
+    let refused = || ModelError::new(ErrorCode::NotJson, "The document is not I-JSON.");
+    if json.starts_with(b"\xEF\xBB\xBF") {
+        return Err(refused());
+    }
+    // serde_json decodes UTF-8 strictly, refuses lone surrogates and numbers
+    // outside the f64 range, and keeps the last of repeated members.
+    let mut value: Value = serde_json::from_slice(json).map_err(|_| refused())?;
+    if normalise_numbers(&mut value) {
+        Ok(value)
+    } else {
+        Err(refused())
+    }
+}
+
+/// Checks a document already read by [`parse_document_json`]: the
+/// [`DocumentLimits`] other than the input size, the schema, the model types
+/// and the rules, as step 3 of [`validate`]. A value read
+/// otherwise is first held to the same number rules.
+pub fn validate_value(
+    mut document: Value,
+    container: Container,
+    limits: &DocumentLimits,
+) -> Result<StudioDocument, Vec<ModelError>> {
+    if !normalise_numbers(&mut document) {
+        return Err(vec![ModelError::new(
             ErrorCode::NotJson,
-            "The document is not UTF-8 JSON.",
-        )]
-    })?;
-    normalise_integers(&mut value);
-    finish(check_limits(&value, limits))?;
-    finish(check_schema(&value))?;
-    let document: StudioDocument = serde_json::from_value(value).map_err(|_| {
+            "The document is not I-JSON.",
+        )]);
+    }
+    finish(check_limits(&document, limits))?;
+    finish(schema::check_schema(&document))?;
+    let document: StudioDocument = serde_json::from_value(document).map_err(|_| {
         vec![ModelError::new(
             ErrorCode::Model,
             "The document matches the schema but not the model types.",
@@ -148,30 +195,38 @@ fn finish(mut errors: Vec<ModelError>) -> Result<(), Vec<ModelError>> {
     Err(errors)
 }
 
-/// The largest integer below which every `f64` with a zero fraction is exact.
-const EXACT: f64 = 9_007_199_254_740_992.0;
-
-/// Writes every float with a zero fraction that is exactly an integer as
-/// that integer. JSON Schema counts `1000.0` as an integer, but the
+/// Writes every number with no fractional part as an integer, and returns
+/// false when a number is not finite or an integer is outside
+/// ±[`MAX_SAFE_INTEGER`]. JSON Schema counts `1000.0` as an integer, but the
 /// generated types read integers as `i64` or `u64`, which serde refuses to
 /// fill from a float. Path coordinates, the only floats of the format,
 /// deserialise from an integer as well.
-fn normalise_integers(value: &mut Value) {
+fn normalise_numbers(value: &mut Value) -> bool {
     match value {
         Value::Number(number) => {
-            if let Some(float) = number.as_f64().filter(|_| number.is_f64())
-                && float.fract() == 0.0
-                && float.abs() < EXACT
-            {
+            if let Some(integer) = number.as_i64() {
+                return integer.unsigned_abs() <= MAX_SAFE_INTEGER.unsigned_abs();
+            }
+            if number.is_u64() {
+                return false; // above i64::MAX
+            }
+            let Some(float) = number.as_f64().filter(|float| float.is_finite()) else {
+                return false;
+            };
+            if float.fract() == 0.0 {
+                if float.abs() > 9_007_199_254_740_991.0 {
+                    return false;
+                }
                 // Exact: |float| < 2^53, so the cast loses nothing.
                 #[allow(clippy::cast_possible_truncation)]
                 let integer = float as i64;
                 *number = Number::from(integer);
             }
+            true
         }
-        Value::Array(items) => items.iter_mut().for_each(normalise_integers),
-        Value::Object(members) => members.values_mut().for_each(normalise_integers),
-        Value::Null | Value::Bool(_) | Value::String(_) => {}
+        Value::Array(items) => items.iter_mut().all(normalise_numbers),
+        Value::Object(members) => members.values_mut().all(normalise_numbers),
+        Value::Null | Value::Bool(_) | Value::String(_) => true,
     }
 }
 
@@ -227,151 +282,54 @@ fn array<'a>(value: &'a Value, key: &str) -> &'a [Value] {
         .map_or(&[], Vec::as_slice)
 }
 
-fn validator() -> &'static jsonschema::Validator {
-    static VALIDATOR: OnceLock<jsonschema::Validator> = OnceLock::new();
-    VALIDATOR.get_or_init(|| {
-        jsonschema::draft202012::options()
-            .should_validate_formats(true)
-            .build(&schema())
-            .expect("the crate's copy of the v6 schema compiles")
-    })
-}
-
-fn schema() -> Value {
-    serde_json::from_str(SCHEMA).expect("the crate's copy of the v6 schema is JSON")
-}
-
-/// Every name the schema gives a property. A pointer segment that is not one
-/// of them, or an array index, came from the user.
-fn schema_names() -> &'static BTreeSet<String> {
-    static NAMES: OnceLock<BTreeSet<String>> = OnceLock::new();
-    NAMES.get_or_init(|| {
-        fn collect(value: &Value, names: &mut BTreeSet<String>) {
-            match value {
-                Value::Object(members) => {
-                    if let Some(Value::Object(properties)) = members.get("properties") {
-                        names.extend(properties.keys().cloned());
-                    }
-                    members.values().for_each(|child| collect(child, names));
-                }
-                Value::Array(items) => items.iter().for_each(|child| collect(child, names)),
-                _ => {}
-            }
-        }
-        let mut names = BTreeSet::new();
-        collect(&schema(), &mut names);
-        names
-    })
-}
-
-fn check_schema(document: &Value) -> Vec<ModelError> {
-    validator()
-        .iter_errors(document)
-        .take(MAX_ERRORS)
-        .map(|error| {
-            let mut field = safe_pointer(error.instance_path.as_str());
-            if let jsonschema::error::ValidationErrorKind::Required {
-                property: Value::String(property),
-            } = &error.kind
-                && schema_names().contains(property)
-                && !stops_at_user_keys(&field)
-            {
-                field.push('/');
-                field.push_str(property);
-            }
-            ModelError::at(ErrorCode::Schema, schema_message(&error.kind), field)
-        })
-        .collect()
-}
-
-/// Whether the keys below `pointer` are the user's: the members of
-/// `extensions` and of one record in `data.records`.
-fn stops_at_user_keys(pointer: &str) -> bool {
-    pointer == "/extensions"
-        || pointer
-            .strip_prefix("/data/records/")
-            .is_some_and(|index| !index.is_empty() && index.bytes().all(|b| b.is_ascii_digit()))
-}
-
-/// `pointer` cut before its first segment that the user chose: a key of a
-/// map the user fills, or anything that is neither a schema property name
-/// nor an array index.
-fn safe_pointer(pointer: &str) -> String {
-    let mut safe = String::new();
-    for segment in pointer.split('/').skip(1) {
-        if stops_at_user_keys(&safe) {
-            break;
-        }
-        let segment = segment.replace("~1", "/").replace("~0", "~");
-        let index = !segment.is_empty() && segment.bytes().all(|b| b.is_ascii_digit());
-        if !index && !schema_names().contains(&segment) {
-            break;
-        }
-        safe.push('/');
-        safe.push_str(&segment);
-    }
-    safe
-}
-
-fn schema_message(kind: &jsonschema::error::ValidationErrorKind) -> &'static str {
-    use jsonschema::error::ValidationErrorKind as Kind;
-    match kind {
-        Kind::Required { .. } => "A required property is missing.",
-        Kind::AdditionalProperties { .. } | Kind::UnevaluatedProperties { .. } => {
-            "An object has a property the schema does not define."
-        }
-        Kind::Type { .. } => "A value has the wrong type.",
-        Kind::Minimum { .. }
-        | Kind::Maximum { .. }
-        | Kind::ExclusiveMinimum { .. }
-        | Kind::ExclusiveMaximum { .. } => "A number is out of range.",
-        Kind::MinItems { .. } | Kind::MaxItems { .. } => "A list has too few or too many items.",
-        Kind::UniqueItems => "A list repeats an item.",
-        Kind::MinLength { .. } | Kind::MaxLength { .. } => "A text is too short or too long.",
-        Kind::Pattern { .. } => "A text does not have the required form.",
-        Kind::Format { .. } => "A date and time is not in RFC 3339 form.",
-        Kind::Constant { .. } | Kind::Enum { .. } => "A value is not one of the allowed values.",
-        Kind::OneOfNotValid { .. } | Kind::AnyOf { .. } => {
-            "A value matches none of the forms the schema allows."
-        }
-        Kind::OneOfMultipleValid { .. } => "A value matches more than one form the schema allows.",
-        Kind::PropertyNames { .. } => {
-            "An extension name is not namespaced, or uses the reserved makersbrain namespace."
-        }
-        _ => "The document does not match the v6 schema.",
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{normalise_integers, safe_pointer};
-    use serde_json::json;
+    use super::{MAX_SAFE_INTEGER, normalise_numbers};
+    use serde_json::{Value, json};
 
-    #[test]
-    fn pointers_stop_at_user_keys() {
-        assert_eq!(safe_pointer(""), "");
-        assert_eq!(
-            safe_pointer("/pages/0/elements/3/children/1"),
-            "/pages/0/elements/3/children/1"
-        );
-        assert_eq!(safe_pointer("/extensions/example:key/title"), "/extensions");
-        assert_eq!(safe_pointer("/data/records/2/title"), "/data/records/2");
-        assert_eq!(safe_pointer("/data/records/2/12"), "/data/records/2");
-        assert_eq!(safe_pointer("/pages/0/secret/x"), "/pages/0");
-        assert_eq!(safe_pointer("/pages/0/el~1ements"), "/pages/0");
+    fn read(text: &str) -> Option<Value> {
+        let mut value: Value = serde_json::from_str(text).ok()?;
+        normalise_numbers(&mut value).then_some(value)
     }
 
     #[test]
-    fn integral_floats_become_integers() {
-        let mut value =
-            json!({"a": 50000.0, "b": 5e4, "c": 0.5, "d": -0.0, "e": [1.0, 2], "f": 1e300});
-        normalise_integers(&mut value);
-        let members = &value;
-        assert!(members["a"].is_i64() && members["a"] == 50000);
-        assert!(members["b"].is_i64() && members["b"] == 50000);
-        assert!(members["c"].is_f64());
-        assert!(members["d"].is_i64() && members["d"] == 0);
-        assert_eq!(members["e"], json!([1, 2]));
-        assert!(members["f"].is_f64());
+    fn integral_numbers_become_integers() {
+        let value =
+            read(r#"{"a": 50000.0, "b": 5e4, "c": 0.5, "d": -0.0, "e": [1.0, 2]}"#).unwrap();
+        assert!(value["a"].is_i64() && value["a"] == 50000);
+        assert!(value["b"].is_i64() && value["b"] == 50000);
+        assert!(value["c"].is_f64());
+        assert!(value["d"].is_i64() && value["d"] == 0);
+        assert_eq!(value["e"], json!([1, 2]));
+    }
+
+    /// The examples of P13 in `schema/studio-package.md`.
+    #[test]
+    fn integers_stay_within_two_to_the_53() {
+        assert_eq!(MAX_SAFE_INTEGER, 9_007_199_254_740_991);
+        for accepted in [
+            "9007199254740991",
+            "-9007199254740991",
+            "9007199254740991.0",
+            "1e15",
+        ] {
+            assert!(read(accepted).is_some(), "{accepted}");
+        }
+        for refused in [
+            "9007199254740992",
+            "-9007199254740992",
+            "9007199254740993",
+            "9223372036854775807",
+            "18446744073709551615",
+            "100000000000000000000000",
+            "9007199254740992.5",
+            "1e17",
+            "1e19",
+            "1e23",
+            "1e300",
+            "[1, 2, 1e400]",
+        ] {
+            assert!(read(refused).is_none(), "{refused}");
+        }
     }
 }

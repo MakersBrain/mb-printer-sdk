@@ -50,9 +50,18 @@ mod generated;
 
 mod error;
 mod expression;
+#[cfg(all(feature = "schema", not(target_arch = "wasm32")))]
+mod reference;
 mod rules;
+mod schema;
 mod validate;
 
 pub use error::{ErrorCode, ErrorDetails, ModelError};
 pub use generated::{Element, Font, OutputProfile, Page, Resource, Story, StudioDocument, Swatch};
-pub use validate::{Container, DocumentLimits, MAX_DOCUMENT_BYTES, MAX_ERRORS, validate};
+#[cfg(all(feature = "schema", not(target_arch = "wasm32")))]
+pub use reference::conforms_with_jsonschema;
+pub use schema::check_schema;
+pub use validate::{
+    Container, DocumentLimits, MAX_DOCUMENT_BYTES, MAX_ERRORS, MAX_SAFE_INTEGER,
+    parse_document_json, validate, validate_value,
+};
