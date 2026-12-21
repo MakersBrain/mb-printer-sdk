@@ -5,7 +5,8 @@
 # --target web, no wasm-opt), then the same with wasm-opt, and a cdylib-only
 # build with real LTO, one codegen unit and opt-level s for comparison. Run
 # inside the default nix dev shell from the worktree root. PROFILES=lto
-# rebuilds only the LTO builds.
+# rebuilds only the LTO builds; EXTRA_CONFIG adds cargo --config flags to the
+# LTO build and SUFFIX to its output folder name.
 # Usage: sh spikes/s3/build-variants.sh [variant ...]
 set -eu
 root=$(pwd)
@@ -15,12 +16,12 @@ variants=${*:-full v-render v-render-noimport v-inline v-eval v-printer}
 for v in $variants; do
   for profile in ${PROFILES:-shipped lto}; do
     if [ "$profile" = lto ]; then
-      extra="--config profile.release.lto=true --config profile.release.codegen-units=1 --config profile.release.opt-level=\"s\""
+      extra="--config profile.release.lto=true --config profile.release.codegen-units=1 --config profile.release.opt-level=\"s\" ${EXTRA_CONFIG:-}"
     else
       extra=""
     fi
     # shellcheck disable=SC2086
-    dir="$out/$(echo "$v" | tr , +)-$profile"
+    dir="$out/$(echo "$v" | tr , +)-$profile${SUFFIX:-}"
     rm -rf "$dir"
     mkdir -p "$dir"
     # The crate is ["cdylib", "rlib"], and cargo passes no -C lto for a crate

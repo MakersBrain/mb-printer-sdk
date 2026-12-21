@@ -42,6 +42,15 @@ Playwright headless shell and `BENCH_TMP` to a scratch folder:
     node cache-probe.mjs 4317 full-shipped 4 400 [sw]
     node summarize.mjs results.jsonl
 
+Other switches: `PAGE_QUERY='&compile=worker&warm=1'` has the worker compile the
+module, instantiate it and make the inline call once before posting it;
+`HEAT=N` repeats the first call N times in the cold session; `VALIDATORS=1` on
+the server adds Last-Modified and ETag; `CHROMIUM_ARGS` passes extra switches.
+For the builds, `PROFILES=lto` rebuilds only the LTO builds, `EXTRA_CONFIG`
+adds cargo `--config` flags to them and `SUFFIX` to their folder name (the
+parley `opt-level = 3` builds use `SUFFIX=-parley-o3`). The `*-lto-oz` bench
+folders are an LTO build's glue with its `opt-Oz.wasm` as the module.
+
 A `+` in the query string reads as a space, so the benched builds with add-ons
 are renamed: `full-text-shipped` is `full+v-text-shipped`, `inline-parley-shipped`
 is `v-eval+add-parley-shipped` and `full-parley-shipped` is
@@ -52,4 +61,6 @@ is `v-eval+add-parley-shipped` and `full-parley-shipped` is
 `results/`: sizes (`sizes.tsv`, `by-crate.txt`, `full-shipped-sections.txt`),
 start-up (`startup*.jsonl`, `startup-summary.tsv`), the code cache probes, the
 main-thread gap during compile, and the page versus worker compile runs
-(`inline-*.jsonl`, `inline-hosts.txt`, `parley-*.jsonl`, `parley-hosts.txt`).
+(`inline-*.jsonl`, `inline-hosts.txt`, `parley-*.jsonl`, `parley-hosts.txt`),
+and the review runs: `warmup-off.jsonl`, `warmup-on.jsonl`,
+`profile-compile.jsonl`, `parley-o3-speed.jsonl` and `o3-sizes.tsv`.

@@ -7,7 +7,7 @@ const rows = readFileSync(process.argv[2], 'utf8')
   .split('\n')
   .filter((line) => line.startsWith('{'))
   .map((line) => JSON.parse(line));
-const fields = ['compileMs', 'instantiateMs', 'firstCallMs', 'inlineReadyMs', 'secondCallMs', 'workerInstantiateMs', 'workerFirstCallMs'];
+const fields = (process.env.FIELDS ?? 'compileMs,instantiateMs,firstCallMs,inlineReadyMs,secondCallMs,workerInstantiateMs,workerFirstCallMs').split(',');
 const groups = new Map();
 for (const row of rows) {
   const key = `${row.rate}x ${row.kind} ${row.variant}`;
@@ -19,7 +19,8 @@ const median = (values) => {
   const middle = sorted.length >> 1;
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 };
-const cell = (values) => `${median(values).toFixed(1)} (${Math.min(...values).toFixed(1)}-${Math.max(...values).toFixed(1)})`;
+const cell = (values) =>
+  values.some((value) => value === undefined) ? 'n/a' : `${median(values).toFixed(1)} (${Math.min(...values).toFixed(1)}-${Math.max(...values).toFixed(1)})`;
 console.log(['group', 'n', ...fields, 'load1', 'codeCacheKB', 'delivery'].join('\t'));
 for (const [key, group] of [...groups].sort()) {
   const loads = group.map((row) => row.load1);

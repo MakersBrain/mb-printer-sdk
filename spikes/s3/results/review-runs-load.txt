@@ -1,0 +1,2 @@
+ 15:46:24  up 5 days 17:54,  33 users,  load average: 1.92, 2.40, 3.23
+ 15:51:19  up 5 days 17:59,  33 users,  load average: 1.76, 2.21, 2.94

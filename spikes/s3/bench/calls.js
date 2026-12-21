@@ -53,7 +53,7 @@ export async function loadInputs() {
 /** The call a host makes first with this variant; returns a short check value. */
 export function firstCall(variant, api, inputs) {
   const template = () => api.evaluateTemplate('Hello {{name}}', '{"name":"Ada"}');
-  switch (variant.replace(/-(shipped|lto)$/, '')) {
+  switch (variant.replace(/-(shipped|lto|lto-oz)$/, '')) {
     case 'full':
     case 'v-render':
     case 'v-render-noimport':
@@ -65,6 +65,8 @@ export function firstCall(variant, api, inputs) {
       return `${template()} text=${api.spikeMeasureText(inputs.font, 'Tasse en gres, emaillage et cuisson comprises.', 16, 240, 0).join('x')}`;
     case 'inline-parley':
     case 'full-parley':
+    case 'inline-parley-o3':
+    case 'full-parley-o3':
       return `${template()} parley=${api.spikeParleyLayout(inputs.font, 'Samedi 14 mars, 10 h a 17 h. Tasse en gres, emaillage et cuisson comprises.', 16, 240).join('x')}`;
     case 'v-eval':
       return template();

@@ -3,7 +3,8 @@
 // hands the compiled module to a worker host. Query: v=<out dir>, sw=1 to go
 // through the service worker, phase=install to only register it, heat=N to
 // repeat the first call N times after timing it, compile=worker to have a
-// worker compile the module and post it to the page.
+// worker compile the module and post it to the page, warm=1 to have that
+// worker also make the inline call once before posting.
 import { firstCall, loadInputs } from '/bench/calls.js';
 
 const query = new URLSearchParams(location.search);
@@ -56,22 +57,31 @@ async function measure() {
     const compiler = new Worker('/bench/worker.js', { type: 'module' });
     const reply = await new Promise((resolve) => {
       compiler.onmessage = (event) => resolve(event.data);
-      compiler.postMessage({ compile: wasmUrl });
+      compiler.postMessage({ compile: wasmUrl, variant, warm: query.get('warm') === '1' });
     });
     module = reply.module;
     result.workerCompileMs = reply.workerCompileMs;
+    result.workerWarmUpMs = reply.workerWarmUpMs;
     compiler.terminate();
   } else {
     module = await WebAssembly.compileStreaming(fetch(wasmUrl));
   }
   result.compileMs = performance.now() - t;
   result.longestMainThreadGapInCompileMs = stopTicker();
+  const stopInstantiateTicker = ticker();
   t = performance.now();
   await glue.default({ module_or_path: module });
   result.instantiateMs = performance.now() - t;
+  const instantiateGap = stopInstantiateTicker();
   t = performance.now();
   result.check = firstCall(variant, glue, inputs);
   result.firstCallMs = performance.now() - t;
+  // The first call is synchronous, so its whole duration is a main-thread stall.
+  result.longestStallThroughFirstCallMs = Math.max(
+    result.longestMainThreadGapInCompileMs,
+    instantiateGap,
+    result.firstCallMs,
+  );
   t = performance.now();
   firstCall(variant, glue, inputs);
   result.secondCallMs = performance.now() - t;
