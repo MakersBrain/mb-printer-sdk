@@ -290,7 +290,7 @@ impl ::std::str::FromStr for ContinuousLengthMode {
 )]
 #[serde(deny_unknown_fields)]
 pub struct Data {
-    ///Computed columns, evaluated in order after the record's own fields.
+    ///Computed columns, evaluated in order after the record's own fields. Absent and empty mean the same: none.
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub derived: ::std::vec::Vec<DerivedField>,
     pub fields: ::std::vec::Vec<DataField>,
@@ -303,7 +303,7 @@ pub struct Data {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub quantity_field: ::std::option::Option<DataQuantityField>,
-    ///Data rows saved with the design (decision W13). The app decides when rows are left out, for example for a template or before a shared save. The 1,000 limit applies to a job, not to the stored rows.
+    ///Data rows saved with the design (decision W13). The app decides when rows are left out, for example for a template or before a shared save. Absent and empty mean the same: no rows are saved. The 1,000 limit applies to a job, not to the stored rows.
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub records: ::std::vec::Vec<
         ::std::collections::BTreeMap<::std::string::String, DataRecordsItemValue>,
@@ -2489,7 +2489,7 @@ pub struct OutputProfile {
     )]
     pub media: ::std::option::Option<OutputProfileMedia>,
     pub name: OutputProfileName,
-    ///Pages this profile outputs. Absent: every page.
+    ///Pages this profile outputs, at least one. Absent: every page.
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub pages: ::std::vec::Vec<Id>,
     #[serde(
@@ -3666,6 +3666,7 @@ pub enum PathGenerator {
     Box3d {
         ///The editor's depth times 1,000: from 50 to 2000, 1000 by default.
         depth: i64,
+        ///Fill of each face, in the order of the path's subpaths. Absent and empty mean the same: the path is filled as a whole, with its own fill.
         #[serde(
             rename = "faceFills",
             default,

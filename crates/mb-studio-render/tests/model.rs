@@ -162,6 +162,7 @@ const SERDE_ACCEPTS: &[&str] = &[
     "makersbrain-extension.json",
     // minItems.
     "no-output-profile.json",
+    "output-empty-pages.json",
     // The if/then rules of outputProfile.
     "thermal-in-colour.json",
     "thermal-without-dpi.json",
