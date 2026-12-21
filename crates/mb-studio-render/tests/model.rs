@@ -324,6 +324,18 @@ fn valid_fixtures_cover_every_variant() {
     );
 }
 
+/// `angle` is for linear gradients only. The schema gives it a default on
+/// the variant both kinds share, so the round trip above would accept an
+/// invented `angle: 0`; this test does not.
+#[test]
+fn a_radial_gradient_is_written_without_an_angle() {
+    let original = read_json(&crate_path("fixtures/v6/valid/sticker-print-and-cut.json"));
+    let fill = &original["pages"][0]["elements"][0]["fill"];
+    assert!(fill["type"] == "radial" && fill.get("angle").is_none());
+    let written = serde_json::to_value(parse(original.clone(), "the sticker")).unwrap();
+    assert_eq!(&written["pages"][0]["elements"][0]["fill"], fill);
+}
+
 #[test]
 fn an_unknown_element_type_is_reported_by_its_tag() {
     let mut document = read_json(&crate_path("fixtures/v6/valid/label-thermal.json"));
