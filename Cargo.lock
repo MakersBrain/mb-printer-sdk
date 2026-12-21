@@ -1959,8 +1959,10 @@ dependencies = [
 name = "mb-studio-render"
 version = "0.1.0"
 dependencies = [
+ "crc32fast",
  "jsonschema",
  "serde_json",
+ "sha2 0.10.9",
 ]
 
 [[package]]
