@@ -5,6 +5,16 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 
 ## Unreleased
 
+- Add the `.mbs` package contract (`schema/studio-package.md`): the zip
+  layout of a Studio v6 package, its limits, what a reader refuses with which
+  `package.*` code, and what it ignores with a notice. Its fixtures are in
+  `fixtures/package/`, written reproducibly by
+  `cargo run -p mb-studio-render --example write_package_fixtures`, and
+  `mb-studio-render`'s `tests/package_contract.rs` holds the reference reader
+  that every Studio reader must agree with. The test adds `zip`, `flate2`,
+  `crc32fast` and `sha2` as dev-dependencies of `mb-studio-render`. No Studio
+  release reads or writes packages yet (see `VERSIONING.md`), and nothing in
+  the label formats, the crates' APIs or the npm package changes.
 - `mb-studio-render` now has Rust types for Studio version 6 documents in its
   `model` feature: `StudioDocument`, `Page`, `Element`, `Story`, `Font`,
   `Resource`, `Swatch` and `OutputProfile`, generated from
