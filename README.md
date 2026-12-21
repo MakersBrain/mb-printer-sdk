@@ -19,7 +19,10 @@ integration:
   printers and delegates authorized operations to native transports.
 - `mb-studio-render` will hold the v6 Studio document model. It depends on no
   other crate here, is not published, and moves to `mb-studio-sdk` in phase 2
-  (see `docs/studio-sdk-names.md`).
+  (see `docs/studio-sdk-names.md`). Its schema is
+  [`schema/studio-v6.schema.json`](schema/studio-v6.schema.json), described in
+  [`schema/studio-v6.md`](schema/studio-v6.md), with fixtures in
+  [`fixtures/v6/`](fixtures/v6/).
 
 `mb-printer-core` has no dependency on an async runtime or platform transport.
 Both native and WebAssembly adapters depend on the shared executor; the executor

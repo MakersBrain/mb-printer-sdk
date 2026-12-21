@@ -5,6 +5,16 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 
 ## Unreleased
 
+- Add the Studio document version 6 schema
+  (`schema/studio-v6.schema.json`, described in `schema/studio-v6.md`) with
+  four valid and 22 invalid fixtures in `fixtures/v6/`, moved here from
+  mb-studio, which no longer keeps a copy. `mb-studio-render` tests the schema
+  against the JSON Schema 2020-12 metaschema and every fixture against the
+  schema, and CI checks that the crate's copies match. No Studio release uses
+  version 6 yet, so it may still change in a minor version (see
+  `VERSIONING.md`). Nothing in the label formats, the crates' APIs or the npm
+  package changes.
+
 - Add label document version 5 (`schema/mb-label-v5.schema.json`), which is
   version 4 plus optional fields: `#RRGGBB` colours for text, barcodes, QR
   codes, line strokes and shape fills and outlines; `opacityPermille` on every
