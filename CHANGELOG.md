@@ -16,9 +16,10 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
   cut to 256 characters, the times, `format` and `version`. The output is
   canonical, keys sorted by code point and numbers as `JSON.stringify`
   writes them, so mb-studio can write the same bytes, and a report lists
-  every change with a stable code from the conversion rules. Pages, paints,
-  text, the output profile and data follow in the next stories; until then
-  converted documents do not validate, and the command says so.
+  every change with a stable code from the conversion rules, or
+  `editor_state.ignored` for an editor state that is not an object. Pages,
+  paints, text, the output profile and data follow in the next stories;
+  until then converted documents do not validate, and the command says so.
   `mb-studio-render` exports `model::is_date_time`, the date-time check of
   its schema step. CI and releases no longer build a `convert-v5` archive:
   the tool now depends on `mb-studio-render`, which `publish = false` keeps
