@@ -5,6 +5,27 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 
 ## Unreleased
 
+- Start the one-time v5 to v6 converter in `tools/convert-v5` (unpublished):
+  the `convert-v5` command converts a file (`-o`, `--report`) or a folder,
+  offline and to the same bytes on every run; it never reads the clock, and a
+  file without valid times in its editor state is refused unless
+  `--converted-at` gives one. It reads a file with mb-printer-core's
+  `Document::from_json` and `validate`, refuses anything but version 5 with a
+  message naming the version found, and writes the v6 header: the editor's
+  id, or `v5-` and 32 hex digits of the file's SHA-256, the name as a title
+  cut to 256 characters, the times, `format` and `version`. The output is
+  canonical, keys sorted by code point and numbers as `JSON.stringify`
+  writes them, so mb-studio can write the same bytes, and a report lists
+  every change with a stable code from the conversion rules, or
+  `editor_state.ignored` for an editor state that is not an object. Pages,
+  paints, text, the output profile and data follow in the next stories;
+  until then converted documents do not validate, and the command says so.
+  `mb-studio-render` exports `model::is_date_time`, the date-time check of
+  its schema step. CI and releases no longer build a `convert-v5` archive:
+  the tool now depends on `mb-studio-render`, which `publish = false` keeps
+  out of `cargo package`'s local registry. Nothing in the label formats, the
+  published crates or the npm package changes.
+
 - Add `docs/engine-api.md`, the Rust side of the Studio engine contract
   (story E1-09): the function each `Engine` and `PrinterClient` method will
   be exported as, the resource store, the synchronous calls of the inline
@@ -15,6 +36,7 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
   `crates/mb-printer-wasm/tests/engine_api.rs` fails when an export is
   missing from that table, listed twice or not exported. Nothing in the label
   formats, the crates' APIs or the npm package changes.
+
 - Add the v5 corpus that the one-time v5 to v6 converter will be tested on:
   `tools/convert-v5/fixtures/v5/` holds eighteen v5 files, fourteen written by
   mb-studio's editor to cover every field of `mb-label-v5.schema.json` and of
@@ -24,6 +46,8 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
   `tests/thermal_records.rs` records what today's renderer prints for each
   file in `tools/convert-v5/fixtures/expected/` and fails when the output
   changes. Nothing in the label formats, the published crates or the npm
+  package changes.
+
 - `mb-studio-render` can now validate a Studio version 6 document:
   `model::validate(json, Container, &DocumentLimits)` refuses an input over
   16 MiB before parsing it, reads the JSON as I-JSON (RFC 7493) with every

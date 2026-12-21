@@ -37,7 +37,10 @@ jobs:
       - name: Build publishable crate archives in registry order
         run: |
           cargo package -p mb-printer-core --locked
-          cargo package --workspace --locked --no-verify
+          # convert-v5 is a development tool that depends on mb-studio-render,
+          # which publish = false keeps out of the registry cargo package builds,
+          # so it cannot be packaged and is never released.
+          cargo package --workspace --exclude convert-v5 --locked --no-verify
       - name: Test unpacked core crate archive
         run: cd target/package/mb-printer-core-$(cat VERSION) && cargo test --locked
       - name: Test unpacked Studio render crate archive

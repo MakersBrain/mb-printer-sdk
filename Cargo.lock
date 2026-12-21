@@ -534,6 +534,8 @@ name = "convert-v5"
 version = "0.1.0"
 dependencies = [
  "mb-printer-core",
+ "mb-studio-render",
+ "serde",
  "serde_json",
  "sha2 0.10.9",
 ]
