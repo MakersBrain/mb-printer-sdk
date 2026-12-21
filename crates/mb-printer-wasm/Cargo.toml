@@ -47,6 +47,7 @@ v-text = []
 add-krilla = ["dep:s4-krilla", "dep:s4-common"]
 add-pdf-writer = ["dep:s4-pdf-writer", "dep:s4-common"]
 add-jsonschema = ["dep:jsonschema", "dep:getrandom03"]
+add-parley = ["dep:parley"]
 
 [target.'cfg(target_arch = "wasm32")'.dependencies.s4-krilla]
 path = "../../spikes/s3/s4-copy/with-krilla"
@@ -67,4 +68,10 @@ optional = true
 package = "getrandom"
 version = "0.3"
 features = ["wasm_js"]
+optional = true
+# S2's chosen layout engine, as the spike measures it (crates/s2 textlayout).
+[target.'cfg(target_arch = "wasm32")'.dependencies.parley]
+version = "0.14"
+default-features = false
+features = ["std"]
 optional = true

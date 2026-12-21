@@ -63,6 +63,9 @@ export function firstCall(variant, api, inputs) {
     case 'v-text':
     case 'full-text':
       return `${template()} text=${api.spikeMeasureText(inputs.font, 'Tasse en gres, emaillage et cuisson comprises.', 16, 240, 0).join('x')}`;
+    case 'inline-parley':
+    case 'full-parley':
+      return `${template()} parley=${api.spikeParleyLayout(inputs.font, 'Samedi 14 mars, 10 h a 17 h. Tasse en gres, emaillage et cuisson comprises.', 16, 240).join('x')}`;
     case 'v-eval':
       return template();
     case 'v-printer':

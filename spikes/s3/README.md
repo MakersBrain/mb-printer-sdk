@@ -22,6 +22,7 @@ whatever the kept exports do not reach. `full` (default) is the shipped module.
 | `v-printer` | capabilities, media, protocol and status plans, IPP, `executePlan` |
 | `add-krilla`, `add-pdf-writer` | S4's scene through each backend (`s4-copy/`, from S4 commit `2ad01b0`) |
 | `add-jsonschema` | jsonschema 0.33, `default-features = false`, validating against the v5 schema |
+| `add-parley` | one paragraph through parley 0.14 (S2's choice), `spikeParleyLayout` |
 
 ## Commands
 
@@ -41,12 +42,14 @@ Playwright headless shell and `BENCH_TMP` to a scratch folder:
     node cache-probe.mjs 4317 full-shipped 4 400 [sw]
     node summarize.mjs results.jsonl
 
-`full-text-shipped` is `out/full+v-text-shipped` renamed (a `+` in the query
-string reads as a space).
+A `+` in the query string reads as a space, so the benched builds with add-ons
+are renamed: `full-text-shipped` is `full+v-text-shipped`, `inline-parley-shipped`
+is `v-eval+add-parley-shipped` and `full-parley-shipped` is
+`full+add-parley+add-krilla-shipped`.
 
 ## Results
 
 `results/`: sizes (`sizes.tsv`, `by-crate.txt`, `full-shipped-sections.txt`),
 start-up (`startup*.jsonl`, `startup-summary.tsv`), the code cache probes, the
 main-thread gap during compile, and the page versus worker compile runs
-(`inline-*.jsonl`, `inline-hosts.txt`).
+(`inline-*.jsonl`, `inline-hosts.txt`, `parley-*.jsonl`, `parley-hosts.txt`).

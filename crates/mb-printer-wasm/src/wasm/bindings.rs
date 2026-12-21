@@ -491,3 +491,41 @@ pub fn spike_schema_errors(document_json: &str) -> Result<u32, JsValue> {
         .map_err(|error| JsValue::from_str(&error.to_string()))?;
     Ok(validator.iter_errors(&instance).count() as u32)
 }
+
+/// Spike S3 only: one paragraph through parley 0.14 (S2's choice) with one
+/// registered face, wrapped at `width`. Returns `[lines, glyphs]`.
+#[cfg(feature = "add-parley")]
+#[wasm_bindgen(js_name=spikeParleyLayout)]
+pub fn spike_parley_layout(face: Vec<u8>, text: &str, size: f32, width: f32) -> Vec<u32> {
+    use parley::fontique::{Blob, Collection, CollectionOptions, SourceCache};
+    use parley::{FontContext, LayoutContext, PositionedLayoutItem, StyleProperty};
+    let mut fonts = FontContext {
+        collection: Collection::new(CollectionOptions {
+            shared: false,
+            system_fonts: false,
+        }),
+        source_cache: SourceCache::default(),
+    };
+    let added = fonts
+        .collection
+        .register_fonts(Blob::new(std::sync::Arc::new(face)), None);
+    let family = added
+        .first()
+        .and_then(|(id, _)| fonts.collection.family_name(*id).map(str::to_owned))
+        .unwrap_or_default();
+    let mut layouts: LayoutContext<u32> = LayoutContext::new();
+    let mut builder = layouts.ranged_builder(&mut fonts, text, 1.0, false);
+    builder.push_default(StyleProperty::FontFamily(parley::FontFamily::named(&family)));
+    builder.push_default(StyleProperty::FontSize(size));
+    let mut layout = builder.build(text);
+    layout.break_all_lines(Some(width));
+    let mut glyphs = 0;
+    for line in layout.lines() {
+        for item in line.items() {
+            if let PositionedLayoutItem::GlyphRun(run) = item {
+                glyphs += run.glyphs().count() as u32;
+            }
+        }
+    }
+    vec![layout.len() as u32, glyphs]
+}
