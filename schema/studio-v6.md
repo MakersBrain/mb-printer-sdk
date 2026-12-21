@@ -19,7 +19,8 @@ minor version until epic E3 switches the editor to it (see `VERSIONING.md`).
 - [fixtures/v6/valid/](../fixtures/v6/valid/): a thermal label, a two-page
   A5 leaflet, a price-tag batch with an A4 sheet profile, and a print-and-cut
   sticker. These are flat `.mbs.json` files. In a `.mbs` package the same
-  JSON is `document.json`, without `dataBase64`. The thermal label uses the
+  JSON is `document.json`, without `dataBase64`, as
+  [studio-package.md](studio-package.md) describes. The thermal label uses the
   built-in bitmap face. The other three embed DejaVu Sans as a resource
   (W7). To keep them small, that resource is a printable-ASCII subset of
   Studio's bundled face (19,864 bytes), with the font's copyright and
