@@ -9,6 +9,12 @@
 //! applied in order. A string parses here when both evaluators accept every
 //! transform it names, whatever the record holds. A field that no record
 //! holds is not a parse error: the record is only known when printing.
+//!
+//! The two trims differ: Rust's `str::trim` removes Unicode `White_Space`,
+//! which has U+0085 (next line), and JavaScript's `trim` removes
+//! `WhiteSpace` and `LineTerminator`, which have U+FEFF (byte order mark)
+//! instead. A part whose two trims differ would name another field or
+//! transform in each evaluator, so it does not parse.
 
 /// Why a template string does not parse. Carries nothing of the string.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,16 +31,45 @@ pub(crate) fn check_template(source: &str) -> Result<(), ExpressionError> {
     while let Some(start) = rest.find("{{") {
         let after = &rest[start + 2..];
         let close = after.find("}}").ok_or(ExpressionError::Unclosed)?;
-        let mut parts = after[..close].split('|').map(str::trim);
-        // The field: any text, including none (with `default:` the
-        // evaluators then print the default).
-        parts.next();
-        if !parts.all(transform_parses) {
+        let parts: Vec<&str> = after[..close].split('|').collect();
+        if parts.iter().any(|part| part.trim() != js_trim(part)) {
+            return Err(ExpressionError::Transform);
+        }
+        // The field, the first part: any text, including none (with
+        // `default:` the evaluators then print the default).
+        if !parts
+            .iter()
+            .skip(1)
+            .map(|part| part.trim())
+            .all(transform_parses)
+        {
             return Err(ExpressionError::Transform);
         }
         rest = &after[close + 2..];
     }
     Ok(())
+}
+
+/// `text` trimmed as JavaScript's `String.prototype.trim` trims it: of
+/// `WhiteSpace` (tab, vertical tab, form feed, space, U+00A0, U+FEFF and
+/// the other `Zs` characters) and `LineTerminator` (line feed, carriage
+/// return, U+2028, U+2029).
+fn js_trim(text: &str) -> &str {
+    text.trim_matches(|c: char| {
+        matches!(
+            c,
+            '\t' | '\u{0B}'
+                | '\u{0C}'
+                | ' '
+                | '\u{A0}'
+                | '\u{FEFF}'
+                | '\n'
+                | '\r'
+                | '\u{1680}'
+                | '\u{2000}'
+                ..='\u{200A}' | '\u{2028}' | '\u{2029}' | '\u{202F}' | '\u{205F}' | '\u{3000}'
+        )
+    })
 }
 
 /// A transform both evaluators accept. Where they differ, the stricter one
@@ -96,6 +131,7 @@ mod tests {
             "{{x | if-empty:empty:full}}",
             "{{x | if-eq:a:b:c:d}}",
             "{{a {{b}}",
+            "{{\u{3000}name\u{2028} |\tupper\u{A0}}}",
         ] {
             assert_eq!(check_template(source), Ok(()), "{source:?}");
         }
@@ -117,6 +153,9 @@ mod tests {
             "{{x | date:%Y-%q}}",
             "{{x | date:100%}}",
             "{{x | UPPER}}",
+            "{{a | upper\u{85}}}",
+            "{{a\u{85} | upper}}",
+            "{{a | \u{FEFF}upper}}",
         ] {
             assert_eq!(
                 check_template(source),
