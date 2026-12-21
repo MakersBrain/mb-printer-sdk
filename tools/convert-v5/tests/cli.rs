@@ -287,3 +287,67 @@ fn usage_errors_exit_with_2() {
             .starts_with("usage: convert-v5 ")
     );
 }
+
+/// Two spellings of the same file are the same file: `./out.json` and
+/// `out.json`, a path through `..`, and the input under another name.
+#[test]
+fn clashes_are_found_whatever_the_spelling() {
+    let folder = scratch("spelling");
+    fs::create_dir(folder.join("sub")).unwrap();
+    let input = fixtures("v5").join("text.mbs.json");
+    fs::copy(&input, folder.join("text.mbs.json")).unwrap();
+    let cases: &[(&[&str], &str)] = &[
+        (
+            &["text.mbs.json", "-o", "out.json", "--report", "./out.json"],
+            "the output and the report are the same file",
+        ),
+        (
+            &[
+                "text.mbs.json",
+                "-o",
+                "sub/../out.json",
+                "--report",
+                "out.json",
+            ],
+            "the output and the report are the same file",
+        ),
+        (
+            &["text.mbs.json", "-o", "./text.mbs.json"],
+            "the output or the report would overwrite the input",
+        ),
+        (
+            &[
+                "./text.mbs.json",
+                "-o",
+                "out.json",
+                "--report",
+                "sub/../text.mbs.json",
+            ],
+            "the output or the report would overwrite the input",
+        ),
+        (&[".", "-o", "./"], "the output folder is the input folder"),
+    ];
+    for (arguments, message) in cases {
+        let output = command()
+            .current_dir(&folder)
+            .args(*arguments)
+            .output()
+            .unwrap();
+        assert_eq!(
+            output.status.code(),
+            Some(2),
+            "{arguments:?}: {}",
+            stderr(&output)
+        );
+        assert!(
+            stderr(&output).contains(message),
+            "{arguments:?}: {}",
+            stderr(&output)
+        );
+    }
+    assert!(!folder.join("out.json").exists());
+    assert_eq!(
+        fs::read(folder.join("text.mbs.json")).unwrap(),
+        fs::read(&input).unwrap()
+    );
+}

@@ -106,12 +106,29 @@ fn parse(arguments: Vec<OsString>) -> Result<Command, String> {
     }))
 }
 
-/// Whether two paths name the same existing file or folder.
-fn same(a: &Path, b: &Path) -> bool {
-    match (fs::canonicalize(a), fs::canonicalize(b)) {
-        (Ok(a), Ok(b)) => a == b,
-        _ => false,
+/// `path` made absolute with its symbolic links resolved: the path itself
+/// when it exists, otherwise its folder followed by its file name, so that a
+/// file about to be written compares equal to another spelling of it, such
+/// as `./out.json` for `out.json`.
+fn resolved(path: &Path) -> PathBuf {
+    if let Ok(path) = fs::canonicalize(path) {
+        return path;
     }
+    if let Some(name) = path.file_name() {
+        let parent = match path.parent() {
+            Some(parent) if !parent.as_os_str().is_empty() => parent,
+            _ => Path::new("."),
+        };
+        if let Ok(parent) = fs::canonicalize(parent) {
+            return parent.join(name);
+        }
+    }
+    std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
+/// Whether two paths name the same file or folder, whether or not it exists.
+fn same(a: &Path, b: &Path) -> bool {
+    resolved(a) == resolved(b)
 }
 
 /// Converts one file and writes its document and, when asked, its report.
@@ -162,7 +179,10 @@ fn run(arguments: Arguments) -> Result<bool, String> {
         if same(&input, &output) || report.as_deref().is_some_and(|report| same(&input, report)) {
             return Err("the output or the report would overwrite the input".to_owned());
         }
-        if report.as_deref() == Some(output.as_path()) {
+        if report
+            .as_deref()
+            .is_some_and(|report| same(report, &output))
+        {
             return Err("the output and the report are the same file".to_owned());
         }
         return Ok(convert_file(&input, &output, report.as_deref(), &options));
