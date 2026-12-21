@@ -20,8 +20,10 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
   text, the output profile and data follow in the next stories; until then
   converted documents do not validate, and the command says so.
   `mb-studio-render` exports `model::is_date_time`, the date-time check of
-  its schema step. Nothing in the label formats, the published crates or the
-  npm package changes.
+  its schema step. CI and releases no longer build a `convert-v5` archive:
+  the tool now depends on `mb-studio-render`, which `publish = false` keeps
+  out of `cargo package`'s local registry. Nothing in the label formats, the
+  published crates or the npm package changes.
 
 - Add the v5 corpus that the one-time v5 to v6 converter will be tested on:
   `tools/convert-v5/fixtures/v5/` holds eighteen v5 files, fourteen written by
