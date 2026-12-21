@@ -163,18 +163,33 @@ container (a flat file or a package's `document.json`, for rule 7) and the
 of errors. In order, it refuses an input over 16 MiB before parsing it
 (saying, for a flat file, to save a package instead), parses it as I-JSON
 (RFC 7493: no byte order mark, strict UTF-8, no lone surrogate, finite
-numbers, and the last of members with the same name counts) and reads every
-number with a zero fraction, such as `6.0` or `5e4`, as an integer, checks
-the per-document limits (200 pages, 10,000 elements on all pages together,
-1,000 resources, 50 MiB per resource; records are not limited), validates
-against this schema with formats checked, deserialises, and checks the rules.
-It stops after the first of these steps that finds errors and returns at
-most 100. Each error has a code such as `document.reference` or
-`document.group_cycle`, a fixed message, and details limited to a page
-index and a field: a JSON pointer of schema property names and array
-indices, cut at the keys of `extensions` and of a record. No error carries
-an id, a value or anything else from the document, as the architecture
-plan's wire error (8.2) requires.
+numbers, and the last of members with the same name counts), reads every
+number with a zero fraction, such as `6.0` or `5e4`, as an integer and
+refuses any integer outside plus or minus 2^53 - 1, as rule P13 of the
+package format does, checks the per-document limits (200 pages, 10,000
+elements on all pages together, 1,000 resources, 50 MiB per resource;
+records are not limited), validates against this schema with formats
+checked, deserialises, and checks the rules. It stops after the first of
+these steps that finds errors and returns at most 100. Each error has a
+code such as `document.reference` or `document.group_cycle`, a fixed
+message, and details limited to a page index and a field: a JSON pointer of
+schema property names and array indices, cut at the keys of `extensions`
+and of a record. No error carries an id, a value or anything else from the
+document, as the architecture plan's wire error (8.2) requires. The parsing
+is public as `parse_document_json`, and the steps after it as
+`validate_value`, so that the package reader reads `document.json` the same
+way.
+
+The schema step is a small JSON Schema interpreter written for the keywords
+this schema uses, so that the editor's wasm32 build validates as the native
+one does without carrying the `jsonschema` crate. It checks each value once,
+stops at 100 errors, and reports a `oneOf` that nothing matches inside the
+one branch whose tags fit the value. `jsonschema` is native and test only:
+feature `schema` exposes its verdict as `conforms_with_jsonschema`, and
+`crates/mb-studio-render/tests/agreement.rs` requires both to accept or
+refuse alike every fixture, about 20,000 one-node changes of the valid
+fixtures, and the hostile documents of `tests/hostile.rs`, which checks
+time and memory.
 
 `crates/mb-studio-render/tests/validate.rs` checks that every valid fixture
 is accepted, as a flat file and, without `dataBase64`, as a package; that
@@ -197,7 +212,9 @@ The rules:
    same page), `constraints.zone` (a zone of the same page), a zone's
    `cloneOf` (another zone of the same page, without a loop of clones),
    `outlinedText.font`, `defaultOutput`, a profile's `pages`, and
-   `story.frames` (text frames).
+   `story.frames` (text frames). A resource's `mediaType` fits its use, as
+   in v5: an image's is `image/png` or `image/jpeg`, an SVG's
+   `image/svg+xml`, and a font's `font/` followed by a subtype.
 3. An element belongs to at most one group, and groups do not form cycles.
 4. A story's runs join to exactly its `text`, as in v5. `paragraphs` has no
    more entries than the text has paragraphs.
@@ -218,6 +235,24 @@ The rules:
 9. Spot names are unique.
 10. Printer models and media presets are checked by `mb-printer-core` when a
     job is prepared, not here (D4).
+11. Zones lie inside their page, and a profile's `media.printableBounds`
+    inside every page the profile outputs, as in v5. An imposition grid has
+    at most 1,000 slots (`rows` times `columns`), the limit of an explicit
+    sheet. A profile with `media.preset` names `printer.model`, which the
+    preset belongs to.
+
+Left for epic E2, which bounds what a document may cost:
+
+- Memory before the schema. A 16 MiB input parses into a value that can
+  take about 1.3 GB (many small objects or deeply nested arrays), and a
+  document the schema accepts with many records about 1.5 GB once
+  deserialised. A counting scan of the bytes before parsing is to refuse
+  these. The schema step and the rules add at most a few bytes per input
+  byte and keep at most 100 errors.
+- Story length. The schema's `maxLength` of a story's `text`, 1,000,000,
+  counts code points; `template.rs` of mb-printer-core refuses a template,
+  or its expansion, over 1,000,000 bytes, and `evaluate.ts` of the editor
+  counts UTF-16 units. One unit is to be chosen.
 
 ## Workshop questions
 
