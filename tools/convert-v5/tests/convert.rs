@@ -231,16 +231,46 @@ fn a_file_without_editor_state_gets_a_derived_id_and_the_converted_at_times() {
 }
 
 #[test]
-fn a_state_that_is_not_an_object_is_no_state() {
-    for state in [json!("id"), json!([1]), json!(null), json!(7)] {
+fn a_state_that_is_not_an_object_is_ignored_with_a_notice() {
+    for (state, kind) in [
+        (json!("id"), "a string"),
+        (json!([1]), "an array"),
+        (json!(null), "null"),
+        (json!(7), "a number"),
+        (json!(true), "a boolean"),
+    ] {
         let input = edited("text", |value| *editor_state(value) = state);
         assert_eq!(
             convert(&input, &Options::default()),
             Err(Refusal::NeedsConvertedAt(vec!["createdAt", "modifiedAt"]))
         );
         let conversion = converted(&input, &at(CONVERTED_AT));
-        assert_eq!(codes(&conversion)[0], NoticeCode::DocumentIdDerived);
+        assert_eq!(
+            codes(&conversion),
+            [
+                NoticeCode::EditorStateIgnored,
+                NoticeCode::DocumentIdDerived,
+                NoticeCode::DocumentTimeAssumed,
+                NoticeCode::DocumentTimeAssumed
+            ]
+        );
+        let notice = &conversion.report.notices[0];
+        assert_eq!((notice.page, notice.element), (None, None));
+        assert_eq!(
+            notice.message,
+            format!(
+                "The editor state (extension makersbrain.editor:state) is {kind}, not an \
+                 object; it is ignored, as the editor ignores it."
+            )
+        );
+        assert_eq!(
+            serde_json::to_value(&conversion.report).unwrap()["notices"][0]["code"],
+            json!("editor_state.ignored")
+        );
     }
+    // No state at all is not reported: the file simply has none.
+    let conversion = converted(&corpus_file("product-label"), &at(CONVERTED_AT));
+    assert!(!codes(&conversion).contains(&NoticeCode::EditorStateIgnored));
 }
 
 #[test]

@@ -144,6 +144,7 @@ impl Conversion {
 pub fn convert(input: &[u8], options: &Options) -> Result<Conversion, Refusal> {
     let source = read::read(input)?;
     let mut report = Report::default();
+    source.editor.report(&mut report);
     let mut document = header::map(&source, options, &mut report)?;
     pages::map(&source, &mut document, &mut report);
     paints::map(&source, &mut document, &mut report);

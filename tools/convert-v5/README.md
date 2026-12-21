@@ -71,7 +71,15 @@ its reason.
 The editor state, `extensions["makersbrain.editor:state"]`, is read as
 mb-studio's `decodeEditorMetadata` reads it: only a JSON object counts, and
 of it, for now, `id`, `createdAt` and `modifiedAt` when each is a string.
-E1-13 ports the rest of the decoder into `src/editor_state.rs`.
+A state that is not an object is ignored, as the editor ignores it, with the
+notice `editor_state.ignored`, a code Appendix C does not have yet:
+
+> The editor state (extension makersbrain.editor:state) is a string, not an
+> object; it is ignored, as the editor ignores it.
+
+The message names the JSON type found (null, a boolean, a number, a string or
+an array), nothing of the value. E1-13 ports the rest of the decoder into
+`src/editor_state.rs` and reports a malformed state with the same code.
 
 ## The header (H1 to H5)
 
@@ -148,8 +156,8 @@ exact. E1-12 converts no path yet.
 ```
 
 `Report` and `Notice` in `src/report.rs` are the Rust type, with serde. Each
-notice has a stable `code` from Appendix C (`NoticeCode` lists all 17, each
-with its row), the index of the v6 `page` and of the `element` in the v5
+notice has a stable `code` (`NoticeCode` lists all 17 of Appendix C, each
+with its row, and `editor_state.ignored`, see below), the index of the v6 `page` and of the `element` in the v5
 file's `elements` array, both left out for a notice about the whole document,
 and an English `message`. Notices are in document order: the document's
 first, then each page's own, then its elements' by index, and notices about
