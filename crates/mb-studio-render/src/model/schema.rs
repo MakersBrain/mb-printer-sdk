@@ -669,9 +669,15 @@ pub(crate) fn fits(branch: &Value, value: &Value) -> bool {
     })
 }
 
-/// `format: date-time` as the `jsonschema` crate 0.33 checks it: RFC 3339,
-/// `T` or `t` between date and time, `Z`, `z` or an offset, a leap second
-/// only at 23:59 UTC.
+/// `format: date-time` by RFC 3339, with the choices the `jsonschema` crate
+/// 0.33 makes: `T` or `t` between date and time, `Z`, `z` or an offset, a
+/// leap second only at 23:59 UTC. It is stricter than `jsonschema` in one
+/// case: `jsonschema` parses digits a pair or four at a time and takes any
+/// byte from `0` to `?` for a digit, so it accepts `:;<=>?` in digit
+/// positions (`2026-12-2:T10:00:00Z` is its day 30). This takes ASCII
+/// digits only, as RFC 3339 does. The agreement test writes no such date,
+/// and `jsonschema_0_33_reads_colon_as_a_digit` there records the
+/// difference.
 fn is_date_time(text: &str) -> bool {
     let Some(split) = text.bytes().position(|b| b == b'T' || b == b't') else {
         return false;
@@ -849,6 +855,9 @@ mod tests {
             "2026-12-21T24:00:00Z",
             "2026-12-21T10:00:00+1:00",
             "2026-13-01T10:00:00Z",
+            "2026-12-31T23:59:61Z",
+            "2026-12-2:T10:00:00Z",
+            "2026-12-21T1;:00:00Z",
         ] {
             assert!(!is_date_time(bad), "{bad}");
         }
