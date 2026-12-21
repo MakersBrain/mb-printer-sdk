@@ -5,6 +5,27 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 
 ## Unreleased
 
+- `mb-studio-render` can now validate a Studio version 6 document:
+  `model::validate(json, Container, &DocumentLimits)` refuses an input over
+  16 MiB before parsing it, checks the per-document limits (200 pages, 10,000
+  elements, 1,000 resources, 50 MiB per resource), validates against
+  `schema/studio-v6.schema.json` with `jsonschema`, deserialises into the
+  generated types and checks rules 1 to 9 of `schema/studio-v6.md`. Rule 7
+  differs between a flat file (`Container::Flat`) and a package's
+  `document.json` (`Container::Package`). It reads the JSON as I-JSON
+  (RFC 7493), and an integer written as `1000.0` or `1e3`, which the schema
+  allows, as the integer. `model::MAX_DOCUMENT_BYTES` is the 16 MiB cap, for
+  the package reader to share. Errors are
+  `ModelError`s with a code such as `document.reference`, a fixed message
+  and details limited to a page index and a field made of schema names and
+  indices, so they never carry document data. jsonschema becomes a normal
+  dependency of the `model` feature, with base64 and sha2 for the resource
+  checks; on wasm32 the feature enables getrandom's `wasm_js` backend.
+  `fixtures/v6/invalid-semantic/` holds 40 schema-valid documents, each
+  breaking one rule, derived from the marked document in `fixtures/v6/marked/`.
+  Nothing in the label formats, the published crates' APIs or the npm
+  package changes.
+
 - `mb-studio-render` now has Rust types for Studio version 6 documents in its
   `model` feature: `StudioDocument`, `Page`, `Element`, `Story`, `Font`,
   `Resource`, `Swatch` and `OutputProfile`, generated from
