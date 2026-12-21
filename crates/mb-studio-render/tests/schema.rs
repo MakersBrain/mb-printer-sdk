@@ -44,8 +44,11 @@ fn fixtures(kind: &str) -> Vec<PathBuf> {
         .collect();
     paths.sort();
     for path in &paths {
+        let is_json = path
+            .extension()
+            .is_some_and(|extension| extension == "json");
         assert!(
-            path.is_file() && path.extension().is_some_and(|extension| extension == "json"),
+            path.is_file() && is_json,
             "{} is not a .json fixture",
             path.display()
         );
