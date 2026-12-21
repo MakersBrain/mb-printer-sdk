@@ -5,9 +5,20 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 
 ## Unreleased
 
+- `mb-studio-render` now has Rust types for Studio version 6 documents in its
+  `model` feature: `StudioDocument`, `Page`, `Element`, `Story`, `Font`,
+  `Resource`, `Swatch` and `OutputProfile`, generated from
+  `schema/studio-v6.schema.json` by the new, unpublished `tools/generate-types`
+  with typify. The tool is a Cargo workspace of its own with its own
+  `Cargo.lock`, so typify's dependencies stay out of the SDK's lockfile;
+  `THIRD_PARTY_LICENSES.md` lists them as build tools, not shipped. CI fails
+  when the generated file is out of date. Without the `model` feature the
+  crate still has no dependencies. Nothing in the label formats, the
+  published crates' APIs or the npm package changes.
+
 - Add the Studio document version 6 schema
   (`schema/studio-v6.schema.json`, described in `schema/studio-v6.md`) with
-  four valid and 22 invalid fixtures in `fixtures/v6/`, moved here from
+  five valid and 23 invalid fixtures in `fixtures/v6/`, moved here from
   mb-studio, which no longer keeps a copy. `mb-studio-render` tests the schema
   against the JSON Schema 2020-12 metaschema and every fixture against the
   schema, and CI checks that the crate's copies match. No Studio release uses
