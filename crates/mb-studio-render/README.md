@@ -26,7 +26,11 @@ never published to crates.io (`publish = false`) and is outside the lockstep
 release of `VERSIONING.md`. Until phase 2 it carries the workspace version, and
 the GitHub release attaches its `.crate` archive as a build artifact, as it
 does for the other unpublished crates. It depends on no other crate of this workspace, and no crate of
-this workspace depends on it. The names are recorded in
+this workspace depends on it. Its tests alone use mb-printer-core, a
+dev-dependency that the `.crate` archive leaves out with the test that needs
+it: `tests/catalogue.rs` checks the printer models and media presets of the
+fixtures against mb-printer-core's catalogue
+(`schema/studio-output-profile.md`). The names are recorded in
 `docs/studio-sdk-names.md`.
 
 It builds for native Rust and `wasm32-unknown-unknown`. `validate` checks
