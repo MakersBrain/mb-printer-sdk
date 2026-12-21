@@ -12,6 +12,9 @@ rust-version.workspace = true
 # A development tool, never released: phase 2 moves it to mb-studio-sdk, and it
 # is deleted once E3 has converted the team's files.
 publish = false
+# CI and release.yml package the whole workspace, and a release attaches every
+# archive: keep the corpus and its records (about 1.4 MB) out of this one.
+include = ["/src/**", "/Cargo.toml", "/README.md"]
 
 [lints]
 workspace = true

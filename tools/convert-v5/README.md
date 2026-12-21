@@ -48,6 +48,14 @@ to a byte, most significant bit first):
   made, which E4 draws natively: shapes the SDK cannot draw (`drawnIn: saved
   file and print`) and fitted QR codes (`drawnIn: print only`).
 
+For a templated file (one with `fields`: the four known files and
+`template`) both renders are of the unsubstituted design, placeholders such as
+`{{reference}}` included. That is not what users print once there is data:
+printing materialises the current record first (mb-studio's `output/output-preparation.ts:97-106`, used
+by the editor's print action), and Sheets templates print one label per row
+(`output/sheets/job.ts:19`). These records are a renderer-parity baseline for
+the same input; they do not cover record substitution.
+
 A label the renderer refuses records the error instead: `image-crop-small`,
 whose crop lies past the image's pixels, fails today with `canvas is too
 large`.
@@ -58,3 +66,10 @@ to the corpus or the renderer, rewrite them with
 ```sh
 UPDATE_THERMAL_RECORDS=1 cargo test -p convert-v5
 ```
+
+## Lifetime
+
+The crate, the synthetic corpus and its records, `editorDrawings` included,
+are deleted with the converter once E3 has converted the team's files (D6).
+Only the four known files stay: E1-18 copies their converted outputs and
+thermal records to `fixtures/v6/converted/`.

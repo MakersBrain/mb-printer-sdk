@@ -13,6 +13,13 @@
 //!   `auto` dither the editor writes for a file without one, and the QR codes
 //!   with `fitToBox`, which the editor draws as SVG on the print path only.
 //!
+//! For a templated file (one with `fields`: the four known files and
+//! `template`) both renders are of the unsubstituted design, with its
+//! `{{field}}` placeholders. That is not what users print once there is data: the editor
+//! materialises the current record first, and Sheets templates print one
+//! label per row. These records are a renderer-parity baseline and do not
+//! cover substitution.
+//!
 //! A label the renderer refuses records the error in place of the raster.
 //! Each record also lists `editorDrawings`, the elements that print through
 //! an SVG drawing the editor made, which E4 draws natively instead.
