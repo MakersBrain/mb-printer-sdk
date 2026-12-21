@@ -3,7 +3,8 @@
 //! one array or map filled to about `size` bytes with something that makes a
 //! checker do work per item, after the review's 16 MiB files. Shared by
 //! `tests/hostile.rs` (time and memory) and `tests/agreement.rs` (the same
-//! verdict as `jsonschema`).
+//! verdict as `jsonschema`). Not under `tests/support/`, which the crate's
+//! archive leaves out.
 
 use std::path::Path;
 

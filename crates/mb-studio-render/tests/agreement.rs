@@ -19,9 +19,7 @@ use std::path::{Path, PathBuf};
 use mb_studio_render::model::{check_schema, conforms_with_jsonschema, parse_document_json};
 use serde_json::{Value, json};
 
-mod support {
-    pub mod hostile;
-}
+mod hostile_cases;
 
 fn fixtures(kind: &str) -> Vec<PathBuf> {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -69,7 +67,7 @@ fn the_fixtures_get_the_same_verdict() {
 
 #[test]
 fn the_hostile_documents_get_the_same_verdict() {
-    for (name, bytes) in support::hostile::documents(200_000) {
+    for (name, bytes) in hostile_cases::documents(200_000) {
         let document = parse_document_json(&bytes).expect("I-JSON");
         agree(name, &document);
     }

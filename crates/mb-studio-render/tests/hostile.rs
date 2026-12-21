@@ -16,9 +16,7 @@ use mb_studio_render::model::{
     Container, DocumentLimits, MAX_ERRORS, check_schema, parse_document_json, validate_value,
 };
 
-mod support {
-    pub mod hostile;
-}
+mod hostile_cases;
 
 struct Counting;
 
@@ -82,7 +80,7 @@ const SIZE: usize = 2_000_000;
 #[test]
 fn hostile_documents_cost_time_and_memory_in_proportion() {
     let limits = DocumentLimits::default();
-    for (name, bytes) in support::hostile::documents(SIZE) {
+    for (name, bytes) in hostile_cases::documents(SIZE) {
         let before = LIVE.load(Ordering::Relaxed);
         let value = parse_document_json(&bytes).unwrap_or_else(|error| panic!("{name}: {error}"));
         let parsed = LIVE.load(Ordering::Relaxed) - before;
