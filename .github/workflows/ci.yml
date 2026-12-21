@@ -25,6 +25,10 @@ jobs:
       - run: RUSTDOCFLAGS="-D warnings" cargo doc --workspace --all-features --no-deps --locked
       - run: cargo check -p mb-printer-native --no-default-features --locked
       - run: cargo build -p mb-printer-wasm --target wasm32-unknown-unknown --release --locked
+      - name: Check the Studio render crate for wasm32, with and without default features
+        run: |
+          cargo check -p mb-studio-render --target wasm32-unknown-unknown --locked
+          cargo check -p mb-studio-render --target wasm32-unknown-unknown --no-default-features --locked
       - name: Build publishable crate archives in registry order
         run: |
           cargo package -p mb-printer-core --locked
