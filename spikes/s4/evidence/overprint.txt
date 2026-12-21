@@ -1,0 +1,5 @@
+krilla page 1: 1058 CutContour pixels, mean Yellow under them 0/255
+krilla page 2: 345 CutContour pixels, mean Yellow under them 0/255
+pdf-writer page 1: 1058 CutContour pixels, mean Yellow under them 9/255
+pdf-writer page 2: 344 CutContour pixels, mean Yellow under them 9/255
+paper Yellow away from the line: 9/255

@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Spike S4: krilla or pdf-writer. Standalone workspace, not part of the SDK workspace.
+[workspace]
+members = ["common", "with-krilla", "with-pdf-writer", "baseline"]
+resolver = "2"
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.release-z]
+inherits = "release"
+opt-level = "z"
+
+# Same as release, with the wasm name section kept so twiggy can attribute size.
+[profile.release-names]
+inherits = "release"
+strip = false

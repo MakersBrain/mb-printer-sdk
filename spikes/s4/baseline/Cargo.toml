@@ -1,0 +1,12 @@
+[package]
+name = "s4-baseline"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+s4-common = { path = "../common" }

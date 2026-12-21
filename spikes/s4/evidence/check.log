@@ -1,0 +1,207 @@
+=== krilla (99355 bytes)
+--- qpdf --check
+No syntax or stream encoding errors found; the file may still contain
+errors that qpdf cannot detect
+--- pdfinfo -box
+Producer:        krilla 0.8.2
+Pages:           2
+Page size:       436.535 x 612.284 pts
+MediaBox:            0.00     0.00   436.54   612.28
+BleedBox:            0.00     0.00   436.54   612.28
+TrimBox:             8.50     8.50   428.03   603.78
+PDF version:     1.7
+--- pdffonts
+name                                 type              encoding         emb sub uni object ID
+------------------------------------ ----------------- ---------------- --- --- --- ---------
+JBFDGO+DejaVuSans                    CID TrueType      Identity-H       yes yes yes      5  0
+--- pdfdetach
+1 embedded files
+1: spring-workshop.mbs
+attached package: byte-identical to input
+--- pdfimages
+   1     0 image     900   600  rgb     3   8  jpeg   yes       22  0   208   208 43.4K 2.7%
+   2     1 image     400   400  rgb     3   8  image  yes       24  0   254   254 7653B 1.6%
+   2     2 smask     400   400  gray    1   8  image  yes       24  0   254   254 2912B 1.8%
+--- mutool info
+Fonts (1):
+Images (2):
+Patterns (1):
+	1	(13 0 R):	Shading 11 0 R (12 0 R)
+--- pdftotext p2
+™→
+
+--- gs tiffsep (separations found)
+  sep-1(Black).tif
+  sep-1(CutContour).tif
+  sep-1(Cyan).tif
+  sep-1(Magenta).tif
+  sep-1(Yellow).tif
+  sep-1(CutContour).tif: ink pixels 1058
+  sep-2(CutContour).tif: ink pixels 345
+--- gs inkcov
+ 0.98599  0.99005  0.98520  0.47155 CMYK OK
+ 0.99871  1.00000  0.99871  0.05278 CMYK OK
+=== krilla-pdfa3 (103115 bytes)
+--- qpdf --check
+No syntax or stream encoding errors found; the file may still contain
+errors that qpdf cannot detect
+--- pdfinfo -box
+Producer:        krilla 0.8.2
+Pages:           2
+Page size:       436.535 x 612.284 pts
+MediaBox:            0.00     0.00   436.54   612.28
+BleedBox:            0.00     0.00   436.54   612.28
+TrimBox:             8.50     8.50   428.03   603.78
+PDF version:     1.7
+--- pdffonts
+name                                 type              encoding         emb sub uni object ID
+------------------------------------ ----------------- ---------------- --- --- --- ---------
+JBFDGO+DejaVuSans                    CID TrueType      Identity-H       yes yes yes      8  0
+--- pdfdetach
+1 embedded files
+1: spring-workshop.mbs
+attached package: byte-identical to input
+--- pdfimages
+   1     0 image     900   600  icc     3   8  jpeg   no        26  0   208   208 43.4K 2.7%
+   2     1 image     400   400  icc     3   8  image  no        28  0   254   254 7653B 1.6%
+   2     2 smask     400   400  gray    1   8  image  no        28  0   254   254 2912B 1.8%
+--- mutool info
+Fonts (1):
+Images (2):
+Patterns (1):
+	1	(16 0 R):	Shading 14 0 R (15 0 R)
+--- pdftotext p2
+™→
+
+--- gs tiffsep (separations found)
+  sep-1(Black).tif
+  sep-1(CutContour).tif
+  sep-1(Cyan).tif
+  sep-1(Magenta).tif
+  sep-1(Yellow).tif
+  sep-1(CutContour).tif: ink pixels 1058
+  sep-2(CutContour).tif: ink pixels 345
+--- gs inkcov
+ 0.98995  0.99003  0.98911  0.47155 CMYK OK
+ 1.00000  1.00000  1.00000  0.05185 CMYK OK
+=== krilla-restricted (232857 bytes)
+--- qpdf --check
+No syntax or stream encoding errors found; the file may still contain
+errors that qpdf cannot detect
+--- pdfinfo -box
+Producer:        krilla 0.8.2
+Pages:           2
+Page size:       436.535 x 612.284 pts
+MediaBox:            0.00     0.00   436.54   612.28
+BleedBox:            0.00     0.00   436.54   612.28
+TrimBox:             8.50     8.50   428.03   603.78
+PDF version:     1.7
+--- pdffonts
+name                                 type              encoding         emb sub uni object ID
+------------------------------------ ----------------- ---------------- --- --- --- ---------
+--- pdfdetach
+1 embedded files
+1: spring-workshop.mbs
+attached package: byte-identical to input
+--- pdfimages
+   1     0 image     900   600  rgb     3   8  jpeg   yes       16  0   208   208 43.4K 2.7%
+   2     1 image     400   400  rgb     3   8  image  yes       18  0   254   254 7653B 1.6%
+   2     2 smask     400   400  gray    1   8  image  yes       18  0   254   254 2912B 1.8%
+--- mutool info
+Images (2):
+Patterns (1):
+	1	(10 0 R):	Shading 8 0 R (9 0 R)
+--- pdftotext p2
+--- gs tiffsep (separations found)
+  sep-1(Black).tif
+  sep-1(CutContour).tif
+  sep-1(Cyan).tif
+  sep-1(Magenta).tif
+  sep-1(Yellow).tif
+  sep-1(CutContour).tif: ink pixels 1058
+  sep-2(CutContour).tif: ink pixels 345
+--- gs inkcov
+ 0.98096  0.98502  0.98017  0.47174 CMYK OK
+ 0.99871  1.00000  0.99871  0.08019 CMYK OK
+=== pdf-writer (101932 bytes)
+--- qpdf --check
+No syntax or stream encoding errors found; the file may still contain
+errors that qpdf cannot detect
+--- pdfinfo -box
+Producer:        pdf-writer 0.16.0
+Pages:           2
+Page size:       436.535 x 612.284 pts
+MediaBox:            0.00     0.00   436.54   612.28
+BleedBox:            0.00     0.00   436.54   612.28
+TrimBox:             8.50     8.50   428.03   603.78
+PDF version:     1.6
+--- pdffonts
+name                                 type              encoding         emb sub uni object ID
+------------------------------------ ----------------- ---------------- --- --- --- ---------
+ZEJCXD+DejaVuSans                    CID TrueType      Identity-H       yes yes yes      5  0
+--- pdfdetach
+1 embedded files
+1: spring-workshop.mbs
+attached package: byte-identical to input
+--- pdfimages
+   1     0 image     900   600  rgb     3   8  jpeg   no        10  0   208   208 43.4K 2.7%
+   2     1 image     400   400  rgb     3   8  image  no        11  0   254   254 7653B 1.6%
+   2     2 smask     400   400  gray    1   8  image  no        11  0   254   254 2912B 1.8%
+--- mutool info
+Fonts (1):
+Images (2):
+Patterns (1):
+	1	(18 0 R):	Shading 0 0 R (20 0 R)
+--- pdftotext p2
+™→
+
+--- gs tiffsep (separations found)
+  sep-1(Black).tif
+  sep-1(CutContour).tif
+  sep-1(Cyan).tif
+  sep-1(Magenta).tif
+  sep-1(Yellow).tif
+  sep-1(CutContour).tif: ink pixels 1058
+  sep-2(CutContour).tif: ink pixels 343
+--- gs inkcov
+ 0.98599  0.99003  0.98515  0.47154 CMYK OK
+ 1.00000  1.00000  1.00000  0.05159 CMYK OK
+=== pdf-writer-restricted (234000 bytes)
+--- qpdf --check
+No syntax or stream encoding errors found; the file may still contain
+errors that qpdf cannot detect
+--- pdfinfo -box
+Producer:        pdf-writer 0.16.0
+Pages:           2
+Page size:       436.535 x 612.284 pts
+MediaBox:            0.00     0.00   436.54   612.28
+BleedBox:            0.00     0.00   436.54   612.28
+TrimBox:             8.50     8.50   428.03   603.78
+PDF version:     1.6
+--- pdffonts
+name                                 type              encoding         emb sub uni object ID
+------------------------------------ ----------------- ---------------- --- --- --- ---------
+--- pdfdetach
+1 embedded files
+1: spring-workshop.mbs
+attached package: byte-identical to input
+--- pdfimages
+   1     0 image     900   600  rgb     3   8  jpeg   no        10  0   208   208 43.4K 2.7%
+   2     1 image     400   400  rgb     3   8  image  no        11  0   254   254 7653B 1.6%
+   2     2 smask     400   400  gray    1   8  image  no        11  0   254   254 2912B 1.8%
+--- mutool info
+Images (2):
+Patterns (1):
+	1	(18 0 R):	Shading 0 0 R (20 0 R)
+--- pdftotext p2
+--- gs tiffsep (separations found)
+  sep-1(Black).tif
+  sep-1(CutContour).tif
+  sep-1(Cyan).tif
+  sep-1(Magenta).tif
+  sep-1(Yellow).tif
+  sep-1(CutContour).tif: ink pixels 1058
+  sep-2(CutContour).tif: ink pixels 343
+--- gs inkcov
+ 0.98096  0.98500  0.98012  0.47172 CMYK OK
+ 1.00000  1.00000  1.00000  0.07834 CMYK OK
