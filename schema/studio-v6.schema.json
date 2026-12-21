@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://makersbrain.com/schemas/studio-v6.schema.json",
-  "$comment": "SPDX-License-Identifier: AGPL-3.0-or-later. The Studio document format, version 6 (universal editor plan, section 2). Lengths are integer micrometres. Angles are integer millidegrees, clockwise. Ratios are integer permille. The origin is the top-left corner of the page and y grows downwards. Rules that JSON Schema cannot express are listed in README.md.",
+  "$comment": "SPDX-License-Identifier: AGPL-3.0-or-later. The Studio document format, version 6 (universal editor plan, section 2). Lengths are integer micrometres. Angles are integer millidegrees, clockwise. Ratios are integer permille. The origin is the top-left corner of the page and y grows downwards. Rules that JSON Schema cannot express are listed in studio-v6.md, next to this file.",
   "title": "MakersBrain Studio document v6",
   "type": "object",
   "additionalProperties": false,

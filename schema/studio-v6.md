@@ -2,18 +2,24 @@
 
 # Studio document v6
 
-The v6 document schema. Spike S1 of the
-[universal editor plan](../universal-editor-plan.md#103-spikes) drafted it,
-and story E1-01 of the [E1 stories](../stories/e1-v6-schema.md) settled the
-review changes of their Appendix C with the decisions of 2026-12-21, so it
-is now the contract. It moves to `mb-printer-sdk/schema/` (E1-03), then to
-`mb-studio-sdk` (phase 2). Rust and TypeScript types are generated from it.
+The v6 document schema. Spike S1 of the mb-studio
+[universal editor plan](https://github.com/MakersBrain/mb-studio/blob/main/docs/universal-editor-plan.md#103-spikes)
+drafted it, and story E1-01 of the
+[E1 stories](https://github.com/MakersBrain/mb-studio/blob/main/docs/stories/e1-v6-schema.md)
+settled the review changes of their Appendix C with the decisions of
+2026-12-21, so it is now the contract. Story E1-03 moved it here from
+mb-studio's `docs/v6-schema/` at mb-studio commit `67a986b`, and this
+repository is now its one owner. It moves on to `mb-studio-sdk` in phase 2.
+Rust and TypeScript types are generated from it.
+
+The v6 schema is not yet used by any Studio release, so it may change in a
+minor version until epic E3 switches the editor to it (see `VERSIONING.md`).
 
 - [studio-v6.schema.json](studio-v6.schema.json): JSON Schema 2020-12.
-- [fixtures/](fixtures/): a thermal label, a two-page A5 leaflet, a price-tag
-  batch with an A4 sheet profile, and a print-and-cut sticker. These are flat
-  `.mbs.json` files. In a `.mbs` package the same JSON is `document.json`,
-  without `dataBase64`. The thermal label uses the built-in bitmap face. The
+- [fixtures/v6/valid/](../fixtures/v6/valid/): a thermal label, a two-page
+  A5 leaflet, a price-tag batch with an A4 sheet profile, and a print-and-cut
+  sticker. These are flat `.mbs.json` files. In a `.mbs` package the same
+  JSON is `document.json`, without `dataBase64`. The thermal label uses the built-in bitmap face. The
   other three embed DejaVu Sans as a resource (W7). To keep them small, that
   resource is a printable-ASCII subset of Studio's bundled face (19,864
   bytes), with the font's copyright and licence strings kept. Studio embeds
@@ -24,16 +30,20 @@ is now the contract. It moves to `mb-printer-sdk/schema/` (E1-03), then to
   dip-pen path and the leaflet a 3D box path, with the editor's default
   generator values. On the leaflet the box sits in a group with an opacity
   and a zone, and takes the group's zone because it has none of its own.
-- [fixtures/invalid/](fixtures/invalid/): documents the schema must reject.
-  Each one is a valid fixture with one change.
+- [fixtures/v6/invalid/](../fixtures/v6/invalid/): documents the schema must
+  reject. Each one is a valid fixture with one change.
 
-Checked on 2026-12-21 with `check-jsonschema` 0.37.2 and the Rust
-`jsonschema` crate 0.33, which agree: the schema passes the 2020-12
-metaschema, the four fixtures validate, and all 22 invalid documents are
-rejected, each for the constraint it breaks.
+`crates/mb-studio-render/tests/schema.rs` checks on every CI run, with the
+Rust `jsonschema` crate 0.33, that the schema passes the 2020-12 metaschema,
+that every file in `fixtures/v6/valid/` validates and that every file in
+`fixtures/v6/invalid/` is rejected. The crate tests its own copies, in
+`crates/mb-studio-render/schema/` and `crates/mb-studio-render/fixtures/v6/`,
+and CI fails when they differ from the files here. Before the move, on 2026-12-21, `check-jsonschema` 0.37.2 and
+`jsonschema` 0.33 agreed on all of it, and each invalid document was
+rejected for the constraint it breaks. From the repository root:
 
 ```sh
-nix shell nixpkgs#check-jsonschema -c check-jsonschema --schemafile studio-v6.schema.json fixtures/*.json
+nix shell nixpkgs#check-jsonschema -c check-jsonschema --schemafile schema/studio-v6.schema.json fixtures/v6/valid/*.json
 ```
 
 ## Principles
@@ -57,8 +67,10 @@ nix shell nixpkgs#check-jsonschema -c check-jsonschema --schemafile studio-v6.sc
 
 Every field of the SDK's `mb-label-v5.schema.json` and of the editor state
 that v5 files carry in `makersbrain.editor:state` (`EditorMetadata` in
-`engine/editor-metadata.ts`) has a row. The converter's exact rules and
-notices are in Appendix C of the [E1 stories](../stories/e1-v6-schema.md),
+mb-studio's `packages/studio-editor/src/engine/editor-metadata.ts`) has a
+row. The converter's exact rules and
+notices are in Appendix C of the
+[E1 stories](https://github.com/MakersBrain/mb-studio/blob/main/docs/stories/e1-v6-schema.md),
 and the questions cited here are the decisions recorded there.
 
 | Today (editor v4, SDK v5) | v6 |
@@ -97,7 +109,7 @@ and the questions cited here are the decisions recorded there.
 | `strokeWidth`, `strokeColor`, `strokeDash`, `strokeCap`, `strokeJoin` | `stroke` |
 | editor state `paint` (colours, dash, caps, joins and `cornerRadius` of shapes the SDK carries only as a stroke width and a fill flag) | `fill`, `stroke`, rectangle `cornerRadius` in µm |
 | polygon and star `sides`, `innerRadius`, `rounded`, `randomAmount`, `randomSeed` | the same fields, star `sides` as `points`, fractions in permille |
-| shapes the SDK cannot draw, printed through `engine/thermal-svg.ts`, and their editor state `fallback` | ordinary elements, drawn natively by the renderer |
+| shapes the SDK cannot draw, printed through mb-studio's `engine/thermal-svg.ts`, and their editor state `fallback` | ordinary elements, drawn natively by the renderer |
 | path `commands` and `fillRule` (editor state `fallback` for the SDK file) | `commands` unchanged, as fractions of the element box (W5), and `fillRule` |
 | `sourceText`, `sourceFontResourceId` on paths | `outlinedText` |
 | path `generator`: spiral `turns`, `divergence`, `innerRadius`; box3d `vanishingX`, `vanishingY`, `secondVanishingX`, `secondVanishingY`, `depth`, `faceFills`; dipPen `widthMm`, `thinning` in percent, `angle`, `mass`, `fixation` in degrees, `pressureSensitive`, `minWidth`, `maxWidth` in mm | `generator` (question 11), every value an integer in its unit, rounded half away from zero: turns and divergence in thousandths, inner radius in permille; box `depth` in thousandths, from 50 to 2000 as in the editor; vanishing points in thousandths of the element box, from -1000 to 2000 since they may lie outside it; widths in µm; `thinning` in permille (the percentage times 10); `mass` in thousandths without the 1,000 cap; `angle` and `fixation` in millidegrees |
@@ -152,13 +164,15 @@ and no font without its file (W7), a thermal profile for every converted
 document (W10), and the reserved namespace (W14). The schema and fixtures
 follow every decision.
 
-In the evidence below, a path that starts with one of the editor's layer
-folders (`core/`, `engine/`, `model/`, `output/`, `persistence/`, `sources/`,
-`ui/`) or is `preferences.ts` is in `packages/studio-editor/src/`, `pwa/` is
-`apps/pwa/src/`, and `printer-core/` is `crates/mb-printer-core/src/` in the
-sibling `mb-printer-sdk` repository. Other paths start at the root of
-`mb-studio`. The paths and line numbers were checked on 2026-12-21 against
-mb-studio at `828d308` and mb-printer-sdk at `fc43cf6`.
+The evidence below was gathered while the schema lived in mb-studio, and
+apart from `printer-core/` its paths point into the mb-studio repository, not
+this one. A path that starts with one of the editor's layer folders (`core/`,
+`engine/`, `model/`, `output/`, `persistence/`, `sources/`, `ui/`) or is
+`preferences.ts` is in mb-studio's `packages/studio-editor/src/`, and `pwa/`
+is mb-studio's `apps/pwa/src/`. `printer-core/` is `crates/mb-printer-core/src/`
+in this repository. Other paths start at the root of mb-studio. The paths and
+line numbers were checked on 2026-12-21 against mb-studio at `828d308` and
+mb-printer-sdk at `fc43cf6`.
 
 | # | Question | Decision |
 | --- | --- | --- |
@@ -193,7 +207,8 @@ and wide-gamut colours.
 2. Done on 2026-12-21: story E1-01 applied the review changes S1 to S8 of
    the E1 stories' Appendix C, with the decisions on their questions 2 to 4
    and 11, and the schema is no longer a draft.
-3. Move the schema into `mb-printer-sdk/schema/` with the fixtures, then
-   generate the Rust and TypeScript types (plan 3.2).
-4. Write the rule checks above in the model feature, and the one-time v5
+3. Done on 2026-12-21: story E1-03 moved the schema and fixtures from
+   mb-studio into this repository, where CI validates them.
+4. Generate the Rust and TypeScript types from the schema (plan 3.2).
+5. Write the rule checks above in the model feature, and the one-time v5
    converter (D6).
