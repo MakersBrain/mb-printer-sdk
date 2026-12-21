@@ -98,7 +98,7 @@ pub(crate) fn map(
     }
 
     // H3: the editor's times, or --converted-at.
-    let mut written = times.map(|(field, time)| match time {
+    let [created_at, modified_at] = times.map(|(field, time)| match time {
         Some(time) if is_date_time(time) => time.to_owned(),
         _ => {
             let converted_at = options
@@ -122,8 +122,6 @@ pub(crate) fn map(
             converted_at.as_str().to_owned()
         }
     });
-    let modified_at = std::mem::take(&mut written[1]);
-    let created_at = std::mem::take(&mut written[0]);
 
     // H4 and H5: format and version 6, and no `display`, which means
     // millimetres, as the editor always shows (v5 `media.unit` is the storage
