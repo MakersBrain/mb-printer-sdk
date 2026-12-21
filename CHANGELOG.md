@@ -9,9 +9,12 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
   `model` feature: `StudioDocument`, `Page`, `Element`, `Story`, `Font`,
   `Resource`, `Swatch` and `OutputProfile`, generated from
   `schema/studio-v6.schema.json` by the new, unpublished `tools/generate-types`
-  with typify. CI fails when the generated file is out of date. Without the
-  `model` feature the crate still has no dependencies. Nothing in the label
-  formats, the published crates' APIs or the npm package changes.
+  with typify. The tool is a Cargo workspace of its own with its own
+  `Cargo.lock`, so typify's dependencies stay out of the SDK's lockfile;
+  `THIRD_PARTY_LICENSES.md` lists them as build tools, not shipped. CI fails
+  when the generated file is out of date. Without the `model` feature the
+  crate still has no dependencies. Nothing in the label formats, the
+  published crates' APIs or the npm package changes.
 
 - Add the Studio document version 6 schema
   (`schema/studio-v6.schema.json`, described in `schema/studio-v6.md`) with

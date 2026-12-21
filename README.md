@@ -23,8 +23,12 @@ integration:
   [`schema/studio-v6.schema.json`](schema/studio-v6.schema.json), described in
   [`schema/studio-v6.md`](schema/studio-v6.md), with fixtures in
   [`fixtures/v6/`](fixtures/v6/). Its Rust types are generated from the schema
-  by `tools/generate-types` (`cargo run -p generate-types`), which is not
-  published either.
+  by `tools/generate-types`
+  (`cargo run --manifest-path tools/generate-types/Cargo.toml`), a build tool
+  that is not published either. It is a Cargo workspace of its own with its
+  own `Cargo.lock`, excluded from this one, so its typify dependencies change
+  nothing in the crates the SDK ships; `THIRD_PARTY_LICENSES.md` lists them
+  apart.
 
 `mb-printer-core` has no dependency on an async runtime or platform transport.
 Both native and WebAssembly adapters depend on the shared executor; the executor

@@ -10,8 +10,9 @@ the crate has no dependencies.
 
 The types are in `src/model/generated.rs`, written by `tools/generate-types`
 from `schema/studio-v6.schema.json` at the repository root. Do not edit that
-file: change the schema, run `cargo run -p generate-types` from the repository
-root and commit both. CI runs the generator with `--check` and fails when the
+file: change the schema, run
+`cargo run --manifest-path tools/generate-types/Cargo.toml` from the
+repository root and commit both. CI runs the generator with `--check` and fails when the
 file differs from what the schema generates. The `model` module re-exports the
 types under fixed names (`StudioDocument`, `Page`, `Element`, `Story`, `Font`,
 `Resource`, `Swatch`, `OutputProfile`); the generated module itself is
