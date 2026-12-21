@@ -16,11 +16,14 @@ this repository into a second SDK. Its names were decided on 2026-12-21
 v6 types, validation and converter have a home that phase 2 moves with
 `git filter-repo` without renaming. It has `publish = false`, depends on no
 other crate of this workspace, and is not part of the lockstep release of
-`VERSIONING.md`. `mb-studio-wasm` and `@makersbrain/studio-sdk` do not exist
+`VERSIONING.md`: crates.io never receives it. Until phase 2 it carries the
+workspace version, and the GitHub release attaches its `.crate` archive as a
+build artifact, as it does for the other unpublished crates. `mb-studio-wasm` and `@makersbrain/studio-sdk` do not exist
 yet.
 
 The two SDKs never depend on each other: `mb-printer-sdk` keeps the printers,
 `mb-studio-sdk` the documents.
 
-The rest of C1 is left to epic E2: creating the `mb-studio-sdk` repository,
-and the second SDK pin in the editor (`mb-studio`) and in `mb-printer-cli`.
+The rest of C1 is left to epic E2: creating the `mb-studio-sdk` repository
+and its submodule in the root repository, and the second SDK pin in the editor
+(`mb-studio`) and in `mb-printer-cli`.
