@@ -1,0 +1,4 @@
+# PDFs are not committed: the SDK forbids research payloads such as PDFs in
+# its history (scripts/check_research_boundary.py). The demo commands write
+# them again.
+*.pdf
