@@ -30,7 +30,10 @@ integration:
   nothing in the crates the SDK ships; `THIRD_PARTY_LICENSES.md` lists them
   apart. The `.mbs` package that carries a v6 document is described in
   [`schema/studio-package.md`](schema/studio-package.md), with fixtures in
-  [`fixtures/package/`](fixtures/package/).
+  [`fixtures/package/`](fixtures/package/). The API that the Studio and
+  printer WebAssembly modules will offer the editor, and what becomes of each
+  function `mb-printer-wasm` exports today, is in
+  [`docs/engine-api.md`](docs/engine-api.md).
 
 `mb-printer-core` has no dependency on an async runtime or platform transport.
 Both native and WebAssembly adapters depend on the shared executor; the executor
