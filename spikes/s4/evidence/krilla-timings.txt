@@ -1,0 +1,11 @@
+cargo reapi --backend local -- build -p s4-krilla --lib --timings, after cargo clean
+load average at start: 5.29 9.11 7.23
+wall 17.5 s; longest units (s):
+7.6 write-fonts
+4.2 read-fonts
+3.3 skrifa
+3.3 krilla
+2.1 syn
+1.9 bytemuck_derive
+1.8 ttf-parser
+1.7 zune-jpeg
