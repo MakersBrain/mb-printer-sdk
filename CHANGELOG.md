@@ -5,6 +5,24 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 
 ## Unreleased
 
+- Start the one-time v5 to v6 converter in `tools/convert-v5` (unpublished):
+  the `convert-v5` command converts a file (`-o`, `--report`) or a folder,
+  offline and to the same bytes on every run; it never reads the clock, and a
+  file without valid times in its editor state is refused unless
+  `--converted-at` gives one. It reads a file with mb-printer-core's
+  `Document::from_json` and `validate`, refuses anything but version 5 with a
+  message naming the version found, and writes the v6 header: the editor's
+  id, or `v5-` and 32 hex digits of the file's SHA-256, the name as a title
+  cut to 256 characters, the times, `format` and `version`. The output is
+  canonical, keys sorted by code point and numbers as `JSON.stringify`
+  writes them, so mb-studio can write the same bytes, and a report lists
+  every change with a stable code from the conversion rules. Pages, paints,
+  text, the output profile and data follow in the next stories; until then
+  converted documents do not validate, and the command says so.
+  `mb-studio-render` exports `model::is_date_time`, the date-time check of
+  its schema step. Nothing in the label formats, the published crates or the
+  npm package changes.
+
 - Add the v5 corpus that the one-time v5 to v6 converter will be tested on:
   `tools/convert-v5/fixtures/v5/` holds eighteen v5 files, fourteen written by
   mb-studio's editor to cover every field of `mb-label-v5.schema.json` and of

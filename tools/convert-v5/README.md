@@ -4,7 +4,166 @@
 The one-time converter of v5 label documents to Studio v6 documents (stories
 E1-11 to E1-18 in mb-studio's `docs/stories/e1-v6-schema.md`). Not published;
 it moves to mb-studio-sdk in phase 2 and is deleted once E3 has converted the
-team's files. E1-12 adds the converter itself.
+team's files. Its rules are the rows of Appendix C there, each implemented
+by the story the row names.
+
+## Status
+
+E1-12 added the command, the canonical read, the document header (rows H1 to
+H5), the canonical form (H6) and the report. Pages and elements (E1-14),
+paints, resources and ids (E1-15), text (E1-16) and the output profile and
+data (E1-17) are not converted yet: `UNMAPPED` in `src/lib.rs` lists them, and
+the command prints a warning while it is not empty. Until then a converted
+file is the v6 header with empty `pages` and `outputs`:
+
+```json
+{
+  "createdAt": "2026-12-21T09:00:00.000Z",
+  "format": "makersbrain.studio",
+  "id": "9b0c2f0e-1111-4c6e-9a51-000000000004",
+  "modifiedAt": "2026-12-21T10:30:00.000Z",
+  "outputs": [],
+  "pages": [],
+  "title": "Text",
+  "version": 6
+}
+```
+
+It does not validate: v6 requires at least one page and one output profile,
+and nothing is invented to fill them. `tests/convert.rs` checks that
+`mb_studio_render::model::validate` refuses every converted corpus file for
+exactly those two `minItems` and nothing else, and that it accepts the file
+once the test puts a placeholder page and profile in. E1-14 and E1-17 change
+that check as they fill each.
+
+## Running it
+
+```sh
+cargo run -p convert-v5 -- <input.mbs.json> -o <output.mbs.json> \
+    [--report <report.json>] [--converted-at <date-time>]
+cargo run -p convert-v5 -- <input-folder> -o <output-folder> [--converted-at <date-time>]
+```
+
+Given a folder, it converts every `*.mbs.json` file directly in it (not in
+subfolders), in byte order of their names, and writes `<name>.mbs.json` and
+`<name>.report.json` into the output folder, which it creates. A refused
+file is reported on stderr and the others are still converted. The exit
+status is 0 when every file converted, 1 when one was refused or could not be
+read or written, and 2 for a wrong command line, including an output that
+would overwrite the input. The command line is read with `std::env` alone;
+the tool adds no dependency.
+
+It runs offline and never reads the clock: `tests/no_clock.rs` fails when the
+source names one or the crate depends on a time crate, and `tests/cli.rs`
+runs the command twice, more than a second apart, under different time zones
+and locales, and compares every byte.
+
+## Reading a v5 file
+
+The file is read as the SDK reads it, with `mb_printer_core::Document::from_json`
+and `validate`. Before that, its `version` must be the number 5; otherwise it
+is refused with a message that names what it found: `version 4`, `version 6`
+(adding that its format is `makersbrain.studio` for a v6 document),
+`no version`, or a value that is not a number. A file that is not JSON, that
+mb-printer-core cannot read, or that its `validate` refuses is refused with
+its reason.
+
+The editor state, `extensions["makersbrain.editor:state"]`, is read as
+mb-studio's `decodeEditorMetadata` reads it: only a JSON object counts, and
+of it, for now, `id`, `createdAt` and `modifiedAt` when each is a string.
+E1-13 ports the rest of the decoder into `src/editor_state.rs`.
+
+## The header (H1 to H5)
+
+- `id`: the editor id when it matches the v6 id pattern
+  `^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`. Otherwise, or without one, `v5-`
+  followed by the first 32 hexadecimal digits, lower case, of the SHA-256 of
+  the file's bytes as read (35 characters, inside the pattern), with the
+  notice `document.id_derived`.
+- `title`: `name`, cut to its first 256 characters (code points, as the
+  schema's `maxLength` counts them), with `document.title_cut` when cut. A v5
+  name is never empty: `Document::validate` refuses that.
+- `createdAt` and `modifiedAt`: the editor's values when they are RFC 3339
+  date-times as the schema's `format: date-time` reads them
+  (`mb_studio_render::model::is_date_time`, the check `validate` itself
+  uses); otherwise the `--converted-at` time, with one
+  `document.time_assumed` per field. A file that needs a time is refused
+  when `--converted-at` is not given, and the message says so. The converter
+  never invents a time, as the editor does when it opens such a file. Of the
+  corpus, `product-label` and `sdk-v5-text` have no editor state.
+- `format: makersbrain.studio` and `version: 6`; no `display`, which means
+  millimetres, the unit the editor always shows.
+
+## The canonical form (H6)
+
+The document is serialised from the generated types into a
+`serde_json::Value` and written out by `src/canonical.rs`, which defines the
+form; E3's TypeScript writer must produce the same bytes. Keys are sorted by
+code point at every level (`serde_json`'s map is a `BTreeMap` while its
+`preserve_order` feature is off, which `tests/canonical.rs` checks), with a
+two-space indent, LF line ends, a final newline, and UTF-8 without escaping
+non-ASCII. That is `JSON.stringify(value, null, 2) + "\n"` over keys sorted by
+code point, including numbers: the floating-point numbers of path commands
+are written as ECMAScript writes them (`1`, not `1.0`; `0.000001`, not
+`1e-6`; `1e+21`), because `serde_json` writes `1.0`, `-0.0`, `1e-6` and
+`1e+16` where `JSON.stringify` does not. Its digits are `serde_json`'s (Ryu),
+which break ties to even as ECMAScript does; Rust's own float formatting
+rounds them up. A Node.js run over three million random numbers, the five
+valid v6 fixtures and the converted corpus found no byte that differs. The
+one difference left for E3: JavaScript's default sort compares UTF-16 code
+units, so E3 sorts keys with a code point comparison.
+
+The report is written in the same form.
+
+### Reading path numbers: a known issue for E1-13 and E1-14
+
+`serde_json` reads decimals without its `float_roundtrip` feature, which the
+workspace leaves off (see the root `Cargo.toml`), and then reads about one
+random 17-digit fraction in ten one unit in the last place away from the
+number JavaScript reads. Path command values reach the converter through
+`Document::from_json` and the editor state, so a converted path could carry
+a number whose shortest form differs from the file's in its last digit, and
+E3's writer, reading the same file in JavaScript, would write different
+bytes. E1-14 should read the path numbers from the file's text exactly, for
+example by parsing each number's digits with `str::parse::<f64>`, which is
+exact. E1-12 converts no path yet.
+
+## The report
+
+```json
+{
+  "notices": [
+    {
+      "code": "document.id_derived",
+      "message": "The file has no editor id; the id is v5-..., from the SHA-256 of the file's bytes."
+    },
+    {
+      "code": "group.empty_dropped",
+      "element": 4,
+      "message": "...",
+      "page": 0
+    }
+  ]
+}
+```
+
+`Report` and `Notice` in `src/report.rs` are the Rust type, with serde. Each
+notice has a stable `code` from Appendix C (`NoticeCode` lists all 17, each
+with its row), the index of the v6 `page` and of the `element` in the v5
+file's `elements` array, both left out for a notice about the whole document,
+and an English `message`. Notices are in document order: the document's
+first, then each page's own, then its elements' by index, and notices about
+the same place in the order the converter made them. A file with nothing to
+report has `{"notices": []}`.
+
+A message may quote a short value that the conversion changed or refused,
+such as an id or a time that does not fit v6, written as a JSON string and
+cut to 64 characters, because the person reviewing the conversion needs it
+to find and judge the change. It never quotes text, names, titles, field
+values or resource bytes; for those it gives counts and indices. The rule of
+`model::validate`'s errors, no document data at all, is for wire errors that
+leave the device; the report is written next to the converted file for the
+team reviewing its own files (D6), and the converter sends it nowhere.
 
 ## The v5 corpus
 
