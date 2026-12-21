@@ -13,6 +13,7 @@
 
 #![cfg(all(feature = "schema", not(target_arch = "wasm32")))]
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -73,6 +74,19 @@ fn the_hostile_documents_get_the_same_verdict() {
     }
 }
 
+/// The one difference known: `jsonschema` 0.33 parses date digits a pair
+/// or four at a time and takes any byte from `0` to `?` for a digit, so it
+/// reads `2:` as day 30. The checker follows RFC 3339 and refuses it. No
+/// mutation above writes such a date, so the comparisons need no exception.
+/// When a `jsonschema` release fixes this, the test fails and can go.
+#[test]
+fn jsonschema_0_33_reads_colon_as_a_digit() {
+    let mut document = read(&fixtures("valid")[0]);
+    document["createdAt"] = json!("2026-12-2:T10:00:00Z");
+    assert!(!check_schema(&document).is_empty());
+    assert!(conforms_with_jsonschema(&document));
+}
+
 /// Replacements tried at every node of a valid document: other types, the
 /// edges of the integer range, texts of awkward lengths and forms.
 fn replacements() -> Vec<Value> {
@@ -91,6 +105,28 @@ fn replacements() -> Vec<Value> {
         json!([]),
         json!({}),
     ]
+}
+
+/// Every `maxLength` of the schema, once each.
+fn max_lengths() -> Vec<usize> {
+    fn collect(value: &Value, out: &mut BTreeSet<usize>) {
+        match value {
+            Value::Object(members) => {
+                if let Some(length) = members.get("maxLength").and_then(Value::as_u64) {
+                    out.insert(usize::try_from(length).expect("a small length"));
+                }
+                members.values().for_each(|child| collect(child, out));
+            }
+            Value::Array(items) => items.iter().for_each(|child| collect(child, out)),
+            _ => {}
+        }
+    }
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("schema/studio-v6.schema.json");
+    let schema: Value = serde_json::from_slice(&fs::read(path).expect("the schema")).expect("JSON");
+    let mut lengths = BTreeSet::new();
+    collect(&schema, &mut lengths);
+    assert!(lengths.contains(&128) && lengths.contains(&256));
+    lengths.into_iter().collect()
 }
 
 /// Every pointer of `value`, the root excepted.
@@ -135,6 +171,7 @@ fn remove(document: &mut Value, pointer: &str) {
 #[test]
 fn mutations_of_the_valid_fixtures_get_the_same_verdict() {
     let replacements = replacements();
+    let lengths = max_lengths();
     let mut compared = 0;
     let mut refused = 0;
     let mut paths = fixtures("valid");
@@ -156,7 +193,35 @@ fn mutations_of_the_valid_fixtures_get_the_same_verdict() {
                     .expect("a pointer of the document") = replacement.clone();
                 variants.push((format!("set to {replacement}"), changed));
             }
-            if original.pointer(pointer).is_some_and(Value::is_object) {
+            let node = original
+                .pointer(pointer)
+                .expect("a pointer of the document");
+            let mut set = |change: String, replacement: Value| {
+                let mut changed = original.clone();
+                *changed.pointer_mut(pointer).unwrap() = replacement;
+                variants.push((change, changed));
+            };
+            // An array's first item twice, for `uniqueItems`.
+            if let Some(first) = node.as_array().and_then(|items| items.first()) {
+                set("set to its first item twice".into(), json!([first, first]));
+            }
+            // Texts of four-byte characters at and one past every
+            // `maxLength`, which count code points, not bytes or UTF-16
+            // units. The longest only where a story's text can be.
+            if node.is_string() {
+                for &length in &lengths {
+                    if length > 65_536 && !pointer.ends_with("/text") {
+                        continue;
+                    }
+                    for length in [length, length + 1] {
+                        set(
+                            format!("set to {length} code points of U+1F600"),
+                            json!("\u{1F600}".repeat(length)),
+                        );
+                    }
+                }
+            }
+            if node.is_object() {
                 let mut extended = original.clone();
                 extended.pointer_mut(pointer).unwrap()["zzUnknown"] = json!(1);
                 variants.push(("given zzUnknown".to_string(), extended));
