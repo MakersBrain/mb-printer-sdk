@@ -16,7 +16,8 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
   (`Container::Flat`) and a package's `document.json`
   (`Container::Package`). `model::parse_document_json` and
   `model::validate_value` are its two halves and `model::MAX_DOCUMENT_BYTES`
-  its 16 MiB cap, for the package reader to share. Errors are `ModelError`s
+  its 16 MiB cap; the `.mbs` contract's reference reader now reads and
+  validates `document.json` with them. Errors are `ModelError`s
   with a code such as `document.reference`, a fixed message and details
   limited to a page index and a field made of schema names and indices, so
   they never carry document data; at most 100 are returned, and hostile
