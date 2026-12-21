@@ -2,8 +2,8 @@
 //! Studio documents: the v6 document model now, the renderer later.
 //!
 //! The `model` module, behind the `model` feature (on by default), holds the
-//! types generated from `schema/studio-v6.schema.json`; their validation and
-//! the document limits follow. Later features add layout, templates, the scene,
+//! types generated from `schema/studio-v6.schema.json`, their validation and
+//! the document limits. Later features add layout, templates, the scene,
 //! the output backends, import, imposition and colour.
 //!
 //! This crate depends on no other crate of mb-printer-sdk, so phase 2 can move
