@@ -32,8 +32,8 @@ powers of 1,024; 500 MB is 500,000,000 bytes.
   (`meta-and-thumbnail-ignored.mbs`).
 - [fixtures/package/invalid/](../fixtures/package/invalid/): one package for
   each refusal, each the thermal label package with one change, named after
-  what it breaks. Every name and every byte a fixture adds contains
-  `USERDATA-7f3a`, which no error or notice may repeat.
+  what it breaks. The entry names and contents the fixtures invent contain
+  `USERDATA-7f3a`, and the test asserts that no error or notice repeats it.
 - `crates/mb-studio-render/tests/package_contract.rs` holds the reference
   reader (`tests/package_support/reader.rs`), which applies every rule below
   in the reading order below. It is the oracle: another reader conforms when,
