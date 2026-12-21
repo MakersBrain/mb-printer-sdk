@@ -5,6 +5,16 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 
 ## Unreleased
 
+- Add the v5 corpus that the one-time v5 to v6 converter will be tested on:
+  `tools/convert-v5/fixtures/v5/` holds eighteen v5 files, fourteen written by
+  mb-studio's editor to cover every field of `mb-label-v5.schema.json` and of
+  the editor state and the four known v5 files, each with the document the
+  editor reads back and the document it prints. `tools/convert-v5` is a new,
+  unpublished workspace crate, empty until the converter lands; its test
+  `tests/thermal_records.rs` records what today's renderer prints for each
+  file in `tools/convert-v5/fixtures/expected/` and fails when the output
+  changes. Nothing in the label formats, the published crates or the npm
+  package changes.
 - Add the `.mbs` package contract (`schema/studio-package.md`): the zip
   layout of a Studio v6 package, its limits, what a reader refuses with which
   `package.*` code, and what it ignores with a notice. Its fixtures are in
