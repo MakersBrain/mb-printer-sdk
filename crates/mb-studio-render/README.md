@@ -2,8 +2,10 @@
 # mb-studio-render
 
 The Studio document crate: the v6 document model now, the renderer later. The
-`model` feature, on by default, holds the types generated from the v6 schema,
-and will hold their validation and the document limits. A consumer that only
+`model` feature, on by default, holds the types generated from the v6 schema
+and `model::validate`, which accepts or refuses a document against the
+schema, the rules of `schema/studio-v6.md` and the document limits, with
+errors that carry no document data. A consumer that only
 validates documents builds with `default-features = false, features =
 ["model"]` and does not compile the renderer once it exists. Without `model`
 the crate has no dependencies.
@@ -27,6 +29,9 @@ does for the other unpublished crates. It depends on no other crate of this work
 this workspace depends on it. The names are recorded in
 `docs/studio-sdk-names.md`.
 
-It builds for native Rust and `wasm32-unknown-unknown`.
+It builds for native Rust and `wasm32-unknown-unknown`. On wasm32 the
+`model` feature turns on getrandom's `wasm_js` backend for jsonschema's
+hashing, so the module imports `crypto.getRandomValues` through
+wasm-bindgen.
 
 Licensed under AGPL-3.0-or-later; see `LICENSE` at the repository root.
