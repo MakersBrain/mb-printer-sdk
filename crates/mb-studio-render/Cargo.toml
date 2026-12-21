@@ -24,17 +24,37 @@ workspace = true
 [features]
 default = ["model"]
 # Document types, validation and limits of the v6 schema.
-model = ["dep:json-serde", "dep:regress", "dep:serde", "dep:serde_json"]
+model = [
+    "dep:base64",
+    "dep:json-serde",
+    "dep:regress",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:sha2",
+]
+# The jsonschema crate's verdict on a document, which the tests hold the
+# hand-written schema check of `validate` to. Native only: on wasm32 it adds
+# nothing, so the engine never carries jsonschema.
+schema = ["model", "dep:jsonschema"]
 
 # The crates the generated types in src/model/generated.rs name: serde for the
 # derives, serde_json for the values of `extensions`, regress for the string
 # patterns and json-serde to refuse `null` for optional fields, which the
-# schema never allows. Optional, so a build without `model` compiles none.
+# schema never allows. The validation adds base64 and sha2, which check a flat
+# file's resources; it checks the schema itself, with regress for its
+# patterns. All are optional, so a build without `model` compiles none.
 [dependencies]
+base64 = { version = "0.22", optional = true }
 json-serde = { version = "1.1.1", optional = true }
 regress = { version = "0.12.0", optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
+sha2 = { workspace = true, optional = true }
+
+# jsonschema, for feature `schema`, is never built for wasm32: there its ahash
+# would need getrandom's JavaScript source of randomness.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+jsonschema = { version = "0.33", default-features = false, optional = true }
 
 # mb-printer-core only for tests/catalogue.rs, which checks the printer models
 # and media presets of the fixtures against its catalogue (plan 3.2 allows a
@@ -43,7 +63,6 @@ serde_json = { workspace = true, optional = true }
 # manifest and lock file, so the archive never names mb-printer-core; `exclude`
 # above leaves out the test that would need it.
 [dev-dependencies]
-jsonschema = { version = "0.33", default-features = false }
 mb-printer-core = { path = "../mb-printer-core" }
 serde_json.workspace = true
 # The `.mbs` package contract test (tests/package_contract.rs) and the
@@ -54,3 +73,6 @@ crc32fast = "1"
 flate2 = "1"
 sha2.workspace = true
 zip = { version = "9.10", default-features = false }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+jsonschema = { version = "0.33", default-features = false }

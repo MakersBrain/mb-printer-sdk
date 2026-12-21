@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The v6 document model: the types generated from
-//! `schema/studio-v6.schema.json`, and later their validation and limits.
+//! `schema/studio-v6.schema.json`, and [`validate`], which accepts or refuses
+//! a document against the schema, the rules of `schema/studio-v6.md` and the
+//! [`DocumentLimits`].
 //!
 //! The types come from `tools/generate-types`, which writes `generated.rs`;
 //! CI fails when that file differs from what the schema generates. The
@@ -28,11 +30,12 @@
 //! Permille and most other bounded integers are plain `i64`. It does not
 //! check the rest of the schema (other ranges, other array lengths, unique
 //! items, the `if`/`then` rules of `OutputProfile`, the reserved `extensions`
-//! namespace, the `date-time` format) nor the rules of `studio-v6.md`: the
-//! validation of E1-05 runs the schema and those rules first. One difference
+//! namespace, the `date-time` format) nor the rules of `studio-v6.md`. So
+//! read documents with [`validate`], which runs the schema before
+//! deserialising and the rules after, not with serde alone. One difference
 //! goes the other way: an integer written with a zero fraction, such as
 //! `1000.0`, passes the schema but not serde. `JSON.stringify` and
-//! `serde_json` never write one.
+//! `serde_json` never write one, and [`validate`] reads it as the integer.
 
 // Generated code: rustfmt does not format it (the generator prints it with
 // prettyplease, so its layout does not depend on a local rustfmt), its items
@@ -45,4 +48,20 @@
 #[deny(dead_code)]
 mod generated;
 
+mod error;
+mod expression;
+#[cfg(all(feature = "schema", not(target_arch = "wasm32")))]
+mod reference;
+mod rules;
+mod schema;
+mod validate;
+
+pub use error::{ErrorCode, ErrorDetails, ModelError};
 pub use generated::{Element, Font, OutputProfile, Page, Resource, Story, StudioDocument, Swatch};
+#[cfg(all(feature = "schema", not(target_arch = "wasm32")))]
+pub use reference::conforms_with_jsonschema;
+pub use schema::check_schema;
+pub use validate::{
+    Container, DocumentLimits, MAX_DOCUMENT_BYTES, MAX_ERRORS, MAX_SAFE_INTEGER,
+    parse_document_json, validate, validate_value,
+};

@@ -25,14 +25,15 @@ Like the schema, this file moves to `mb-studio-sdk` in phase 2.
 
 Three checks run, in this order:
 
-- **Schema.** `studio-v6.schema.json`, run by `jsonschema` in
-  `crates/mb-studio-render/tests/schema.rs` and, from story E1-05, by
-  `mb_studio_render::model::validate` before anything else. It fixes the
-  shape: closed objects, required fields, enumerations, ranges and the three
-  `if`/`then` rules of the kind.
+- **Schema.** `studio-v6.schema.json`, checked by
+  `mb_studio_render::model::validate` before anything else (and by
+  `jsonschema` in the crate's tests). It fixes the shape: closed objects,
+  required fields, enumerations, ranges and the three `if`/`then` rules of
+  the kind.
 - **Rules.** The rules of [studio-v6.md](studio-v6.md#rules-beyond-json-schema),
   which `model::validate` checks after the schema (E1-05). Rule 10 leaves
-  printer models and media presets to the job.
+  printer models and media presets to the job; rule 11 checks printable
+  bounds, grid sizes and that a preset comes with a model.
 - **Job.** What the printer side checks when a job is prepared, from the
   catalogue and capabilities of mb-printer-core (plan 3.2: "the document owns
   the profile, the printer owns its meaning"). No v6 job exists yet: the job
@@ -71,14 +72,14 @@ The functions cited are `capabilities::by_id`
 | `marks.crop`, `marks.bleed` | booleans, default false | | nothing beyond the schema. A thermal output draws no marks |
 | `marks.registration` | `none`, `generic` or `silhouette`; default `none` | | nothing beyond the schema; a thermal output draws none (converted labels keep `generic`, which only SVG export drew) |
 | `imposition` | requires `sheet`; required for `label-sheet` | | |
-| `imposition.sheet` | exactly one of a preset, a grid or an explicit sheet | | `sheet::plan` normalises and validates the layout: slots inside the paper and not overlapping, at most 1,000 slots (`ProcessingLimits::max_sheet_slots`, `limits.rs:54`), while the schema allows a 200 × 200 grid and 1,000 explicit slots |
+| `imposition.sheet` | exactly one of a preset, a grid or an explicit sheet | rule 11: a grid has at most 1,000 slots (`document.sheet_slots`) | `sheet::plan` normalises and validates the layout: slots inside the paper and not overlapping, at most 1,000 slots (`ProcessingLimits::max_sheet_slots`, `limits.rs:54`), while the schema allows a 200 × 200 grid and 1,000 explicit slots |
 | `imposition.sheet.preset` | a string of 1 to 128 characters | | **nothing.** mb-printer-core has no sheet preset catalogue. mb-studio's is `packages/studio-editor/assets/sheet-layouts.json` (three presets today), and the fixture's `a4-4up-a6` is not one of them. The catalogue and its checker are for E6a and E7 to decide |
 | grid sheet: `kind`, `paperWidth`, `paperHeight`, `rows`, `columns`, `labelWidth`, `labelHeight`, `marginLeft`, `marginTop`, `gapX`, `gapY` | all required; lengths are positive or non-negative micrometres, rows and columns 1 to 200 | | `sheet::plan`: the grid fits the paper (`sheet.invalid_grid`, `sheet.slot_outside_paper`) |
 | explicit sheet: `kind`, `paperWidth`, `paperHeight`, `slots` (each `x`, `y`, `width`, `height`) | all required; 1 to 1,000 slots | | `sheet::plan`: slots inside the paper and not overlapping |
 | `imposition.firstSlot` | an integer of at least 0, default 0 | | `sheet::plan`: below the number of slots (`sheet.invalid_first_slot`) |
 | `imposition.fillOrder` | `row-major` or `column-major`, default `row-major` | | |
-| `media.preset` | a string of at most 128 characters | rule 10: not checked here | a preset id that `printer.model` can carry: `media::presets_for(&by_id(model))` lists them. See "Allowed values" |
-| `media.printableBounds` (`x`, `y`, `width`, `height`) | all required; `x` and `y` any micrometre value, sizes positive | | **nothing yet.** v5 refused bounds outside the media or with a negative origin (`Document::validate`, `crates/mb-printer-core/src/document.rs:519-529`); no v6 rule does, and a profile can cover pages of several sizes |
+| `media.preset` | a string of at most 128 characters | rule 10: the id is not checked here; rule 11: requires `printer.model` (`document.media_preset`) | a preset id that `printer.model` can carry: `media::presets_for(&by_id(model))` lists them. See "Allowed values" |
+| `media.printableBounds` (`x`, `y`, `width`, `height`) | all required; `x` and `y` any micrometre value, sizes positive | rule 11: `x` and `y` at least 0, and the bounds inside every page the profile outputs, as v5 refused bounds outside the media (`Document::validate`, `crates/mb-printer-core/src/document.rs:519-529`); `document.bounds` | |
 | `media.continuous.lengthMode` | `fixed` or `fit-content`, required | | |
 | `media.continuous.fixedLength` | positive micrometres | rule 6: present when `lengthMode` is `fixed` | the model's length limits: its `continuousMedia` in `printers.json`, which only the QL models state, or else its media height range. The editor checks them today (`continuousLimitsForPrinter` and `validateContinuousMedia`, `output/continuous-media.ts:42` and `:137`) |
 | `media.continuous.minLength`, `maxLength` | positive micrometres | rule 6: `minLength` at most `maxLength` | as `fixedLength` |

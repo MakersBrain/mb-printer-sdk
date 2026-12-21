@@ -15,16 +15,19 @@
 //! which must agree on every entry and every byte.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::OnceLock;
 
 use flate2::{Decompress, FlushDecompress, Status};
+use mb_studio_render::model::{
+    self, Container, DocumentLimits, parse_document_json, validate_value,
+};
 use serde_json::Value;
 
 use super::fixtures::{MIMETYPE, sha256_hex};
 
 pub const MAX_PACKAGE_BYTES: u64 = 500_000_000;
 pub const MAX_ENTRIES: u64 = 1_004;
-pub const MAX_DOCUMENT_BYTES: u64 = 16 * 1024 * 1024;
+/// P10's cap on `document.json`: the one `model::validate` applies.
+pub const MAX_DOCUMENT_BYTES: u64 = model::MAX_DOCUMENT_BYTES as u64;
 pub const MAX_RESOURCE_BYTES: u64 = 50 * 1024 * 1024;
 pub const MAX_TOTAL_UNCOMPRESSED: u64 = 500_000_000;
 pub const MAX_RATIO: u64 = 100;
@@ -631,76 +634,24 @@ fn read_entry(bytes: &[u8], entries: &[Entry], index: usize) -> Result<Vec<u8>, 
     Ok(data)
 }
 
-/// The largest integer a JSON number may hold, as in I-JSON (RFC 7493).
-const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
-
-/// P13: JSON as `document.json` and `meta.json` hold it. UTF-8 without a
-/// byte-order mark, decoded strictly; no lone surrogate; finite numbers; a
-/// member that appears twice keeps its last value (serde_json's map does
-/// that); a number without a fractional part is an integer, and integers
-/// stay within +-(2^53 - 1). `None` when the bytes break any of this.
+/// P13: JSON as `document.json` and `meta.json` hold it, read by
+/// `model::parse_document_json`: UTF-8 without a byte-order mark, decoded
+/// strictly; no lone surrogate; finite numbers; a member that appears twice
+/// keeps its last value; a number without a fractional part is an integer,
+/// and integers stay within plus or minus `model::MAX_SAFE_INTEGER`
+/// (2^53 - 1). `None` when the bytes break any of this.
 pub fn parse_json(bytes: &[u8]) -> Option<Value> {
-    if bytes.starts_with(b"\xEF\xBB\xBF") {
-        return None;
-    }
-    let text = std::str::from_utf8(bytes).ok()?;
-    // serde_json refuses lone surrogates and numbers out of the f64 range.
-    let mut value: Value = serde_json::from_str(text).ok()?;
-    normalise_numbers(&mut value).then_some(value)
-}
-
-fn normalise_numbers(value: &mut Value) -> bool {
-    match value {
-        Value::Array(items) => items.iter_mut().all(normalise_numbers),
-        Value::Object(members) => members.values_mut().all(normalise_numbers),
-        Value::Number(number) => {
-            let float = number.as_f64().expect("every JSON number has an f64 value");
-            if !float.is_finite() {
-                return false;
-            }
-            if let Some(integer) = number.as_i64() {
-                return integer.unsigned_abs() <= MAX_SAFE_INTEGER as u64;
-            }
-            if number.is_u64() {
-                return false; // above i64::MAX, so above 2^53 - 1
-            }
-            if float.fract() == 0.0 {
-                if float.abs() > MAX_SAFE_INTEGER {
-                    return false;
-                }
-                *value = Value::from(float as i64);
-            }
-            true
-        }
-        _ => true,
-    }
-}
-
-fn schema_validator() -> &'static jsonschema::Validator {
-    static VALIDATOR: OnceLock<jsonschema::Validator> = OnceLock::new();
-    VALIDATOR.get_or_init(|| {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/schema/studio-v6.schema.json");
-        let text = std::fs::read_to_string(path).expect("the v6 schema");
-        let schema: Value = serde_json::from_str(&text).expect("the v6 schema is JSON");
-        jsonschema::draft202012::options()
-            .should_validate_formats(true)
-            .build(&schema)
-            .expect("the v6 schema compiles")
-    })
+    parse_document_json(bytes).ok()
 }
 
 /// P13 and P14: `document.json` is a v6 document without `dataBase64`.
 ///
-/// Until E1-05 lands, this checks the JSON against the v6 schema with
-/// `jsonschema` 0.33, as `tests/schema.rs` does. E1-05 replaces the schema
-/// check with `model::validate(json, Container::Package, &DocumentLimits)`,
-/// which adds rules 1 to 9 of `schema/studio-v6.md`, and maps any failure to
-/// `package.document_invalid`. For a reader to agree with this one, E1-05
-/// must validate the value `parse_json` returns, not the raw text: duplicate
-/// members are resolved (last wins) and integral floats such as `6.0` are
-/// integers before the schema and the typed deserialisation see them. The
-/// `dataBase64` check stays in front of it, so the code of that refusal does
-/// not depend on the order of E1-05's checks.
+/// The `dataBase64` check comes first, on the value P13 reads, so the code
+/// of that refusal does not depend on the order of the validation's checks.
+/// Then the value is validated for a package by `model::validate_value` with
+/// `Container::Package`, which is `model::validate` after its parse: the
+/// document limits, the v6 schema, the model types and the rules of
+/// `schema/studio-v6.md`. Any of its errors is `package.document_invalid`.
 pub fn validate_document_json(bytes: &[u8]) -> Result<Value, Report> {
     let document = parse_json(bytes).ok_or(Report::new(Code::DocumentInvalid))?;
     if let Some(index) = document
@@ -714,9 +665,12 @@ pub fn validate_document_json(bytes: &[u8]) -> Result<Value, Report> {
     {
         return Err(Report::resource(Code::DataBase64, index));
     }
-    if !schema_validator().is_valid(&document) {
-        return Err(Report::new(Code::DocumentInvalid));
-    }
+    validate_value(
+        document.clone(),
+        Container::Package,
+        &DocumentLimits::default(),
+    )
+    .map_err(|_| Report::new(Code::DocumentInvalid))?;
     Ok(document)
 }
 
