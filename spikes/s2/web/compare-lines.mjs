@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Compares line breaks between sources: the three engines, Chromium (today's canvas) and the
 // SDK v5 emulation at 203 and 300 dpi. A frame agrees when every paragraph wraps at the same
-// characters. Usage: node compare-lines.mjs [show <set>]
+// characters. Usage: node compare-lines.mjs [wrapping | show <set>]; `wrapping` counts only the
+// frames that wrap (word-wrap, auto-height): no-wrap and shrink-to-fit frames agree trivially.
 import { readFileSync, existsSync } from 'node:fs';
 
 const dir = new URL('../data/', import.meta.url);
@@ -42,14 +43,17 @@ if (cmd === 'show') {
     for (const [s, lines] of Object.entries(all))
       console.log(`  ${s.padEnd(16)} ${lines[i].map(([a, b]) => chars.slice(a, b).join('').replace(/\u00AD/g, '~').replace(/\n/g, '/')).join(' | ')}`);
   });
-} else if (!cmd) {
-  const header = ['set', 'frames', ...sources.flatMap((a) => [])];
-  void header;
+} else if (!cmd || cmd === 'wrapping') {
+  const wraps = (f) => f.overflow === 'word-wrap' || f.overflow === 'auto-height';
   for (const set of sets) {
-    const frames = read(`frames-${set}.json`);
-    const all = Object.fromEntries(sources.map((s) => [s, load(s, set)]).filter(([, v]) => v));
+    const every = read(`frames-${set}.json`);
+    const keep = every.map((f) => cmd !== 'wrapping' || wraps(f));
+    const frames = every.filter((_, i) => keep[i]);
+    const all = Object.fromEntries(
+      sources.map((s) => [s, load(s, set)?.filter((_, i) => keep[i])]).filter(([, v]) => v),
+    );
     const keys = Object.keys(all);
-    console.log(`\n${set}: ${frames.length} frames, ${frames.filter((f) => f.overflow === 'word-wrap' || f.overflow === 'auto-height').length} wrapping`);
+    console.log(`\n${set}: ${frames.length} frames, ${frames.filter(wraps).length} wrapping`);
     console.log(`${''.padEnd(16)}${keys.map((k) => k.padStart(16)).join('')}`);
     for (const a of keys) {
       const row = keys.map((b) => {

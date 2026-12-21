@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Browser timings for one engine build. Driven by run.mjs through window.s2.
 //
-// Draw modes: "svg" puts every character at the engine's x in SVG <text>; "canvas" draws each
-// frame on its own 2D canvas with one fillText per glyph cluster.
+// Draw modes: "svg" is one SVG for the whole page with every character at the engine's x;
+// "svgframe" is one SVG per frame, every character at the engine's x; "svgpiece" is one SVG per
+// frame with one <text> per line piece at the engine's first x (word-spacing on justified lines);
+// "canvas" draws each frame on its own 2D canvas with one fillText per glyph cluster.
 //
 // "toPaint" times run from the start of the work, which begins right after an animation frame
 // callback, to a message posted then, which runs after that frame's style, layout and paint:
@@ -68,7 +70,7 @@ window.s2 = {
   draw(i, frame, laid) {
     if (this.mode === 'svg' || this.mode === 'svgframe' || this.mode === 'svgpiece') {
       this.slots[i].innerHTML = frameSvg(frame, laid, this.mode === 'svgpiece');
-      return this.slots[i].getBBox();
+      return;
     }
     frameCanvas(this.slots[i], frame, laid, PX_PER_MM);
   },
@@ -117,6 +119,10 @@ window.s2 = {
     const laid = e.layout(this.doc);
     for (let i = 0; i < this.doc.length; i++) this.draw(i, this.doc[i], laid[i]);
     const slot = 77;
+    // The edited frame is on screen, so its repaint and raster are part of the time.
+    (this.slots[slot].canvas ?? this.slots[slot]).scrollIntoView({ block: 'center', inline: 'center' });
+    await nextFrame();
+    await nextFrame();
     const layoutT = [], drawT = [], paintT = [];
     for (let r = 0; r < rounds; r++) {
       for (const state of this.keys) {
@@ -135,6 +141,67 @@ window.s2 = {
     return summary({ keyLayout: layoutT, keyDraw: drawT, keyToPaint: paintT });
   },
 };
+
+/**
+ * The 200 frames with every word moved one place along within its run: a record switch in a
+ * template, where every frame's text changes and must be laid out and drawn again.
+ */
+function otherRecord(doc) {
+  const rotate = (t) => t.split('\n').map((p) => { const w = p.split(' '); return w.length > 1 ? [...w.slice(1), w[0]].join(' ') : p; }).join('\n');
+  return doc.map((f) => {
+    if (!f.runs?.length) return { ...f, text: rotate(f.text) };
+    const runs = f.runs.map((r) => ({ ...r, text: rotate(r.text) }));
+    return { ...f, runs, text: runs.map((r) => r.text).join('') };
+  });
+}
+
+Object.assign(window.s2, {
+  /** Switching records: lay out and draw all 200 frames with new text, to paint. */
+  async recordSwitch(n) {
+    const e = await WasmEngine.instantiate(this.module, this.fonts);
+    const docs = [this.doc, otherRecord(this.doc)];
+    let laid = e.layout(this.doc);
+    for (let i = 0; i < this.doc.length; i++) this.draw(i, this.doc[i], laid[i]);
+    const layoutT = [], paintT = [];
+    for (let k = 1; k <= n; k++) {
+      const d = docs[k % 2];
+      await nextFrame();
+      const t0 = now();
+      laid = e.layout(d);
+      const t1 = now();
+      for (let i = 0; i < d.length; i++) this.draw(i, d[i], laid[i]);
+      const t2 = await afterRender();
+      layoutT.push(t1 - t0);
+      paintT.push(t2 - t0);
+    }
+    return summary({ switchLayout200: layoutT, switchToPaint: paintT });
+  },
+  /**
+   * Opening a page, frames in view first: a fresh instance lays out and draws only the frames
+   * that intersect the viewport, to paint; the rest would follow in idle time or a worker.
+   */
+  async visibleFirst(n) {
+    window.scrollTo(0, 0);
+    const vw = innerWidth, vh = innerHeight;
+    const seen = this.doc
+      .map((f, i) => [f, i])
+      .filter(([f, i]) => {
+        const [x, y] = place(i).map((v) => v * PX_PER_MM);
+        return x < vw && y < vh && x + (f.width / 1000) * PX_PER_MM > 0 && y + (f.height / 1000) * PX_PER_MM > 0;
+      });
+    const t = [];
+    for (let k = 0; k < n; k++) {
+      for (const s of this.slots) if (s.innerHTML !== undefined) s.innerHTML = ''; else s.clearRect(0, 0, s.canvas.width, s.canvas.height);
+      await nextFrame();
+      const t0 = now();
+      const e = await WasmEngine.instantiate(this.module, this.fonts);
+      const laid = e.layout(seen.map(([f]) => f));
+      seen.forEach(([f, i], k2) => this.draw(i, f, laid[k2]));
+      t.push((await afterRender()) - t0);
+    }
+    return { visibleFrames: seen.length, ...summary({ visibleToPaint: t }) };
+  },
+});
 
 function summary(obj) {
   const out = {};

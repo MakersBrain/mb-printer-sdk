@@ -1,0 +1,12 @@
+parley fixtures: 7/7 frames with the same lines and scale; max line width difference 0.000 um
+parley stress: 13/13 frames with the same lines and scale; max line width difference 0.000 um
+parley 200: 200/200 frames with the same lines and scale; max line width difference 0.000 um
+parley keystroke: 30/30 frames with the same lines and scale; max line width difference 0.000 um
+rb fixtures: 7/7 frames with the same lines and scale; max line width difference 0.000 um
+rb stress: 13/13 frames with the same lines and scale; max line width difference 0.000 um
+rb 200: 200/200 frames with the same lines and scale; max line width difference 0.000 um
+rb keystroke: 30/30 frames with the same lines and scale; max line width difference 0.000 um
+cosmic fixtures: 7/7 frames with the same lines and scale; max line width difference 0.000 um
+cosmic stress: 13/13 frames with the same lines and scale; max line width difference 0.000 um
+cosmic 200: 200/200 frames with the same lines and scale; max line width difference 0.000 um
+cosmic keystroke: 30/30 frames with the same lines and scale; max line width difference 0.000 um

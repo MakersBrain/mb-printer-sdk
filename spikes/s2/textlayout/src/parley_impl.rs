@@ -190,8 +190,12 @@ impl Engine for ParleyEngine {
                     }
                 }
                 // Parley breaks after a soft hyphen but draws no hyphen; CSS (hyphens: manual)
-                // shows one. Add it here. The breaker did not count its width, so a line can
-                // overrun by one hyphen, and centred or right-aligned lines are not re-aligned.
+                // shows one. Add it here. Spike workaround with known defects, not a fix: the
+                // breaker did not count the hyphen's width, so a line can overrun the box by one
+                // hyphen (right-aligned lines always do); centred and right-aligned lines are not
+                // re-aligned; on a justified line the hyphen sits at the line's natural end, not
+                // at the box edge; and a face without U+2010 gets glyph 0. The real fix belongs
+                // in parley's line breaker, which must measure the hyphen when it breaks.
                 let mut width = m.advance - m.hanging_advance;
                 let line_text = &ptext[range.clone()];
                 if wrap && line_text.trim_end_matches(' ').ends_with('\u{00AD}') {

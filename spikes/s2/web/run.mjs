@@ -47,9 +47,10 @@ try {
     const { p, context } = await page();
     await p.evaluate(() => window.s2c.setup());
     const out = {};
-    for (const engine of ['rb', 'parley', 'cosmic'])
-      for (const set of ['fixtures', 'stress', '200'])
-        out[`${engine}/${set}`] = await p.evaluate(([e, f]) => window.s2c.drift(`/wasm/${e}.wasm`, f), [engine, `frames-${set}.json`]);
+    for (const engine of ['parley', 'rb', 'cosmic'])
+      for (const set of ['fixtures', 'stress', '200', 'keystroke'])
+        for (const zoom of [1, 4])
+          out[`${engine}/${set}/${zoom * 100}%`] = await p.evaluate(([e, f, z]) => window.s2c.drift(`/wasm/${e}.wasm`, f, z), [engine, `frames-${set}.json`, zoom]);
     writeFileSync('../data/drift.json', JSON.stringify(out, null, 1));
     console.log(JSON.stringify(out, null, 1));
     await context.close();
@@ -73,12 +74,14 @@ try {
           const cold = await p.evaluate(() => window.s2.cold(20));
           const warm = await p.evaluate(() => window.s2.warm(20));
           const keys = await p.evaluate(() => window.s2.keystrokes(2));
-          r = { ...setup, ...cold, ...warm, ...keys };
+          const sw = await p.evaluate(() => window.s2.recordSwitch(20));
+          const vis = await p.evaluate(() => window.s2.visibleFirst(20));
+          r = { ...setup, ...cold, ...warm, ...keys, ...sw, ...vis };
         }
         const row = { rate, engine, drawMode, loadBefore: before, loadAfter: load(), ...r };
         results.push(row);
         console.log(
-          `x${rate} ${spec.padEnd(14)} cold200 ${f(r, 'layout200')} warm200 ${f(r, 'layout200warm')} draw200 ${f(r, 'draw200')} cold->paint ${f(r, 'layoutDraw200ToPaint')} | key ${f(r, 'keyLayout')} draw ${f(r, 'keyDraw')} ->paint ${f(r, 'keyToPaint')} | html ${f(r, 'htmlCold200ToPaint')} key ${f(r, 'htmlKeyToPaint')} | inst ${f(r, 'instantiateAndFonts')} | load ${before} -> ${row.loadAfter}`,
+          `x${rate} ${spec.padEnd(14)} cold200 ${f(r, 'layout200')} warm200 ${f(r, 'layout200warm')} draw200 ${f(r, 'draw200')} cold->paint ${f(r, 'layoutDraw200ToPaint')} | key ${f(r, 'keyLayout')} draw ${f(r, 'keyDraw')} ->paint ${f(r, 'keyToPaint')} | switch ${f(r, 'switchLayout200')} ->paint ${f(r, 'switchToPaint')} | view(${r.visibleFrames ?? '-'}) ->paint ${f(r, 'visibleToPaint')} | html ${f(r, 'htmlCold200ToPaint')} key ${f(r, 'htmlKeyToPaint')} | inst ${f(r, 'instantiateAndFonts')} | load ${before} -> ${row.loadAfter}`,
         );
         await context.close();
       }

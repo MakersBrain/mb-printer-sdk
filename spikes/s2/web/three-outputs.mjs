@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The three-output check. For a demo page laid out once by an engine:
-//   node three-outputs.mjs canvas <engine> <demo>   screenshot of the SVG canvas at 203 dpi
-//   node three-outputs.mjs compare <engine> <demo>  pixel agreement of canvas, PDF and thermal
+//   node three-outputs.mjs canvas <engine> <demo> [piece|exact]   screenshot of the SVG canvas at 203 dpi
+//   node three-outputs.mjs compare <engine> <demo> [piece|exact]  pixel agreement of canvas, PDF and thermal
 //                                                   rasters, an overlay PNG, and the PDF's text
 //                                                   lines (pdftotext -bbox-layout) against the
 //                                                   engine's lines
@@ -9,7 +9,9 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { inflateSync, deflateSync } from 'node:zlib';
 
-const [cmd, engine, demo] = process.argv.slice(2);
+// mode: piece (default; one <text> per line piece at the engine's first x, the recommended
+// drawing) or exact (every character at the engine's x).
+const [cmd, engine, demo, mode = 'piece'] = process.argv.slice(2);
 const out = (f) => new URL(`../out/${f}`, import.meta.url);
 const data = (f) => new URL(`../data/${f}`, import.meta.url);
 const DPI = 203;
@@ -25,7 +27,7 @@ if (cmd === 'canvas') {
   await page.goto(`http://127.0.0.1:${port}/web/index.html`);
   await page.waitForFunction(() => window.s2c);
   await page.evaluate(
-    async ([engine, demo]) => {
+    async ([engine, demo, mode]) => {
       const m = await import('/web/engine.js');
       const fonts = await m.fontBytes();
       await m.registerBrowserFonts(fonts);
@@ -34,17 +36,17 @@ if (cmd === 'canvas') {
       const laid = e.layout(frames);
       const pw = frames[0].pageWidth / 1000, ph = frames[0].pageHeight / 1000;
       document.body.innerHTML = `<svg id="page" viewBox="0 0 ${pw} ${ph}" font-family="${m.FAMILY}" style="display:block;background:#fff;width:${pw * m.PX_PER_MM}px;height:${ph * m.PX_PER_MM}px">${frames
-        .map((f, i) => `<g transform="translate(${f.x / 1000} ${f.y / 1000})">${m.frameSvg(f, laid[i])}</g>`)
+        .map((f, i) => `<g transform="translate(${f.x / 1000} ${f.y / 1000})">${m.frameSvg(f, laid[i], mode === 'piece')}</g>`)
         .join('')}</svg><style>svg text{white-space:pre}</style>`;
       await document.fonts.ready;
     },
-    [engine, demo],
+    [engine, demo, mode],
   );
-  await page.locator('#page').screenshot({ path: out(`demo-${demo}-${engine}-canvas-203.png`).pathname });
+  await page.locator('#page').screenshot({ path: out(`demo-${demo}-${engine}-canvas-${mode}-203.png`).pathname });
   await browser.close();
   server.close();
 } else if (cmd === 'compare') {
-  const canvas = readPng(out(`demo-${demo}-${engine}-canvas-203.png`));
+  const canvas = readPng(out(`demo-${demo}-${engine}-canvas-${mode}-203.png`));
   const thermal = readPng(out(`demo-${demo}-${engine}-203.png`));
   const pdf = readPgm(out(`demo-${demo}-${engine}-pdf-203.pgm`));
   const w = Math.min(canvas.w, thermal.w, pdf.w), h = Math.min(canvas.h, thermal.h, pdf.h);
@@ -85,7 +87,7 @@ if (cmd === 'canvas') {
     rgb[i * 3 + 2] = all ? 0 : c ? 220 : 255;
     if (!all && c + p + t >= 2) rgb.fill(150, i * 3, i * 3 + 3);
   }
-  writeFileSync(out(`demo-${demo}-${engine}-overlay.png`), writePng(w, h, rgb));
+  writeFileSync(out(`demo-${demo}-${engine}-${mode}-overlay.png`), writePng(w, h, rgb));
   // PDF text lines against the engine's lines.
   const frames = JSON.parse(readFileSync(data(`demo-${demo}.json`), 'utf8'));
   const lines = JSON.parse(readFileSync(out(`demo-${demo}-${engine}-lines.json`), 'utf8'));

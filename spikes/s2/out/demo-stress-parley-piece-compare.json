@@ -1,0 +1,90 @@
+{
+ "size": [
+  1119,
+  1778
+ ],
+ "sizes": {
+  "canvas": [
+   1121,
+   1780
+  ],
+  "pdf": [
+   1119,
+   1779
+  ],
+  "thermal": [
+   1119,
+   1778
+  ]
+ },
+ "canvas->pdf": {
+  "ink": 95699,
+  "matched": 0.9985475292322804
+ },
+ "pdf->canvas": {
+  "ink": 94644,
+  "matched": 0.9988271839736275
+ },
+ "canvas->thermal": {
+  "ink": 95699,
+  "matched": 0.998453484362428
+ },
+ "thermal->canvas": {
+  "ink": 94922,
+  "matched": 0.9986831293061672
+ },
+ "pdf->thermal": {
+  "ink": 94644,
+  "matched": 1
+ },
+ "thermal->pdf": {
+  "ink": 94922,
+  "matched": 1
+ },
+ "pdfText": {
+  "engineLines": 63,
+  "pdfLinesIdentical": 53,
+  "diffs": [
+   {
+    "expected": "fivesix",
+    "pdf": "five"
+   },
+   {
+    "expected": "Centre,openandpullyour",
+    "pdf": "six"
+   },
+   {
+    "expected": "firstcylinders.Clay,glazes",
+    "pdf": "Centre,openandpullyour"
+   },
+   {
+    "expected": "andfiringareincluded.",
+    "pdf": "firstcylinders.Clay,glazes"
+   },
+   {
+    "expected": "Bringclothesthatcanget",
+    "pdf": "andfiringareincluded."
+   },
+   {
+    "expected": "muddy.",
+    "pdf": "Bringclothesthatcanget"
+   },
+   {
+    "expected": "Centredtext",
+    "pdf": "muddy."
+   },
+   {
+    "expected": "over",
+    "pdf": "Centredtext"
+   },
+   {
+    "expected": "severalshort",
+    "pdf": "over"
+   },
+   {
+    "expected": "lines",
+    "pdf": "severalshort"
+   }
+  ]
+ }
+}

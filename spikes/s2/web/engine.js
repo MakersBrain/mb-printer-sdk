@@ -101,6 +101,27 @@ function clusters(frame, laid, chars, from, to, lineEnd = to) {
   return out;
 }
 
+/** Paragraph number of every line: lines split at line feeds into paragraphs. */
+function lineParagraphs(laid, chars) {
+  let para = 0, at = 0;
+  return laid.lines.map((line) => {
+    for (; at < line.start; at++) if (chars[at] === '\n') para++;
+    return para;
+  });
+}
+
+/**
+ * Lines the engine justified: in a justified paragraph, every line but the paragraph's last.
+ * Alignment is per paragraph (v6 paragraphs[i], else the story default).
+ */
+export function justifiedLines(frame, laid, chars = [...frame.text]) {
+  const paras = lineParagraphs(laid, chars);
+  return laid.lines.map((_, i) => {
+    const align = frame.paragraphs?.[paras[i]]?.align ?? frame.defaults.align ?? 'left';
+    return align === 'justify' && i + 1 < laid.lines.length && paras[i + 1] === paras[i];
+  });
+}
+
 /** Pieces of one line that share a run: [run, glyph from, glyph to]. */
 function linePieces(laid, line) {
   const out = [];
@@ -123,14 +144,15 @@ function linePieces(laid, line) {
  */
 export function frameSvg(frame, laid, piecesOnly = false) {
   const chars = [...frame.text];
+  const justified = justifiedLines(frame, laid, chars);
   let out = '';
-  for (const line of laid.lines) {
-    // Pieces only: the browser spaces each piece itself; a justified line gets the engine's
-    // extra space back through word-spacing.
+  for (const [li, line] of laid.lines.entries()) {
+    // Pieces only: the browser spaces each piece itself from the engine's first x. On a line the
+    // engine justified (alignment is per paragraph), word-spacing gives every space the share of
+    // the box the engine added: the box width less the line's natural width, over its spaces.
     let ws = '';
-    if (piecesOnly && (frame.defaults.align ?? 'left') === 'justify' && line !== laid.lines[laid.lines.length - 1]) {
-      const text = chars.slice(line.start, line.end).join('').replace(/ +$/, '');
-      const spaces = (text.match(/ /g) ?? []).length;
+    if (piecesOnly && justified[li]) {
+      const spaces = (chars.slice(line.start, line.end).join('').replace(/\s+$/, '').match(/ /g) ?? []).length;
       if (spaces) ws = ` word-spacing="${mm((frame.width - line.width) / spaces)}"`;
     }
     for (const [run, g, h] of linePieces(laid, line)) {
@@ -139,9 +161,9 @@ export function frameSvg(frame, laid, piecesOnly = false) {
       const s = runStyle(frame, run);
       const r = frame.runs?.[run] ?? {};
       const ls = r.letterSpacing ?? frame.defaults.letterSpacing ?? 0;
-      const xs = piecesOnly ? mm(first.x) + (ls ? `" letter-spacing="${mm(ls)}` : '') + (ws ? `"${ws.slice(0, -1)}` : '') : cs.flatMap((c) => c.xs.map(mm)).join(' ');
+      const xs = piecesOnly ? mm(first.x) + (ls ? `" letter-spacing="${mm(ls)}` : '') : cs.flatMap((c) => c.xs.map(mm)).join(' ');
       const text = cs.map((c) => c.text).join('');
-      out += `<text data-run="${run}" x="${xs}" y="${mm(first.y)}" font-size="${mm(first.size)}" font-weight="${first.font === 1 ? 700 : 400}"${s.italic ? ' font-style="italic"' : ''}${s.underline ? ' text-decoration="underline"' : ''}>${esc(text)}</text>`;
+      out += `<text data-run="${run}"${ws} x="${xs}" y="${mm(first.y)}" font-size="${mm(first.size)}" font-weight="${first.font === 1 ? 700 : 400}"${s.italic ? ' font-style="italic"' : ''}${s.underline ? ' text-decoration="underline"' : ''}>${esc(text)}</text>`;
     }
   }
   return out;

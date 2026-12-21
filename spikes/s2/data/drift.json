@@ -1,65 +1,266 @@
 {
- "rb/fixtures": {
-  "pieces": 8,
-  "meanDriftPx": 0.11382816344869591,
-  "maxDriftPx": 0.23305842842919988,
-  "worstAt": "label-thermal:title: Stoneware, 350 ml",
+ "parley/fixtures/100%": {
+  "zoom": 1,
+  "pieces": 13,
+  "chars": 252,
+  "meanPieceDriftPx": 0.1510033115009841,
+  "p95PieceDriftPx": 0.501825710512861,
+  "maxDriftPx": 0.501825710512861,
+  "worstAt": "leaflet-a5:body: Centre, open and pull your first cylinde",
+  "piecesOver1Px": 0,
   "exactPathMaxErrorPx": 0.000043137918288692845
  },
- "rb/stress": {
-  "pieces": 60,
-  "meanDriftPx": 0.09406140785629384,
-  "maxDriftPx": 0.16300054595419597,
-  "worstAt": "french: 12,50 € » : l’œuvre ",
+ "parley/fixtures/400%": {
+  "zoom": 4,
+  "pieces": 13,
+  "chars": 252,
+  "meanPieceDriftPx": 0.080749054787844,
+  "p95PieceDriftPx": 0.22200295275849194,
+  "maxDriftPx": 0.22200295275849194,
+  "worstAt": "price-tags-batch:price: {{priceLabel}}",
+  "piecesOver1Px": 0,
+  "exactPathMaxErrorPx": 0.00017255167315477138
+ },
+ "parley/stress/100%": {
+  "zoom": 1,
+  "pieces": 65,
+  "chars": 729,
+  "meanPieceDriftPx": 0.10112736281221098,
+  "p95PieceDriftPx": 0.1911759504205741,
+  "maxDriftPx": 0.22503679410947589,
+  "worstAt": "justify: Centre, open and pull your ",
+  "piecesOver1Px": 0,
   "exactPathMaxErrorPx": 0.00001937746063745597
  },
- "rb/200": {
-  "pieces": 648,
-  "meanDriftPx": 0.19915789021761707,
-  "maxDriftPx": 6.951666077223317,
-  "worstAt": "body-47: and inventory to céramique efficient eff",
-  "exactPathMaxErrorPx": 0.000043137918288692845
+ "parley/stress/400%": {
+  "zoom": 4,
+  "pieces": 65,
+  "chars": 729,
+  "meanPieceDriftPx": 0.03436725751893121,
+  "p95PieceDriftPx": 0.051412093996623665,
+  "maxDriftPx": 0.05959215059130782,
+  "worstAt": "justify: Centre, open and pull your ",
+  "piecesOver1Px": 0,
+  "exactPathMaxErrorPx": 0.00007750984254982387
  },
- "parley/fixtures": {
-  "pieces": 8,
-  "meanDriftPx": 0.11382816344869591,
-  "maxDriftPx": 0.23305842842919988,
-  "worstAt": "label-thermal:title: Stoneware, 350 ml",
-  "exactPathMaxErrorPx": 0.000043137918288692845
- },
- "parley/stress": {
-  "pieces": 60,
-  "meanDriftPx": 0.09406140785629384,
-  "maxDriftPx": 0.16300054595419597,
-  "worstAt": "french: 12,50 € » : l’œuvre ",
-  "exactPathMaxErrorPx": 0.00001937746063745597
- },
- "parley/200": {
-  "pieces": 648,
-  "meanDriftPx": 0.1654267130393311,
+ "parley/200/100%": {
+  "zoom": 1,
+  "pieces": 1103,
+  "chars": 30176,
+  "meanPieceDriftPx": 0.19018846996130515,
+  "p95PieceDriftPx": 0.5118793830031232,
   "maxDriftPx": 0.8795775406108194,
   "worstAt": "body-87: morning of to in your céramique workshop",
+  "piecesOver1Px": 0,
   "exactPathMaxErrorPx": 0.000043137918288692845
  },
- "cosmic/fixtures": {
-  "pieces": 8,
-  "meanDriftPx": 0.11382816344869591,
-  "maxDriftPx": 0.23305842842919988,
-  "worstAt": "label-thermal:title: Stoneware, 350 ml",
+ "parley/200/400%": {
+  "zoom": 4,
+  "pieces": 1103,
+  "chars": 30176,
+  "meanPieceDriftPx": 0.18234987401809946,
+  "p95PieceDriftPx": 0.4672514763834378,
+  "maxDriftPx": 0.8354665969586954,
+  "worstAt": "body-158: Office fluffy glossy naïve open piñata c",
+  "piecesOver1Px": 0,
+  "exactPathMaxErrorPx": 0.00017255167315477138
+ },
+ "parley/keystroke/100%": {
+  "zoom": 1,
+  "pieces": 505,
+  "chars": 19308,
+  "meanPieceDriftPx": 0.25738216460823854,
+  "p95PieceDriftPx": 0.3574758550731607,
+  "maxDriftPx": 0.3574758550731607,
+  "worstAt": "keystroke: leaflet and tournage firing pull fluffy ",
+  "piecesOver1Px": 0,
   "exactPathMaxErrorPx": 0.000043137918288692845
  },
- "cosmic/stress": {
-  "pieces": 61,
-  "meanDriftPx": 0.10368396448445923,
-  "maxDriftPx": 0.568400552110581,
-  "worstAt": "french: où êtes-vous ? Où",
+ "parley/keystroke/400%": {
+  "zoom": 4,
+  "pieces": 505,
+  "chars": 19308,
+  "meanPieceDriftPx": 0.30483083291468244,
+  "p95PieceDriftPx": 0.45065237451332174,
+  "maxDriftPx": 0.45065237451332174,
+  "worstAt": "keystroke: leaflet and tournage firing pull fluffy ",
+  "piecesOver1Px": 0,
+  "exactPathMaxErrorPx": 0.00017255167315477138
+ },
+ "rb/fixtures/100%": {
+  "zoom": 1,
+  "pieces": 13,
+  "chars": 252,
+  "meanPieceDriftPx": 0.1510033115009841,
+  "p95PieceDriftPx": 0.501825710512861,
+  "maxDriftPx": 0.501825710512861,
+  "worstAt": "leaflet-a5:body: Centre, open and pull your first cylinde",
+  "piecesOver1Px": 0,
+  "exactPathMaxErrorPx": 0.000043137918288692845
+ },
+ "rb/fixtures/400%": {
+  "zoom": 4,
+  "pieces": 13,
+  "chars": 252,
+  "meanPieceDriftPx": 0.080749054787844,
+  "p95PieceDriftPx": 0.22200295275849194,
+  "maxDriftPx": 0.22200295275849194,
+  "worstAt": "price-tags-batch:price: {{priceLabel}}",
+  "piecesOver1Px": 0,
+  "exactPathMaxErrorPx": 0.00017255167315477138
+ },
+ "rb/stress/100%": {
+  "zoom": 1,
+  "pieces": 65,
+  "chars": 735,
+  "meanPieceDriftPx": 0.24664739594963342,
+  "p95PieceDriftPx": 0.2168275559818965,
+  "maxDriftPx": 4.956997397173778,
+  "worstAt": "soft-hyphens: commu­ni­ca­tion ",
+  "piecesOver1Px": 2,
   "exactPathMaxErrorPx": 0.00001937746063745597
  },
- "cosmic/200": {
-  "pieces": 648,
-  "meanDriftPx": 0.1940553368263018,
-  "maxDriftPx": 6.951666077223317,
+ "rb/stress/400%": {
+  "zoom": 4,
+  "pieces": 65,
+  "chars": 735,
+  "meanPieceDriftPx": 0.6409566268950785,
+  "p95PieceDriftPx": 0.05537847564040249,
+  "maxDriftPx": 20.10919345188743,
+  "worstAt": "soft-hyphens: commu­ni­ca­tion ",
+  "piecesOver1Px": 2,
+  "exactPathMaxErrorPx": 0.00007750984254982387
+ },
+ "rb/200/100%": {
+  "zoom": 1,
+  "pieces": 1104,
+  "chars": 30174,
+  "meanPieceDriftPx": 0.24105159581871205,
+  "p95PieceDriftPx": 0.5539810685350994,
+  "maxDriftPx": 6.973909095186184,
   "worstAt": "body-47: and inventory to céramique efficient eff",
+  "piecesOver1Px": 24,
   "exactPathMaxErrorPx": 0.000043137918288692845
+ },
+ "rb/200/400%": {
+  "zoom": 4,
+  "pieces": 1104,
+  "chars": 30174,
+  "meanPieceDriftPx": 0.4136074694506604,
+  "p95PieceDriftPx": 0.5797865403612449,
+  "maxDriftPx": 28.676732591383935,
+  "worstAt": "body-47: and inventory to céramique efficient eff",
+  "piecesOver1Px": 25,
+  "exactPathMaxErrorPx": 0.00017255167315477138
+ },
+ "rb/keystroke/100%": {
+  "zoom": 1,
+  "pieces": 505,
+  "chars": 19308,
+  "meanPieceDriftPx": 0.25738216460823854,
+  "p95PieceDriftPx": 0.3574758550731607,
+  "maxDriftPx": 0.3574758550731607,
+  "worstAt": "keystroke: leaflet and tournage firing pull fluffy ",
+  "piecesOver1Px": 0,
+  "exactPathMaxErrorPx": 0.000043137918288692845
+ },
+ "rb/keystroke/400%": {
+  "zoom": 4,
+  "pieces": 505,
+  "chars": 19308,
+  "meanPieceDriftPx": 0.30483083291468244,
+  "p95PieceDriftPx": 0.45065237451332174,
+  "maxDriftPx": 0.45065237451332174,
+  "worstAt": "keystroke: leaflet and tournage firing pull fluffy ",
+  "piecesOver1Px": 0,
+  "exactPathMaxErrorPx": 0.00017255167315477138
+ },
+ "cosmic/fixtures/100%": {
+  "zoom": 1,
+  "pieces": 13,
+  "chars": 252,
+  "meanPieceDriftPx": 0.39376057154512967,
+  "p95PieceDriftPx": 3.6576700910867537,
+  "maxDriftPx": 3.6576700910867537,
+  "worstAt": "leaflet-a5:body: Centre, open and pull your first cylinde",
+  "piecesOver1Px": 1,
+  "exactPathMaxErrorPx": 0.000043137918288692845
+ },
+ "cosmic/fixtures/400%": {
+  "zoom": 4,
+  "pieces": 13,
+  "chars": 252,
+  "meanPieceDriftPx": 1.054191405079537,
+  "p95PieceDriftPx": 12.834112943065838,
+  "maxDriftPx": 12.834112943065838,
+  "worstAt": "leaflet-a5:body: Centre, open and pull your first cylinde",
+  "piecesOver1Px": 1,
+  "exactPathMaxErrorPx": 0.00017255167315477138
+ },
+ "cosmic/stress/100%": {
+  "zoom": 1,
+  "pieces": 66,
+  "chars": 727,
+  "meanPieceDriftPx": 1.4907577281083102,
+  "p95PieceDriftPx": 13.90262049413654,
+  "maxDriftPx": 42.59211637292211,
+  "worstAt": "justify: and firing are included.",
+  "piecesOver1Px": 4,
+  "exactPathMaxErrorPx": 0.00001937746063745597
+ },
+ "cosmic/stress/400%": {
+  "zoom": 4,
+  "pieces": 66,
+  "chars": 727,
+  "meanPieceDriftPx": 5.611288319178525,
+  "p95PieceDriftPx": 54.79050996620184,
+  "maxDriftPx": 169.62117003154185,
+  "worstAt": "justify: and firing are included.",
+  "piecesOver1Px": 7,
+  "exactPathMaxErrorPx": 0.00007750984254982387
+ },
+ "cosmic/200/100%": {
+  "zoom": 1,
+  "pieces": 1104,
+  "chars": 30174,
+  "meanPieceDriftPx": 7.562840182551885,
+  "p95PieceDriftPx": 43.525741342175316,
+  "maxDriftPx": 83.998528928778,
+  "worstAt": "body-57: œuvre élève naïve assiette from",
+  "piecesOver1Px": 369,
+  "exactPathMaxErrorPx": 0.000043137918288692845
+ },
+ "cosmic/200/400%": {
+  "zoom": 4,
+  "pieces": 1104,
+  "chars": 30174,
+  "meanPieceDriftPx": 29.70933268692365,
+  "p95PieceDriftPx": 173.2722407131796,
+  "maxDriftPx": 335.25984836766236,
+  "worstAt": "body-57: œuvre élève naïve assiette from",
+  "piecesOver1Px": 394,
+  "exactPathMaxErrorPx": 0.00017255167315477138
+ },
+ "cosmic/keystroke/100%": {
+  "zoom": 1,
+  "pieces": 505,
+  "chars": 19308,
+  "meanPieceDriftPx": 24.70042169493352,
+  "p95PieceDriftPx": 57.834657357970265,
+  "maxDriftPx": 66.24649121941363,
+  "worstAt": "keystroke: vase our speckled well-known your.",
+  "piecesOver1Px": 385,
+  "exactPathMaxErrorPx": 0.000043137918288692845
+ },
+ "cosmic/keystroke/400%": {
+  "zoom": 4,
+  "pieces": 505,
+  "chars": 19308,
+  "meanPieceDriftPx": 98.07618287103912,
+  "p95PieceDriftPx": 230.46376015283525,
+  "maxDriftPx": 264.1368722349279,
+  "worstAt": "keystroke: vase our speckled well-known your.",
+  "piecesOver1Px": 445,
+  "exactPathMaxErrorPx": 0.00017255167315477138
  }
 }

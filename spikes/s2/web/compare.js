@@ -108,44 +108,55 @@ window.s2c = {
    * browser shapes and spaces the piece itself. Returns the largest gap, in CSS px at 100 %,
    * between where Chromium ends each piece and where the engine ends it.
    */
-  async drift(engineUrl, file) {
+  /**
+   * How far Chromium's own spacing moves characters from the engine's positions when only each
+   * piece's first x is given (the piece mode the record recommends), at a zoom (1 = 100 %).
+   * Every visible character of every piece is compared, justified frames included. Also checks
+   * the exact mode, where every character gets the engine's x.
+   */
+  async drift(engineUrl, file, zoom = 1) {
     const module = await WasmEngine.compile(engineUrl);
     const e = await WasmEngine.instantiate(module, this.fonts);
     const frames = await json(`/data/${file}`);
     const laid = e.layout(frames);
     const svg = document.getElementById('svg');
-    let worst = 0, total = 0, count = 0, exactWorst = 0, worstAt = "";
+    svg.style.width = svg.style.height = `${1512 * zoom}px`;
+    const pxPerMm = PX_PER_MM * zoom;
+    const pieceMax = [];
+    let worst = 0, worstAt = '', exactWorst = 0, chars = 0;
     for (const [fi, f] of frames.entries()) {
-      // Exact path first: every character positioned.
       svg.innerHTML = frameSvg(f, laid[fi]);
-      for (const t of svg.querySelectorAll('text')) {
-        const xs = t.getAttribute('x').split(' ').map(Number);
-        for (let k = 0; k < Math.min(xs.length, t.getNumberOfChars()); k++)
-          exactWorst = Math.max(exactWorst, Math.abs(t.getStartPositionOfChar(k).x - xs[k]) * PX_PER_MM);
-      }
-      // Piece path: keep the first x only and let the browser space the piece (with the run's
-      // letter spacing); compare where it puts the piece's last visible character with the
-      // engine. Justified frames are left out: there the engine widens spaces on purpose.
-      if ((f.defaults.align ?? 'left') === 'justify') continue;
-      for (const t of svg.querySelectorAll('text')) {
-        const xs = t.getAttribute('x').split(' ').map(Number);
+      const exact = [...svg.querySelectorAll('text')].map((t) => t.getAttribute('x').split(' ').map(Number));
+      for (const [k, t] of [...svg.querySelectorAll('text')].entries())
+        for (let c = 0; c < Math.min(exact[k].length, t.getNumberOfChars()); c++)
+          exactWorst = Math.max(exactWorst, Math.abs(t.getStartPositionOfChar(c).x - exact[k][c]) * pxPerMm);
+      svg.innerHTML = frameSvg(f, laid[fi], true);
+      const pieces = [...svg.querySelectorAll('text')];
+      if (pieces.length !== exact.length) throw new Error(`piece count differs in ${f.name}`);
+      for (const [k, t] of pieces.entries()) {
         const content = t.textContent;
-        let n = t.getNumberOfChars();
+        let n = Math.min(t.getNumberOfChars(), exact[k].length);
         while (n > 1 && content[n - 1] === ' ') n--;
+        let m = 0;
+        for (let c = 1; c < n; c++) {
+          m = Math.max(m, Math.abs(t.getStartPositionOfChar(c).x - exact[k][c]) * pxPerMm);
+          chars++;
+        }
         if (n < 2) continue;
-        const run = f.runs?.find((r, i) => i === Number(t.dataset.run)) ?? {};
-        const ls = run.letterSpacing ?? f.defaults.letterSpacing ?? 0;
-        t.setAttribute('x', String(xs[0]));
-        if (ls) t.setAttribute('letter-spacing', String(ls / 1000));
-        const browserX = t.getStartPositionOfChar(n - 1).x;
-        const d = Math.abs(browserX - xs[n - 1]) * PX_PER_MM;
-        if (d > worst) worstAt = `${f.name ?? fi}: ${t.textContent.slice(0, 40)}`;
-        worst = Math.max(worst, d);
-        total += d;
-        count++;
+        pieceMax.push(m);
+        if (m > worst) { worst = m; worstAt = `${f.name ?? fi}: ${content.slice(0, 40)}`; }
       }
     }
-    return { pieces: count, meanDriftPx: total / count, maxDriftPx: worst, worstAt, exactPathMaxErrorPx: exactWorst };
+    svg.style.width = svg.style.height = '1512px';
+    const sorted = pieceMax.sort((x, y) => x - y);
+    return {
+      zoom, pieces: sorted.length, chars,
+      meanPieceDriftPx: sorted.reduce((x, y) => x + y, 0) / sorted.length,
+      p95PieceDriftPx: sorted[Math.ceil(sorted.length * 0.95) - 1],
+      maxDriftPx: worst, worstAt,
+      piecesOver1Px: sorted.filter((d) => d > 1).length,
+      exactPathMaxErrorPx: exactWorst,
+    };
   },
   /**
    * Today's path for the 200 frames: HTML boxes laid out by CSS, and typing into one of them.
@@ -165,6 +176,9 @@ window.s2c = {
       host.innerHTML = frames.map(frameHtml).join('');
       cold.push((await afterRender()) - t0);
     }
+    host.children[77].scrollIntoView({ block: 'center', inline: 'center' });
+    await nextFrame();
+    await nextFrame();
     for (let r = 0; r < 2; r++) {
       for (const state of keys) {
         await nextFrame();
