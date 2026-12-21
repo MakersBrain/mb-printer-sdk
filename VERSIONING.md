@@ -10,6 +10,12 @@ contracts require a major version. Backward-compatible additions require a minor
 version. Fixes that preserve public contracts use a patch version. Prereleases
 use standard SemVer suffixes and are published under a matching npm dist-tag.
 
+The Studio document v6 schema (`schema/studio-v6.schema.json`) and its
+fixtures are a contract that no Studio release uses yet, so they may change in
+a minor version until epic E3 of the universal editor plan ships the editor
+that reads and writes them. `mb-studio-render`, which tests them, is not
+published and is outside the lockstep release.
+
 Cargo crates publish in dependency order: core, native, then WASM. The npm package
 is built from the same commit and release WASM. Every release attaches checksums,
 an SPDX SBOM, and GitHub artifact provenance.
