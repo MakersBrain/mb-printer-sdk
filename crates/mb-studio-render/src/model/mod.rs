@@ -20,14 +20,19 @@
 //!
 //! Deserialising a document checks its shape: required fields, closed
 //! objects, `format` and `version`, enumerated values, the `type` and `kind`
-//! tags, string lengths and patterns, and no `null` where the schema has
-//! none. It does not check the rest of the schema (number ranges beyond the
-//! sign, array lengths, unique items, the `if`/`then` rules of
-//! `OutputProfile`, the reserved `extensions` namespace, the `date-time`
-//! format) nor the rules of `studio-v6.md`: the validation of E1-05 runs the
-//! schema and those rules first. One difference goes the other way: an
-//! integer written with a zero fraction, such as `1000.0`, passes the schema
-//! but not serde. `JSON.stringify` and `serde_json` never write one.
+//! tags, string lengths and patterns, the number of values of each path
+//! command, and no `null` where the schema has none. Of the number ranges it
+//! checks only what some integer types hold: some values whose minimum is 0
+//! or 1, such as the positive lengths, are `u64` or `NonZeroU64` and refuse a
+//! negative value or 0, and the dither threshold is a `u8` and refuses 256.
+//! Permille and most other bounded integers are plain `i64`. It does not
+//! check the rest of the schema (other ranges, other array lengths, unique
+//! items, the `if`/`then` rules of `OutputProfile`, the reserved `extensions`
+//! namespace, the `date-time` format) nor the rules of `studio-v6.md`: the
+//! validation of E1-05 runs the schema and those rules first. One difference
+//! goes the other way: an integer written with a zero fraction, such as
+//! `1000.0`, passes the schema but not serde. `JSON.stringify` and
+//! `serde_json` never write one.
 
 // Generated code: rustfmt does not format it (the generator prints it with
 // prettyplease, so its layout does not depend on a local rustfmt), its items
