@@ -5,6 +5,16 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 
 ## Unreleased
 
+- Add `docs/engine-api.md`, the Rust side of the Studio engine contract
+  (story E1-09): the function each `Engine` and `PrinterClient` method will
+  be exported as, the resource store, the synchronous calls of the inline
+  host, what crosses as bytes and the wire error. It maps each of the 31
+  functions `mb-printer-wasm` exports today to the methods that replace it,
+  or gives the reason it is dropped (`importV3`, `extractLaPoste`) or stays
+  outside the contract (`decodeIpp`, `encodeIpp`).
+  `crates/mb-printer-wasm/tests/engine_api.rs` fails when an export is
+  missing from that table, listed twice or not exported. Nothing in the label
+  formats, the crates' APIs or the npm package changes.
 - Add the `.mbs` package contract (`schema/studio-package.md`): the zip
   layout of a Studio v6 package, its limits, what a reader refuses with which
   `package.*` code, and what it ignores with a notice. Its fixtures are in
