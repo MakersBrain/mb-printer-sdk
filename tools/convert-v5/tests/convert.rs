@@ -215,7 +215,11 @@ fn a_file_without_editor_state_gets_a_derived_id_and_the_converted_at_times() {
     );
     assert_eq!(
         notices[0].message,
-        format!("The file has no editor id; the id is {id}, from the SHA-256 of the file's bytes.")
+        format!(
+            "The file has no editor id; the id is {id}, from the SHA-256 of the file's bytes, \
+             and a Sheets template that refers to the id the editor invented for it must be \
+             picked again."
+        )
     );
     assert_eq!(
         notices[1].message,

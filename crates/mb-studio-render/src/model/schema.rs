@@ -679,9 +679,9 @@ pub(crate) fn fits(branch: &Value, value: &Value) -> bool {
 /// UTC. It is stricter than `jsonschema` in one case: `jsonschema` parses
 /// digits a pair or four at a time and takes any byte from `0` to `?` for a
 /// digit, so it accepts `:;<=>?` in digit positions (`2026-12-2:T10:00:00Z`
-/// is its day 30). This takes ASCII digits only, as RFC 3339 does. The agreement test writes no such date,
-/// and `jsonschema_0_33_reads_colon_as_a_digit` there records the
-/// difference.
+/// is its day 30). This takes ASCII digits only, as RFC 3339 does. The
+/// agreement test writes no such date, and
+/// `jsonschema_0_33_reads_colon_as_a_digit` there records the difference.
 pub fn is_date_time(text: &str) -> bool {
     let Some(split) = text.bytes().position(|b| b == b'T' || b == b't') else {
         return false;

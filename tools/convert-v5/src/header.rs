@@ -67,9 +67,12 @@ pub(crate) fn map(
         kept => {
             let derived = derived_id(source.bytes);
             let message = match kept {
+                // The editor gave such a file a random id each time it opened
+                // it, which a Sheets template may have saved.
                 None => format!(
                     "The file has no editor id; the id is {derived}, from the SHA-256 of the \
-                     file's bytes."
+                     file's bytes, and a Sheets template that refers to the id the editor \
+                     invented for it must be picked again."
                 ),
                 Some(id) => format!(
                     "The editor id {} does not match the v6 id pattern; the id is {derived}, \

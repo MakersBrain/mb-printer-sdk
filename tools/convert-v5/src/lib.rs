@@ -19,7 +19,7 @@
 //! | Module | Rows of Appendix C | Story |
 //! | --- | --- | --- |
 //! | `read` | the canonical read, version check | E1-12 |
-//! | `editor_state` | `makersbrain.editor:state`: `id`, `createdAt` and `modifiedAt` now, the rest in E1-13 | E1-12, E1-13 |
+//! | `editor_state` | the editor state: the header fields now, the rest in E1-13 | E1-12, E1-13 |
 //! | `header` | H1 to H5 | E1-12 |
 //! | `pages` | M1 to M10, M13 to M15, M19 | E1-14 |
 //! | `paints` | M11, M12, M16 to M18, M20, O7 | E1-15 |
