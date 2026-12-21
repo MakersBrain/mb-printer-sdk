@@ -1,0 +1,3795 @@
+{
+  "version": 5,
+  "name": "Shapes printed as drawings",
+  "media": {
+    "width": 70000,
+    "height": 40000,
+    "unit": "micrometre",
+    "dpi": 203,
+    "orientation": "landscape",
+    "printableBounds": {
+      "x": 0,
+      "y": 0,
+      "width": 70000,
+      "height": 40000
+    },
+    "shape": "rectangle",
+    "continuous": false,
+    "zones": []
+  },
+  "coordinateSystem": {
+    "unit": "micrometre",
+    "origin": "top-left",
+    "rounding": "half-away-from-zero"
+  },
+  "elements": [
+    {
+      "id": "linear-gradient",
+      "transform": {
+        "x": 2000,
+        "y": 2000,
+        "width": 12000,
+        "height": 8000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 0,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "svg",
+      "resource": "thermal-svg-linear-gradient"
+    },
+    {
+      "id": "radial-gradient",
+      "transform": {
+        "x": 16000,
+        "y": 2000,
+        "width": 12000,
+        "height": 8000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 1,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "svg",
+      "resource": "thermal-svg-radial-gradient"
+    },
+    {
+      "id": "dots",
+      "transform": {
+        "x": 30000,
+        "y": 2000,
+        "width": 12000,
+        "height": 8000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 2,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "svg",
+      "resource": "thermal-svg-dots"
+    },
+    {
+      "id": "diagonal",
+      "transform": {
+        "x": 44000,
+        "y": 2000,
+        "width": 12000,
+        "height": 8000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 3,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "svg",
+      "resource": "thermal-svg-diagonal"
+    },
+    {
+      "id": "grid",
+      "transform": {
+        "x": 58000,
+        "y": 2000,
+        "width": 8000,
+        "height": 8000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 4,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "svg",
+      "resource": "thermal-svg-grid"
+    },
+    {
+      "id": "dashed",
+      "transform": {
+        "x": 2000,
+        "y": 12000,
+        "width": 24000,
+        "height": 1000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 5,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "svg",
+      "resource": "thermal-svg-dashed"
+    },
+    {
+      "id": "dotted",
+      "transform": {
+        "x": 2000,
+        "y": 15000,
+        "width": 24000,
+        "height": 1000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 6,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "svg",
+      "resource": "thermal-svg-dotted"
+    },
+    {
+      "id": "round-cap",
+      "transform": {
+        "x": 2000,
+        "y": 18000,
+        "width": 24000,
+        "height": 1000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 7,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "svg",
+      "resource": "thermal-svg-round-cap"
+    },
+    {
+      "id": "square-cap",
+      "transform": {
+        "x": 2000,
+        "y": 21000,
+        "width": 24000,
+        "height": 1000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 8,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "svg",
+      "resource": "thermal-svg-square-cap"
+    },
+    {
+      "id": "rounded",
+      "transform": {
+        "x": 30000,
+        "y": 12000,
+        "width": 12000,
+        "height": 8000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 9,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "svg",
+      "resource": "thermal-svg-rounded"
+    },
+    {
+      "id": "dashed-ellipse",
+      "transform": {
+        "x": 44000,
+        "y": 12000,
+        "width": 12000,
+        "height": 8000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 10,
+      "visible": false,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "svg",
+      "resource": "thermal-svg-dashed-ellipse"
+    },
+    {
+      "id": "star",
+      "transform": {
+        "x": 58000,
+        "y": 12000,
+        "width": 8000,
+        "height": 8000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 11,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "svg",
+      "resource": "thermal-svg-star"
+    },
+    {
+      "id": "spiral",
+      "transform": {
+        "x": 2000,
+        "y": 24000,
+        "width": 12000,
+        "height": 12000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 12,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "svg",
+      "resource": "thermal-svg-spiral"
+    },
+    {
+      "id": "box3d-one",
+      "transform": {
+        "x": 16000,
+        "y": 24000,
+        "width": 12000,
+        "height": 12000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 13,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "svg",
+      "resource": "thermal-svg-box3d-one"
+    },
+    {
+      "id": "box3d-two",
+      "transform": {
+        "x": 30000,
+        "y": 24000,
+        "width": 12000,
+        "height": 12000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 14,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "svg",
+      "resource": "thermal-svg-box3d-two"
+    },
+    {
+      "id": "dip-pen",
+      "transform": {
+        "x": 44000,
+        "y": 24000,
+        "width": 20000,
+        "height": 6000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 15,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "svg",
+      "resource": "thermal-svg-dip-pen"
+    },
+    {
+      "id": "outlined-text",
+      "transform": {
+        "x": 44000,
+        "y": 32000,
+        "width": 12000,
+        "height": 6000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 16,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "svg",
+      "resource": "thermal-svg-outlined-text"
+    },
+    {
+      "id": "nonzero",
+      "transform": {
+        "x": 58000,
+        "y": 32000,
+        "width": 8000,
+        "height": 6000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 17,
+      "visible": true,
+      "locked": true,
+      "groupId": null,
+      "constraints": null,
+      "type": "svg",
+      "resource": "thermal-svg-nonzero"
+    },
+    {
+      "id": "spiral-forward",
+      "transform": {
+        "x": 2000,
+        "y": 37000,
+        "width": 6000,
+        "height": 3000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 18,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "svg",
+      "resource": "thermal-svg-spiral-forward"
+    },
+    {
+      "id": "dip-pen-plain",
+      "transform": {
+        "x": 10000,
+        "y": 37000,
+        "width": 20000,
+        "height": 3000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 19,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "svg",
+      "resource": "thermal-svg-dip-pen-plain"
+    }
+  ],
+  "resources": [
+    {
+      "id": "font-demo",
+      "mediaType": "font/ttf",
+      "sha256": "cb40a3b0aed56dbd2465355ff5ac53ea5e6b567877132844d8f780fd600bdade",
+      "dataBase64": "AAEAAAAHAEAAAgAwY21hcAAJAHYAAAEAAAAALGdseWbxy2aYAAABNAAAAFxoZWFk8jXd+AAAAHwAAAA2aGhlYQZhAMoAAAC0AAAAJGhtdHgEdABqAAAA+AAAAAhsb2NhAC4AFAAAASwAAAAGbWF4cAAFAAsAAADYAAAAIAABAAAAAQAA9ZwpRF8PPPUAAgPoAAAAALSS9AAAAAAA3C+mXAAGAAACWAK8AAAAAwACAAAAAAAAAAEAAAQA/nAAAAJYAAb//wJYAAEAAAAAAAAAAAAAAAAAAAACAAEAAAACAAsAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAACWABkAhwABgAAAAEAAAADAAAADAAEACAAAAAEAAQAAQAAAEH//wAAAEH////AAAEAAAAAAAAAFAAuAAAAAgBkAAACWAK8AAMABwAAMxEhESUhESFkAfT+NAGk/lwCvP1EKAJsAAIABgAAAh0CkAACAAoAABMzAwETMxMjJyMHrcRj/vjaYN1ZPu9CAQsBQP21ApD9cMjIAA=="
+    },
+    {
+      "id": "thermal-svg-linear-gradient",
+      "mediaType": "image/svg+xml",
+      "sha256": "b4cc4da760e5347c1cf0a170eb9a473b7f7fe2a0c24f96cdc316e12c4612b1d2",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMiA4IiB3aWR0aD0iMTJtbSIgaGVpZ2h0PSI4bW0iPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZ3JhZGllbnQtbGluZWFyLWdyYWRpZW50IiB4MT0iMCUiIHkxPSIwJSIgeDI9IjEwMCUiIHkyPSIwJSIgZ3JhZGllbnRUcmFuc2Zvcm09InJvdGF0ZSg0NSAuNSAuNSkiPjxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwMDAwMDAiIHN0b3Atb3BhY2l0eT0iMSIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iI2ZmZmZmZiIgc3RvcC1vcGFjaXR5PSIwLjUiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB4PSIwLjIiIHk9IjAuMiIgd2lkdGg9IjExLjYiIGhlaWdodD0iNy42IiByeD0iMCIgZmlsbD0idXJsKCNncmFkaWVudC1saW5lYXItZ3JhZGllbnQpIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjAuNCIgc3Ryb2tlLWRhc2hhcnJheT0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiIG9wYWNpdHk9IjEiLz48L3N2Zz4="
+    },
+    {
+      "id": "thermal-svg-radial-gradient",
+      "mediaType": "image/svg+xml",
+      "sha256": "d72d659ae77ed32c0f3dbaf9655263b38218cac08f620ef59b7c73590b5a7c34",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMiA4IiB3aWR0aD0iMTJtbSIgaGVpZ2h0PSI4bW0iPjxkZWZzPjxyYWRpYWxHcmFkaWVudCBpZD0iZ3JhZGllbnQtcmFkaWFsLWdyYWRpZW50IiBjeD0iNTAlIiBjeT0iNTAlIiByPSI1MCUiPjxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiNmZmZmZmYiIHN0b3Atb3BhY2l0eT0iMSIvPjxzdG9wIG9mZnNldD0iNjAlIiBzdG9wLWNvbG9yPSIjODA4MDgwIiBzdG9wLW9wYWNpdHk9IjEiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMwMDAwMDAiIHN0b3Atb3BhY2l0eT0iMSIvPjwvcmFkaWFsR3JhZGllbnQ+PC9kZWZzPjxwb2x5Z29uIHBvaW50cz0iNiwwIDEyLDggMCw4IiBmaWxsPSJ1cmwoI2dyYWRpZW50LXJhZGlhbC1ncmFkaWVudCkiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMC40IiBzdHJva2UtZGFzaGFycmF5PSJub25lIiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgb3BhY2l0eT0iMSIvPjwvc3ZnPg=="
+    },
+    {
+      "id": "thermal-svg-dots",
+      "mediaType": "image/svg+xml",
+      "sha256": "52004b62935cc7617b7ce3f332589cf45686b839a3c56b9108104efba33fd117",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMiA4IiB3aWR0aD0iMTJtbSIgaGVpZ2h0PSI4bW0iPjxkZWZzPjxwYXR0ZXJuIGlkPSJwYXR0ZXJuLWRvdHMiIHBhdHRlcm5Vbml0cz0idXNlclNwYWNlT25Vc2UiIHdpZHRoPSIyIiBoZWlnaHQ9IjIiPjxyZWN0IHdpZHRoPSIyIiBoZWlnaHQ9IjIiIGZpbGw9IiNmZmZmZmYiLz48Y2lyY2xlIGN4PSIxIiBjeT0iMSIgcj0iMC4yNCIgZmlsbD0iIzAwMDAwMCIvPjwvcGF0dGVybj48L2RlZnM+PGVsbGlwc2UgY3g9IjYiIGN5PSI0IiByeD0iNS44IiByeT0iMy44IiBmaWxsPSJ1cmwoI3BhdHRlcm4tZG90cykiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMC40IiBzdHJva2UtZGFzaGFycmF5PSJub25lIiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgb3BhY2l0eT0iMSIvPjwvc3ZnPg=="
+    },
+    {
+      "id": "thermal-svg-diagonal",
+      "mediaType": "image/svg+xml",
+      "sha256": "cf51934ffdd06607fd98e41fcb2937306eda720d4bf715e9d4db3a9cd6105d00",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMiA4IiB3aWR0aD0iMTJtbSIgaGVpZ2h0PSI4bW0iPjxkZWZzPjxwYXR0ZXJuIGlkPSJwYXR0ZXJuLWRpYWdvbmFsIiBwYXR0ZXJuVW5pdHM9InVzZXJTcGFjZU9uVXNlIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIj48cmVjdCB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZmZmZmZmIi8+PHBhdGggZD0iTTAgMUwxIDAiIHN0cm9rZT0iIzAwMDAwMCIgc3Ryb2tlLXdpZHRoPSIwLjIiLz48L3BhdHRlcm4+PC9kZWZzPjxyZWN0IHg9IjAuMiIgeT0iMC4yIiB3aWR0aD0iMTEuNiIgaGVpZ2h0PSI3LjYiIHJ4PSIwIiBmaWxsPSJ1cmwoI3BhdHRlcm4tZGlhZ29uYWwpIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjAuNCIgc3Ryb2tlLWRhc2hhcnJheT0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIG9wYWNpdHk9IjEiLz48L3N2Zz4="
+    },
+    {
+      "id": "thermal-svg-grid",
+      "mediaType": "image/svg+xml",
+      "sha256": "c050afe26f6ac3601bdd9b74d9518bead8142c7bea99490a96e909da8f5413ff",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA4IDgiIHdpZHRoPSI4bW0iIGhlaWdodD0iOG1tIj48ZGVmcz48cGF0dGVybiBpZD0icGF0dGVybi1ncmlkIiBwYXR0ZXJuVW5pdHM9InVzZXJTcGFjZU9uVXNlIiB3aWR0aD0iMyIgaGVpZ2h0PSIzIj48cmVjdCB3aWR0aD0iMyIgaGVpZ2h0PSIzIiBmaWxsPSIjZmZmZmZmIi8+PHBhdGggZD0iTTAgMEgzTTAgMFYzIiBzdHJva2U9IiMwMDAwMDAiIHN0cm9rZS13aWR0aD0iMC4zIi8+PC9wYXR0ZXJuPjwvZGVmcz48cGF0aCBkPSJNIDAuOTU2NjE5MTQ3ODU1NTA4NiAzLjAxMTE0NTYxODAwMDE2OCBRIDQgMCA3LjA0MzM4MDg1MjE0NDQ5MSAzLjAxMTE0NTYxODAwMDE2ODMgTCA0IDAuNzk5OTk5OTk5OTk5OTk5OCBRIDcuODA0MjI2MDY1MTgwNjE1IDIuNzYzOTMyMDIyNTAwMjEgNS44ODA5MTI4MDczMzU5MTQgNi41ODg4NTQzODE5OTk4MzIgTCA3LjA0MzM4MDg1MjE0NDQ5MSAzLjAxMTE0NTYxODAwMDE2ODMgUSA2LjM1MTE0MTAwOTE2OTg5MjUgNy4yMzYwNjc5Nzc0OTk3OSAyLjExOTA4NzE5MjY2NDA4NiA2LjU4ODg1NDM4MTk5OTgzMiBMIDUuODgwOTEyODA3MzM1OTE0IDYuNTg4ODU0MzgxOTk5ODMyIFEgMS42NDg4NTg5OTA4MzAxMDggNy4yMzYwNjc5Nzc0OTk3OSAwLjk1NjYxOTE0Nzg1NTUwODIgMy4wMTExNDU2MTgwMDAxNjg4IEwgMi4xMTkwODcxOTI2NjQwODYgNi41ODg4NTQzODE5OTk4MzIgUSAwLjE5NTc3MzkzNDgxOTM4NTQzIDIuNzYzOTMyMDIyNTAwMjExIDMuOTk5OTk5OTk5OTk5OTk5NiAwLjc5OTk5OTk5OTk5OTk5OTggTCAwLjk1NjYxOTE0Nzg1NTUwODYgMy4wMTExNDU2MTgwMDAxNjggWiIgZmlsbD0idXJsKCNwYXR0ZXJuLWdyaWQpIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjAuNCIgc3Ryb2tlLWRhc2hhcnJheT0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1saW5lam9pbj0iYmV2ZWwiIG9wYWNpdHk9IjAuNyIvPjwvc3ZnPg=="
+    },
+    {
+      "id": "thermal-svg-dashed",
+      "mediaType": "image/svg+xml",
+      "sha256": "823f9b24d9a30b43076c666c780eec8ceb9b667931e01c7a5dbf89f9b6e9d13e",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAxIiB3aWR0aD0iMjRtbSIgaGVpZ2h0PSIxbW0iPjxkZWZzPjwvZGVmcz48bGluZSB4MT0iMCIgeTE9IjAuNSIgeDI9IjI0IiB5Mj0iMC41IiBmaWxsPSJub25lIiBzdHJva2U9IiMzMzMzMzMiIHN0cm9rZS13aWR0aD0iMC41IiBzdHJva2UtZGFzaGFycmF5PSIzIDIiIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBvcGFjaXR5PSIxIi8+PC9zdmc+"
+    },
+    {
+      "id": "thermal-svg-dotted",
+      "mediaType": "image/svg+xml",
+      "sha256": "071c3b0a4514e05c53e8febac69233c66ea288d82d624a7250769d98d866e60d",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAxIiB3aWR0aD0iMjRtbSIgaGVpZ2h0PSIxbW0iPjxkZWZzPjwvZGVmcz48bGluZSB4MT0iMCIgeTE9IjAuNSIgeDI9IjI0IiB5Mj0iMC41IiBmaWxsPSJub25lIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjAuNSIgc3Ryb2tlLWRhc2hhcnJheT0iMC42IDEuNCIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiIG9wYWNpdHk9IjEiLz48L3N2Zz4="
+    },
+    {
+      "id": "thermal-svg-round-cap",
+      "mediaType": "image/svg+xml",
+      "sha256": "153a44ae94728cd6f6f3a80d535c9cbeb9622db23128ddf2e90371150ba46ca1",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAxIiB3aWR0aD0iMjRtbSIgaGVpZ2h0PSIxbW0iPjxkZWZzPjwvZGVmcz48bGluZSB4MT0iMCIgeTE9IjAuNSIgeDI9IjI0IiB5Mj0iMC41IiBmaWxsPSJub25lIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjEiIHN0cm9rZS1kYXNoYXJyYXk9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgb3BhY2l0eT0iMSIvPjwvc3ZnPg=="
+    },
+    {
+      "id": "thermal-svg-square-cap",
+      "mediaType": "image/svg+xml",
+      "sha256": "006ebfe6674fccd1ad7a0870a0ac099022863056d693b13f66a9337b60a6e869",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAxIiB3aWR0aD0iMjRtbSIgaGVpZ2h0PSIxbW0iPjxkZWZzPjwvZGVmcz48bGluZSB4MT0iMCIgeTE9IjAuNSIgeDI9IjI0IiB5Mj0iMC41IiBmaWxsPSJub25lIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjEiIHN0cm9rZS1kYXNoYXJyYXk9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJzcXVhcmUiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiIG9wYWNpdHk9IjEiLz48L3N2Zz4="
+    },
+    {
+      "id": "thermal-svg-rounded",
+      "mediaType": "image/svg+xml",
+      "sha256": "e2990639918c28053e869e6dfc9404fed93f37657680ae0889481804e3e44a11",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMiA4IiB3aWR0aD0iMTJtbSIgaGVpZ2h0PSI4bW0iPjxkZWZzPjwvZGVmcz48cmVjdCB4PSIwLjIiIHk9IjAuMiIgd2lkdGg9IjExLjYiIGhlaWdodD0iNy42IiByeD0iMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIwLjQiIHN0cm9rZS1kYXNoYXJyYXk9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBvcGFjaXR5PSIxIi8+PC9zdmc+"
+    },
+    {
+      "id": "thermal-svg-dashed-ellipse",
+      "mediaType": "image/svg+xml",
+      "sha256": "73b738a72fa3b75e0e91dc85eff30227ea1c48ba6144549189009aefef9f73ff",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMiA4IiB3aWR0aD0iMTJtbSIgaGVpZ2h0PSI4bW0iPjxkZWZzPjwvZGVmcz48ZWxsaXBzZSBjeD0iNiIgY3k9IjQiIHJ4PSI1LjgiIHJ5PSIzLjgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMC40IiBzdHJva2UtZGFzaGFycmF5PSIzIDIiIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBvcGFjaXR5PSIxIi8+PC9zdmc+"
+    },
+    {
+      "id": "thermal-svg-star",
+      "mediaType": "image/svg+xml",
+      "sha256": "0cc481601131b162107cd13db8aad77fc9e365b6ab13f4a557c8e7db17198fbc",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA4IDgiIHdpZHRoPSI4bW0iIGhlaWdodD0iOG1tIj48ZGVmcz48L2RlZnM+PHBvbHlnb24gcG9pbnRzPSI0LDAuNjI3IDQuODY2LDIuMjAxIDcuMzM4LDEuMzM4IDUuOTYsMy41NTMgNi44NDUsNC42NDkgNS41MTgsNS4yMTEgNS41OTEsNy4zMDMgNCw1LjE3MSAyLjcxMyw2LjY3MSAyLjM4Niw1LjI4NyAtMS4wMDYsNS4xNDMgMi40MTEsMy42MzcgMC45NjMsMS41NzggMy4yODYsMi41MTciIGZpbGw9IiMwMDAwMDAiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMC40IiBzdHJva2UtZGFzaGFycmF5PSJub25lIiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgb3BhY2l0eT0iMSIvPjwvc3ZnPg=="
+    },
+    {
+      "id": "thermal-svg-spiral",
+      "mediaType": "image/svg+xml",
+      "sha256": "1ae39113822a302ee96c468c1d363862d5405e79b0434a0029a9ca7899eecd1b",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMiAxMiIgd2lkdGg9IjEybW0iIGhlaWdodD0iMTJtbSI+PGRlZnM+PC9kZWZzPjxwYXRoIGQ9Ik02IDUuNCBMNS45MzggNS4zNzUgTDUuODcyIDUuMzU2IEw1LjgwMSA1LjM0NSBMNS43MjcgNS4zNDIgTDUuNjUxIDUuMzQ3IEw1LjU3MyA1LjM2MSBMNS40OTQgNS4zODQgTDUuNDE3IDUuNDE3IEw1LjM0MSA1LjQ1OSBMNS4yNjcgNS41MSBMNS4xOTggNS41NzEgTDUuMTM0IDUuNjQxIEw1LjA3NiA1LjcyIEw1LjAyNSA1LjgwNiBMNC45ODMgNS45IEw0Ljk1IDYgTDQuOTI3IDYuMTA2IEw0LjkxNSA2LjIxNiBMNC45MTQgNi4zMjkgTDQuOTI2IDYuNDQ1IEw0Ljk1IDYuNTYxIEw0Ljk4NyA2LjY3NyBMNS4wMzYgNi43OTEgTDUuMDk4IDYuOTAyIEw1LjE3MyA3LjAwNyBMNS4yNiA3LjEwNyBMNS4zNTkgNy4xOTkgTDUuNDY5IDcuMjgyIEw1LjU4OSA3LjM1NSBMNS43MTggNy40MTYgTDUuODU2IDcuNDY1IEw2IDcuNSBMNi4xNSA3LjUyMSBMNi4zMDQgNy41MjYgTDYuNDYgNy41MTYgTDYuNjE3IDcuNDkgTDYuNzczIDcuNDQ3IEw2LjkyNyA3LjM4OCBMNy4wNzYgNy4zMTIgTDcuMjIgNy4yMiBMNy4zNTUgNy4xMTIgTDcuNDgxIDYuOTkgTDcuNTk2IDYuODUzIEw3LjY5OCA2LjcwMyBMNy43ODUgNi41NDIgTDcuODU3IDYuMzY5IEw3LjkxMyA2LjE4OCBMNy45NSA2IEw3Ljk2OSA1LjgwNiBMNy45NjggNS42MDkgTDcuOTQ3IDUuNDA5IEw3LjkwNiA1LjIxMSBMNy44NDQgNS4wMTQgTDcuNzYyIDQuODIzIEw3LjY2IDQuNjM4IEw3LjUzOCA0LjQ2MiBMNy4zOTggNC4yOTcgTDcuMjQgNC4xNDUgTDcuMDY1IDQuMDA3IEw2Ljg3NSAzLjg4NyBMNi42NzIgMy43ODQgTDYuNDU3IDMuNzAxIEw2LjIzMiAzLjY0IEw2IDMuNiBMNS43NjIgMy41ODQgTDUuNTIxIDMuNTkxIEw1LjI3OSAzLjYyMyBMNS4wMzkgMy42NzkgTDQuODAyIDMuNzU5IEw0LjU3MyAzLjg2NCBMNC4zNTMgMy45OTMgTDQuMTQ0IDQuMTQ0IEwzLjk0OSA0LjMxNyBMMy43NzEgNC41MSBMMy42MTEgNC43MjMgTDMuNDcxIDQuOTUyIEwzLjM1MyA1LjE5NyBMMy4yNiA1LjQ1NSBMMy4xOTIgNS43MjMgTDMuMTUgNiBMMy4xMzYgNi4yODIgTDMuMTUgNi41NjcgTDMuMTkyIDYuODUyIEwzLjI2MyA3LjEzNCBMMy4zNjMgNy40MSBMMy40OSA3LjY3NyBMMy42NDUgNy45MzMgTDMuODI2IDguMTc0IEw0LjAzMSA4LjM5OSBMNC4yNiA4LjYwNCBMNC41MTEgOC43ODYgTDQuNzggOC45NDUgTDUuMDY3IDkuMDc3IEw1LjM2NyA5LjE4MSBMNS42NzkgOS4yNTYgTDYgOS4zIEw2LjMyNiA5LjMxMiBMNi42NTUgOS4yOTIgTDYuOTgyIDkuMjM5IEw3LjMwNiA5LjE1MyBMNy42MjIgOS4wMzQgTDcuOTI3IDguODg0IEw4LjIxOCA4LjcwMyBMOC40OTMgOC40OTMgTDguNzQ3IDguMjU0IEw4Ljk3OCA3Ljk5IEw5LjE4MyA3LjcwMSBMOS4zNjEgNy4zOTIgTDkuNTA4IDcuMDY0IEw5LjYyMyA2LjcyMSBMOS43MDQgNi4zNjUgTDkuNzUgNiBMOS43NiA1LjYzIEw5LjczMyA1LjI1NyBMOS42NjkgNC44ODcgTDkuNTY4IDQuNTIyIEw5LjQzMSA0LjE2NiBMOS4yNTggMy44MjMgTDkuMDUxIDMuNDk2IEw4LjgxMSAzLjE4OSBMOC41NCAyLjkwNiBMOC4yNCAyLjY0OCBMNy45MTQgMi40MiBMNy41NjQgMi4yMjQgTDcuMTk1IDIuMDYyIEw2LjgwOCAxLjkzNiBMNi40MDkgMS44NDggTDYgMS44IEw1LjU4NiAxLjc5MiBMNS4xNyAxLjgyNiBMNC43NTYgMS45IEw0LjM1IDIuMDE2IEwzLjk1NCAyLjE3MiBMMy41NzMgMi4zNjggTDMuMjExIDIuNjAxIEwyLjg3MSAyLjg3MSBMMi41NTggMy4xNzUgTDIuMjc0IDMuNTEgTDIuMDIzIDMuODc0IEwxLjgwOCA0LjI2NCBMMS42MzEgNC42NzUgTDEuNDk1IDUuMTA0IEwxLjQgNS41NDcgTDEuMzUgNiBMMS4zNDQgNi40NTkgTDEuMzg0IDYuOTE4IEwxLjQ2OSA3LjM3NCBMMS42IDcuODIzIEwxLjc3NSA4LjI1OCBMMS45OTMgOC42NzcgTDIuMjUzIDkuMDc1IEwyLjU1MyA5LjQ0NyBMMi44ODkgOS43OSBMMy4yNiAxMC4xIEwzLjY2MiAxMC4zNzQgTDQuMDkxIDEwLjYwOCBMNC41NDQgMTAuOCBMNS4wMTYgMTAuOTQ3IEw1LjUwMyAxMS4wNDcgTDYgMTEuMSBMNi41MDMgMTEuMTAzIEw3LjAwNiAxMS4wNTcgTDcuNTA1IDEwLjk2MSBMNy45OTUgMTAuODE2IEw4LjQ3IDEwLjYyMiBMOC45MjcgMTAuMzgxIEw5LjM2IDEwLjA5NSBMOS43NjUgOS43NjUgTDEwLjEzOCA5LjM5NiBMMTAuNDc0IDguOTkgTDEwLjc3MSA4LjU1IEwxMS4wMjQgOC4wODEgTDExLjIzIDcuNTg3IEwxMS4zODggNy4wNzIgTDExLjQ5NSA2LjU0MSBMMTEuNTUgNiBMMTEuNTUxIDUuNDUzIEwxMS40OTkgNC45MDYgTDExLjM5MiA0LjM2NCBMMTEuMjMxIDMuODMzIEwxMS4wMTkgMy4zMTcgTDEwLjc1NSAyLjgyMyBMMTAuNDQyIDIuMzU0IEwxMC4wODQgMS45MTYgTDkuNjgxIDEuNTE0IEw5LjI0IDEuMTUxIEw4Ljc2MiAwLjgzMiBMOC4yNTMgMC41NjEgTDcuNzE3IDAuMzM5IEw3LjE2IDAuMTcgTDYuNTg1IDAuMDU3IEw2IDAiIGZpbGwtcnVsZT0ibm9uemVybyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIwLjQiIHN0cm9rZS1kYXNoYXJyYXk9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBvcGFjaXR5PSIxIi8+PC9zdmc+"
+    },
+    {
+      "id": "thermal-svg-box3d-one",
+      "mediaType": "image/svg+xml",
+      "sha256": "263c043be9eebf22bd9aedfcec095227950bfebca811de0b119664197671878f",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMiAxMiIgd2lkdGg9IjEybW0iIGhlaWdodD0iMTJtbSI+PGRlZnM+PC9kZWZzPjxwYXRoIGQ9Ik0yLjQgMyBMOS42IDMgTDkuNiA5IEwyLjQgOSBaIiBmaWxsPSIjZmZmZmZmIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjAuNCIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiLz48cGF0aCBkPSJNMi40IDMgTDYgMC42IEw2IDAuNiBMOS42IDMiIGZpbGw9IiNlOGU4ZTgiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMC40IiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIvPjxwYXRoIGQ9Ik05LjYgMyBMNiAwLjYgTDYgMC42IEwyLjQgMyIgZmlsbD0iI2QwZDBkMCIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIwLjQiIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbGluZWpvaW49Im1pdGVyIi8+PC9zdmc+"
+    },
+    {
+      "id": "thermal-svg-box3d-two",
+      "mediaType": "image/svg+xml",
+      "sha256": "b72747bbb4f254c2580cfd517cdc1e293dec34e7b7502756dce8719abde840d7",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMiAxMiIgd2lkdGg9IjEybW0iIGhlaWdodD0iMTJtbSI+PGRlZnM+PC9kZWZzPjxwYXRoIGQ9Ik0zLjYgMy42IEw4LjQgMy42IEw4LjQgOC40IEwzLjYgOC40IFogTTMuNiAzLjYgTC00LjA4IDEuNjggTDE2LjA4IDEuNjggTDguNCAzLjYgTTMuNiA4LjQgTC00LjA4IDEuNjggTTguNCA4LjQgTDE2LjA4IDEuNjgiIGZpbGwtcnVsZT0ibm9uemVybyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIwLjQiIHN0cm9rZS1kYXNoYXJyYXk9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBvcGFjaXR5PSIxIi8+PC9zdmc+"
+    },
+    {
+      "id": "thermal-svg-dip-pen",
+      "mediaType": "image/svg+xml",
+      "sha256": "a422e027b35365bf29cc46f8dbb78f170100963f21590c5e481040ebf6f15c31",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMCA2IiB3aWR0aD0iMjBtbSIgaGVpZ2h0PSI2bW0iPjxkZWZzPjwvZGVmcz48cGF0aCBkPSJNMCAxLjU2IEwyMCAyLjk0NyBMMjAgMy4xMjcgTDAgMy45NiBaIiBmaWxsLXJ1bGU9Im5vbnplcm8iIGZpbGw9IiMwMDAwMDAiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMCIgc3Ryb2tlLWRhc2hhcnJheT0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiIG9wYWNpdHk9IjEiLz48L3N2Zz4="
+    },
+    {
+      "id": "thermal-svg-outlined-text",
+      "mediaType": "image/svg+xml",
+      "sha256": "14bf2e4d6e702177736f88fd3bfa956bcc502d5a2aa105ecd93a75b9829476e2",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMiA2IiB3aWR0aD0iMTJtbSIgaGVpZ2h0PSI2bW0iPjxkZWZzPjwvZGVmcz48cGF0aCBkPSJNMCA2IEw2IDAgTDEyIDYgWiBNMy42IDMuNiBRNiAyLjQgOC40IDMuNiBaIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGZpbGw9IiMwMDAwMDAiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMC40IiBzdHJva2UtZGFzaGFycmF5PSJub25lIiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgb3BhY2l0eT0iMSIvPjwvc3ZnPg=="
+    },
+    {
+      "id": "thermal-svg-nonzero",
+      "mediaType": "image/svg+xml",
+      "sha256": "445c86c7c538852ddd2d8c6e7023830923dce36d93be812ee355f73b3d3cd78b",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA4IDYiIHdpZHRoPSI4bW0iIGhlaWdodD0iNm1tIj48ZGVmcz48L2RlZnM+PHBhdGggZD0iTTAgMCBMOCAwIEw4IDYgWiIgZmlsbC1ydWxlPSJub256ZXJvIiBmaWxsPSJibGFjayIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIwLjQiIHN0cm9rZS1kYXNoYXJyYXk9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgb3BhY2l0eT0iMSIvPjwvc3ZnPg=="
+    },
+    {
+      "id": "thermal-svg-spiral-forward",
+      "mediaType": "image/svg+xml",
+      "sha256": "500532a91d1de335daecb2cecf4c8439bcb0a707cdcc03b22e02a873a42ca64f",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2IDMiIHdpZHRoPSI2bW0iIGhlaWdodD0iM21tIj48ZGVmcz48L2RlZnM+PHBhdGggZD0iTTMgMS41IEwzLjAwMiAxLjQ4OCBMMy4wMDkgMS40NzcgTDMuMDIgMS40NjYgTDMuMDM2IDEuNDU3IEwzLjA1NSAxLjQ0OCBMMy4wNzggMS40NDIgTDMuMTA0IDEuNDM3IEwzLjEzMyAxLjQzNCBMMy4xNjMgMS40MzMgTDMuMTk1IDEuNDM1IEwzLjIyNyAxLjQzOSBMMy4yNiAxLjQ0NiBMMy4yOTIgMS40NTYgTDMuMzIyIDEuNDY4IEwzLjM1IDEuNDgzIEwzLjM3NSAxLjUgTDMuMzk3IDEuNTIgTDMuNDE0IDEuNTQxIEwzLjQyNiAxLjU2NSBMMy40MzMgMS41OSBMMy40MzQgMS42MTYgTDMuNDI5IDEuNjQzIEwzLjQxNyAxLjY3MSBMMy4zOTggMS42OTkgTDMuMzcyIDEuNzI2IEwzLjMzOSAxLjc1MyBMMy4yOTggMS43NzkgTDMuMjUxIDEuODAzIEwzLjE5NyAxLjgyNSBMMy4xMzcgMS44NDUgTDMuMDcxIDEuODYyIEwzIDEuODc1IEwyLjkyNCAxLjg4NSBMMi44NDUgMS44OTEgTDIuNzYyIDEuODkyIEwyLjY3NyAxLjg5IEwyLjU5MSAxLjg4MiBMMi41MDUgMS44NyBMMi40MiAxLjg1MyBMMi4zMzcgMS44MzEgTDIuMjU3IDEuODA1IEwyLjE4MiAxLjc3MyBMMi4xMTEgMS43MzggTDIuMDQ3IDEuNjk3IEwxLjk5MSAxLjY1MyBMMS45NDMgMS42MDUgTDEuOTA0IDEuNTU0IEwxLjg3NSAxLjUgTDEuODU3IDEuNDQ0IEwxLjg1MSAxLjM4NiBMMS44NTYgMS4zMjcgTDEuODc0IDEuMjY3IEwxLjkwNCAxLjIwNyBMMS45NDggMS4xNDggTDIuMDA0IDEuMDkxIEwyLjA3MiAxLjAzNiBMMi4xNTIgMC45ODQgTDIuMjQ1IDAuOTM1IEwyLjM0OCAwLjg5IEwyLjQ2MiAwLjg1IEwyLjU4NSAwLjgxNiBMMi43MTcgMC43ODcgTDIuODU1IDAuNzY1IEwzIDAuNzUgTDMuMTQ5IDAuNzQyIEwzLjMwMiAwLjc0MSBMMy40NTYgMC43NDkgTDMuNjEgMC43NjQgTDMuNzYyIDAuNzg3IEwzLjkxMSAwLjgxOCBMNC4wNTYgMC44NTcgTDQuMTkzIDAuOTAzIEw0LjMyMyAwLjk1NyBMNC40NDIgMS4wMTggTDQuNTUgMS4wODYgTDQuNjQ2IDEuMTU5IEw0LjcyNyAxLjIzOCBMNC43OTMgMS4zMjIgTDQuODQzIDEuNDA5IEw0Ljg3NSAxLjUgTDQuODg5IDEuNTkzIEw0Ljg4NSAxLjY4NyBMNC44NjIgMS43ODIgTDQuODE5IDEuODc3IEw0Ljc1NyAxLjk3IEw0LjY3NiAyLjA2IEw0LjU3NiAyLjE0NyBMNC40NTggMi4yMjkgTDQuMzIzIDIuMzA2IEw0LjE3MiAyLjM3NyBMNC4wMDUgMi40NCBMMy44MjUgMi40OTYgTDMuNjMzIDIuNTQzIEwzLjQzIDIuNTggTDMuMjE4IDIuNjA4IEwzIDIuNjI1IEwyLjc3NyAyLjYzMSBMMi41NTIgMi42MjYgTDIuMzI2IDIuNjEgTDIuMTAzIDIuNTgzIEwxLjg4NCAyLjU0NCBMMS42NzIgMi40OTQgTDEuNDY5IDIuNDMzIEwxLjI3NiAyLjM2MiBMMS4wOTggMi4yODEgTDAuOTM0IDIuMTkgTDAuNzg4IDIuMDkxIEwwLjY2MSAxLjk4NCBMMC41NTUgMS44NzEgTDAuNDcxIDEuNzUxIEwwLjQxMSAxLjYyNyBMMC4zNzUgMS41IEwwLjM2NCAxLjM3IEwwLjM3OSAxLjIzOSBMMC40MjEgMS4xMDkgTDAuNDg4IDAuOTggTDAuNTgyIDAuODU0IEwwLjcgMC43MzIgTDAuODQ0IDAuNjE1IEwxLjAxMSAwLjUwNiBMMS4yMDEgMC40MDQgTDEuNDExIDAuMzExIEwxLjY0MSAwLjIyOSBMMS44ODggMC4xNTcgTDIuMTUgMC4wOTggTDIuNDI0IDAuMDUyIEwyLjcwOCAwLjAxOSBMMyAwIiBmaWxsLXJ1bGU9Im5vbnplcm8iIGZpbGw9Im5vbmUiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMC40IiBzdHJva2UtZGFzaGFycmF5PSJub25lIiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgb3BhY2l0eT0iMSIvPjwvc3ZnPg=="
+    },
+    {
+      "id": "thermal-svg-dip-pen-plain",
+      "mediaType": "image/svg+xml",
+      "sha256": "99487f8a7c60ffb9d0cfe3c62b823449b83edc4f4986fe4122796ea2a60c2947",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMCAzIiB3aWR0aD0iMjBtbSIgaGVpZ2h0PSIzbW0iPjxkZWZzPjwvZGVmcz48cGF0aCBkPSJNMCAxLjM1IEwyMCAxLjY5NSBMMjAgMS43ODUgTDAgMS42NSBaIiBmaWxsLXJ1bGU9Im5vbnplcm8iIGZpbGw9IiMwMDAwMDAiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMCIgc3Ryb2tlLWRhc2hhcnJheT0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiIG9wYWNpdHk9IjEiLz48L3N2Zz4="
+    }
+  ],
+  "fields": [],
+  "extensions": {
+    "makersbrain.render:dither": {
+      "algorithm": "auto",
+      "threshold": 128
+    },
+    "makersbrain.editor:state": {
+      "id": "9b0c2f0e-1111-4c6e-9a51-000000000003",
+      "createdAt": "2026-12-21T09:00:00.000Z",
+      "modifiedAt": "2026-12-21T10:30:00.000Z",
+      "mediaLayout": {
+        "safeArea": {
+          "x": 0,
+          "y": 0,
+          "width": 70,
+          "height": 40
+        },
+        "showCutLine": false
+      },
+      "fonts": [
+        {
+          "id": "font-demo",
+          "name": "Corpus Demo 400 normal.ttf",
+          "mimeType": "font/ttf",
+          "sha256": "cb40a3b0aed56dbd2465355ff5ac53ea5e6b567877132844d8f780fd600bdade",
+          "data": "AAEAAAAHAEAAAgAwY21hcAAJAHYAAAEAAAAALGdseWbxy2aYAAABNAAAAFxoZWFk8jXd+AAAAHwAAAA2aGhlYQZhAMoAAAC0AAAAJGhtdHgEdABqAAAA+AAAAAhsb2NhAC4AFAAAASwAAAAGbWF4cAAFAAsAAADYAAAAIAABAAAAAQAA9ZwpRF8PPPUAAgPoAAAAALSS9AAAAAAA3C+mXAAGAAACWAK8AAAAAwACAAAAAAAAAAEAAAQA/nAAAAJYAAb//wJYAAEAAAAAAAAAAAAAAAAAAAACAAEAAAACAAsAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAACWABkAhwABgAAAAEAAAADAAAADAAEACAAAAAEAAQAAQAAAEH//wAAAEH////AAAEAAAAAAAAAFAAuAAAAAgBkAAACWAK8AAMABwAAMxEhESUhESFkAfT+NAGk/lwCvP1EKAJsAAIABgAAAh0CkAACAAoAABMzAwETMxMjJyMHrcRj/vjaYN1ZPu9CAQsBQP21ApD9cMjIAA==",
+          "family": "Corpus Demo",
+          "weight": 400,
+          "style": "normal"
+        }
+      ],
+      "resourceNames": {
+        "font-demo": "Corpus Demo 400 normal.ttf",
+        "thermal-svg-linear-gradient": "linear-gradient.svg",
+        "thermal-svg-radial-gradient": "radial-gradient.svg",
+        "thermal-svg-dots": "dots.svg",
+        "thermal-svg-diagonal": "diagonal.svg",
+        "thermal-svg-grid": "grid.svg",
+        "thermal-svg-dashed": "dashed.svg",
+        "thermal-svg-dotted": "dotted.svg",
+        "thermal-svg-round-cap": "round-cap.svg",
+        "thermal-svg-square-cap": "square-cap.svg",
+        "thermal-svg-rounded": "rounded.svg",
+        "thermal-svg-dashed-ellipse": "dashed-ellipse.svg",
+        "thermal-svg-star": "star.svg",
+        "thermal-svg-spiral": "spiral.svg",
+        "thermal-svg-box3d-one": "box3d-one.svg",
+        "thermal-svg-box3d-two": "box3d-two.svg",
+        "thermal-svg-dip-pen": "dip-pen.svg",
+        "thermal-svg-outlined-text": "outlined-text.svg",
+        "thermal-svg-nonzero": "nonzero.svg",
+        "thermal-svg-spiral-forward": "spiral-forward.svg",
+        "thermal-svg-dip-pen-plain": "dip-pen-plain.svg"
+      },
+      "elements": {
+        "linear-gradient": {
+          "name": "linear-gradient",
+          "visible": true,
+          "locked": false,
+          "fillGradient": {
+            "type": "linear",
+            "angle": 45,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#000000"
+              },
+              {
+                "offset": 1,
+                "color": "#ffffff",
+                "opacity": 0.5
+              }
+            ]
+          },
+          "paint": {
+            "fillColor": "#000000"
+          },
+          "fallback": {
+            "id": "linear-gradient",
+            "name": "linear-gradient",
+            "transform": {
+              "x": 2,
+              "y": 2,
+              "width": 12,
+              "height": 8,
+              "rotation": 0
+            },
+            "zIndex": 0,
+            "visible": true,
+            "locked": false,
+            "type": "rectangle",
+            "strokeWidth": 0.4,
+            "filled": true,
+            "fillColor": "#000000",
+            "fillGradient": {
+              "type": "linear",
+              "angle": 45,
+              "stops": [
+                {
+                  "offset": 0,
+                  "color": "#000000"
+                },
+                {
+                  "offset": 1,
+                  "color": "#ffffff",
+                  "opacity": 0.5
+                }
+              ]
+            }
+          }
+        },
+        "radial-gradient": {
+          "name": "radial-gradient",
+          "visible": true,
+          "locked": false,
+          "fillGradient": {
+            "type": "radial",
+            "angle": 0,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#ffffff"
+              },
+              {
+                "offset": 0.6,
+                "color": "#808080"
+              },
+              {
+                "offset": 1,
+                "color": "#000000"
+              }
+            ]
+          },
+          "fallback": {
+            "id": "radial-gradient",
+            "name": "radial-gradient",
+            "transform": {
+              "x": 16,
+              "y": 2,
+              "width": 12,
+              "height": 8,
+              "rotation": 0
+            },
+            "zIndex": 1,
+            "visible": true,
+            "locked": false,
+            "type": "triangle",
+            "strokeWidth": 0.4,
+            "filled": true,
+            "fillGradient": {
+              "type": "radial",
+              "angle": 0,
+              "stops": [
+                {
+                  "offset": 0,
+                  "color": "#ffffff"
+                },
+                {
+                  "offset": 0.6,
+                  "color": "#808080"
+                },
+                {
+                  "offset": 1,
+                  "color": "#000000"
+                }
+              ]
+            }
+          }
+        },
+        "dots": {
+          "name": "dots",
+          "visible": true,
+          "locked": false,
+          "fillPattern": {
+            "type": "dots",
+            "foreground": "#000000",
+            "background": "#ffffff",
+            "scale": 2
+          },
+          "fallback": {
+            "id": "dots",
+            "name": "dots",
+            "transform": {
+              "x": 30,
+              "y": 2,
+              "width": 12,
+              "height": 8,
+              "rotation": 0
+            },
+            "zIndex": 2,
+            "visible": true,
+            "locked": false,
+            "type": "ellipse",
+            "strokeWidth": 0.4,
+            "filled": true,
+            "fillPattern": {
+              "type": "dots",
+              "foreground": "#000000",
+              "background": "#ffffff",
+              "scale": 2
+            }
+          }
+        },
+        "diagonal": {
+          "name": "diagonal",
+          "visible": true,
+          "locked": false,
+          "fillPattern": {
+            "type": "diagonal",
+            "foreground": "#000000",
+            "background": "#ffffff",
+            "scale": 1
+          },
+          "paint": {
+            "strokeJoin": "round"
+          },
+          "fallback": {
+            "id": "diagonal",
+            "name": "diagonal",
+            "transform": {
+              "x": 44,
+              "y": 2,
+              "width": 12,
+              "height": 8,
+              "rotation": 0
+            },
+            "zIndex": 3,
+            "visible": true,
+            "locked": false,
+            "type": "rectangle",
+            "strokeWidth": 0.4,
+            "filled": true,
+            "strokeJoin": "round",
+            "fillPattern": {
+              "type": "diagonal",
+              "foreground": "#000000",
+              "background": "#ffffff",
+              "scale": 1
+            }
+          }
+        },
+        "grid": {
+          "name": "grid",
+          "visible": true,
+          "locked": false,
+          "fillPattern": {
+            "type": "grid",
+            "foreground": "#000000",
+            "background": "#ffffff",
+            "scale": 3
+          },
+          "opacity": 0.7,
+          "fallback": {
+            "id": "grid",
+            "name": "grid",
+            "transform": {
+              "x": 58,
+              "y": 2,
+              "width": 8,
+              "height": 8,
+              "rotation": 0
+            },
+            "zIndex": 4,
+            "visible": true,
+            "locked": false,
+            "opacity": 0.7,
+            "type": "polygon",
+            "strokeWidth": 0.4,
+            "filled": true,
+            "sides": 5,
+            "rounded": 0.2,
+            "randomAmount": 0,
+            "randomSeed": 1,
+            "strokeCap": "butt",
+            "strokeJoin": "bevel",
+            "fillPattern": {
+              "type": "grid",
+              "foreground": "#000000",
+              "background": "#ffffff",
+              "scale": 3
+            }
+          }
+        },
+        "dashed": {
+          "name": "dashed",
+          "visible": true,
+          "locked": false,
+          "paint": {
+            "strokeColor": "#333333",
+            "strokeDash": "dashed"
+          },
+          "fallback": {
+            "id": "dashed",
+            "name": "dashed",
+            "transform": {
+              "x": 2,
+              "y": 12,
+              "width": 24,
+              "height": 1,
+              "rotation": 0
+            },
+            "zIndex": 5,
+            "visible": true,
+            "locked": false,
+            "type": "line",
+            "strokeWidth": 0.5,
+            "filled": false,
+            "strokeDash": "dashed",
+            "strokeColor": "#333333"
+          }
+        },
+        "dotted": {
+          "name": "dotted",
+          "visible": true,
+          "locked": false,
+          "paint": {
+            "strokeDash": "dotted"
+          },
+          "fallback": {
+            "id": "dotted",
+            "name": "dotted",
+            "transform": {
+              "x": 2,
+              "y": 15,
+              "width": 24,
+              "height": 1,
+              "rotation": 0
+            },
+            "zIndex": 6,
+            "visible": true,
+            "locked": false,
+            "type": "line",
+            "strokeWidth": 0.5,
+            "filled": false,
+            "strokeDash": "dotted"
+          }
+        },
+        "round-cap": {
+          "name": "round-cap",
+          "visible": true,
+          "locked": false,
+          "paint": {
+            "strokeCap": "round"
+          },
+          "fallback": {
+            "id": "round-cap",
+            "name": "round-cap",
+            "transform": {
+              "x": 2,
+              "y": 18,
+              "width": 24,
+              "height": 1,
+              "rotation": 0
+            },
+            "zIndex": 7,
+            "visible": true,
+            "locked": false,
+            "type": "line",
+            "strokeWidth": 1,
+            "filled": false,
+            "strokeCap": "round"
+          }
+        },
+        "square-cap": {
+          "name": "square-cap",
+          "visible": true,
+          "locked": false,
+          "paint": {
+            "strokeCap": "square"
+          },
+          "fallback": {
+            "id": "square-cap",
+            "name": "square-cap",
+            "transform": {
+              "x": 2,
+              "y": 21,
+              "width": 24,
+              "height": 1,
+              "rotation": 0
+            },
+            "zIndex": 8,
+            "visible": true,
+            "locked": false,
+            "type": "line",
+            "strokeWidth": 1,
+            "filled": false,
+            "strokeCap": "square"
+          }
+        },
+        "rounded": {
+          "name": "rounded",
+          "visible": true,
+          "locked": false,
+          "paint": {
+            "strokeJoin": "miter",
+            "cornerRadius": 2
+          },
+          "fallback": {
+            "id": "rounded",
+            "name": "rounded",
+            "transform": {
+              "x": 30,
+              "y": 12,
+              "width": 12,
+              "height": 8,
+              "rotation": 0
+            },
+            "zIndex": 9,
+            "visible": true,
+            "locked": false,
+            "type": "rectangle",
+            "strokeWidth": 0.4,
+            "filled": false,
+            "cornerRadius": 2,
+            "strokeJoin": "miter"
+          }
+        },
+        "dashed-ellipse": {
+          "name": "dashed-ellipse",
+          "visible": false,
+          "locked": false,
+          "paint": {
+            "strokeDash": "dashed"
+          },
+          "fallback": {
+            "id": "dashed-ellipse",
+            "name": "dashed-ellipse",
+            "transform": {
+              "x": 44,
+              "y": 12,
+              "width": 12,
+              "height": 8,
+              "rotation": 0
+            },
+            "zIndex": 10,
+            "visible": false,
+            "locked": false,
+            "type": "ellipse",
+            "strokeWidth": 0.4,
+            "filled": false,
+            "strokeDash": "dashed"
+          }
+        },
+        "star": {
+          "name": "star",
+          "visible": true,
+          "locked": false,
+          "fallback": {
+            "id": "star",
+            "name": "star",
+            "transform": {
+              "x": 58,
+              "y": 12,
+              "width": 8,
+              "height": 8,
+              "rotation": 0
+            },
+            "zIndex": 11,
+            "visible": true,
+            "locked": false,
+            "type": "star",
+            "strokeWidth": 0.4,
+            "filled": true,
+            "fillColor": "#000000",
+            "sides": 7,
+            "innerRadius": 0.4,
+            "rounded": 0,
+            "randomAmount": 0.3,
+            "randomSeed": 7,
+            "strokeDash": "solid"
+          }
+        },
+        "spiral": {
+          "name": "spiral",
+          "visible": true,
+          "locked": false,
+          "fallback": {
+            "id": "spiral",
+            "name": "spiral",
+            "transform": {
+              "x": 2,
+              "y": 24,
+              "width": 12,
+              "height": 12,
+              "rotation": 0
+            },
+            "zIndex": 12,
+            "visible": true,
+            "locked": false,
+            "type": "path",
+            "commands": [
+              {
+                "kind": "M",
+                "values": [
+                  0.5,
+                  0.45
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4948694153108746,
+                  0.44790829946325217
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.489330998014743,
+                  0.44636330497794835
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.48344470200033146,
+                  0.44542449647777244
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4772781712033228,
+                  0.4451446527571423
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.47090598264902045,
+                  0.44556892196599995
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4644087819471817,
+                  0.4467339779618682
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.45787232097350794,
+                  0.4486672745813807
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.45138640879342484,
+                  0.45138640879342484
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4450437880812429,
+                  0.45489860245399083
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.43893895034653185,
+                  0.459200311012623
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.43316690418610126,
+                  0.46427696603740487
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4278219115225557,
+                  0.47010285684647735
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4229962073590488,
+                  0.47664115487717995
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.41877871896660745,
+                  0.48384408270803936
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4152538006193207,
+                  0.49165322789381083
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4125,
+                  0.5
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4105888722130448,
+                  0.508806227451484
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4095838569628272,
+                  0.5179848890608618
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4095392338878146,
+                  0.5274409733967109
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4104991702879691,
+                  0.537072457510368
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.41249687455293665,
+                  0.5467713949819545
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4155538675005227,
+                  0.5564251017910533
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4196793825802781,
+                  0.5659174271826288
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4248699044989293,
+                  0.5751300955010706
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.43110885429785417,
+                  0.5839441039198597
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4383664272743879,
+                  0.5922411601148136
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.44659958840642994,
+                  0.5999051432269621
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.45575222813278643,
+                  0.6068235709466175
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4657554794801376,
+                  0.612889055230909
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.47652819563243454,
+                  0.6180007290485137
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.48797758513145234,
+                  0.6220656266308866
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5,
+                  0.625
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5124818702138424,
+                  0.6267305550371626
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5253007761364666,
+                  0.6271955910522939
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5383266487937532,
+                  0.6263460287021432
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.551423086224059,
+                  0.6241463121812042
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5644487726129294,
+                  0.6205751728601266
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5772589855292883,
+                  0.6156262429608227
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5897071753387654,
+                  0.6093085094208246
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6016465997955662,
+                  0.6016465997955662
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6129319959209623,
+                  0.5926808938582826
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.623421270576159,
+                  0.5824674564638472
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6329771906400254,
+                  0.571077789224545
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6414690534157907,
+                  0.5585984005809045
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6487743178208668,
+                  0.5451301959169047
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6547801770636348,
+                  0.5307876914431703
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.659385053881094,
+                  0.5156980576309061
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6625,
+                  0.5
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.66404998228737,
+                  0.48384248702379906
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6639750390674151,
+                  0.46738333678792854
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6622312912921011,
+                  0.4507876758092045
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6587917946503774,
+                  0.43422628506225014
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.65364722027319,
+                  0.41787384975609576
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6468063534221682,
+                  0.4019071307324765
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6382964014219271,
+                  0.3865030765050978
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6281631040900618,
+                  0.3718368959099383
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6164706420144194,
+                  0.3580801120779351
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6033013402020823,
+                  0.3453986189624955
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.58875516685552,
+                  0.3339507619469113
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5729490292945953,
+                  0.32388546411503605
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.556015871313947,
+                  0.3153404195891753
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5381035785187751,
+                  0.3084403749212441
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5193737003932647,
+                  0.30329551886869854
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5000000000000001,
+                  0.3
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.48016684426144063,
+                  0.2986305904624227
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4600674497123236,
+                  0.29924551291746376
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.439902000412162,
+                  0.30188344611794116
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4198756563485593,
+                  0.3065627228804493
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.40019647212512083,
+                  0.31328073231374665
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.3810732469942415,
+                  0.3220135361164863
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.3627133283489612,
+                  0.33271570657697
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.3453203916154429,
+                  0.34532039161544253
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.3290922200768326,
+                  0.35973960982944375
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.3142185085011501,
+                  0.3758647760596826
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.300878714533848,
+                  0.39356745551350514
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.28923998164586273,
+                  0.41270034199171374
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.2794551569992174,
+                  0.43309845328901075
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.27166092690612287,
+                  0.4545805344056202
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.2659760916184912,
+                  0.47695065684437676
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.2625,
+                  0.4999999999999999
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.26131116321221526,
+                  0.5235087985009179
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.2624660649023426,
+                  0.5472484373632808
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.2659981835279833,
+                  0.5709836749848803
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.2719172404112761,
+                  0.5944749723651316
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.2802086849006834,
+                  0.617480905505854
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.29083342565514086,
+                  0.6397606367439936
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.3037278145758674,
+                  0.6610764198071755
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.318803887320947,
+                  0.6811961126790526
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.3359498616733073,
+                  0.6998956719242703
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.35503089232144747,
+                  0.7169616019601954
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.37589007788253015,
+                  0.7321933328792153
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.3983497132780228,
+                  0.7454055008233105
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.422212777891968,
+                  0.7564301055907403
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.44726464733001536,
+                  0.7651185211089983
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4732750140820182,
+                  0.7713433356317162
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4999999999999999,
+                  0.775
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5271844412632763,
+                  0.7760082640379922
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5545643244388856,
+                  0.7743133831127785
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5818693503819227,
+                  0.7698870790619745
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6088256010788224,
+                  0.7627282420578971
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.635158283136829,
+                  0.75286336251238
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6605945204822286,
+                  0.7403466848062046
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6848661679633121,
+                  0.7252600774252352
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7077126169735484,
+                  0.7077126169735483
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7288835639253729,
+                  0.6878398864828295
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7481417124215408,
+                  0.6658029914167876
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7652653802922786,
+                  0.6417872997484447
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7800509832924837,
+                  0.616000915435668
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.792315368180698,
+                  0.5886728975050745
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.8018979691241194,
+                  0.5600512397455895
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.8086627628819236,
+                  0.5304006286803403
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.8125,
+                  0.5000000000000001
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.8133276912881995,
+                  0.46913991597436516
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.8110928311278998,
+                  0.4381197884855097
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.8057723416519323,
+                  0.407244974221035
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7973737245270704,
+                  0.37682377020748675
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7859354099254433,
+                  0.3471643392321962
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7715267952675501,
+                  0.3185715957795363
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7542479694263379,
+                  0.2913440838805512
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7342291212680442,
+                  0.2657708787319565
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7116296346389661,
+                  0.24212854407352447
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6866368751550227,
+                  0.2206781771171138
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6594646773794197,
+                  0.20166257229465817
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.630351544149359,
+                  0.18530353423834306
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5995585729021168,
+                  0.17179936922934413
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5673671268211943,
+                  0.16132258286075946
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5340762714426989,
+                  0.15401780986786906
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5000000000000002,
+                  0.15000000000000002
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4654642732120067,
+                  0.1493528814615931
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.43080390140990493,
+                  0.15212772085697912
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.3963592988239927,
+                  0.15834239575810988
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.3624731414937959,
+                  0.1679807930037563
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.32948696160122126,
+                  0.18099254266149334
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.29773771204130134,
+                  0.19729309427110447
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.2675543357244146,
+                  0.21676413857255944
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.2392543744374605,
+                  0.23925437443746067
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.21314065207242183,
+                  0.2645806172048972
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.18949806665576835,
+                  0.29252924110674217
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.16859052488159482,
+                  0.32285794498960535
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.15065805176916985,
+                  0.3552978271369501
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.1359141066393863,
+                  0.3895557517008408
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.12454313484563834,
+                  0.4253169861032009
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.11669838261766169,
+                  0.4622480857949426
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.11249999999999999,
+                  0.4999999999999998
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.11203345421138572,
+                  0.5382113695503518
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.115348272841858,
+                  0.5765119856656998
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.12245713316815177,
+                  0.614526376573049
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.13333531053458325,
+                  0.6518774872198956
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.1479204952484297,
+                  0.688190416029753
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.16611298380975942,
+                  0.7230961716969343
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.18777624657145625,
+                  0.7562354124317214
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.21273787014296514,
+                  0.787262129857035
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.24079086904876046,
+                  0.8158472399286807
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.27169535736850703,
+                  0.8416820438055771
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.3051805673586304,
+                  0.8644815225314685
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.34094719842325916,
+                  0.8839874307000034
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.37867007630379834,
+                  0.8999711559505715
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.41800109902759536,
+                  0.9122363131694826
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.45857244303258476,
+                  0.9206210446325458
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.49999999999999895,
+                  0.925
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.541887012312711,
+                  0.9252859730388217
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5838278727413038,
+                  0.9214311751732633
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.625412051970092,
+                  0.9134281294218058
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6662281159335843,
+                  0.9013101719345908
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7058677936607285,
+                  0.8851515521646333
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7439300554351701,
+                  0.8650671266515857
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7800251605878588,
+                  0.841211645429646
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.8137786341515311,
+                  0.8137786341515298
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.8448351319297829,
+                  0.782998879107377
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.8728621542669229,
+                  0.7491385263697274
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.8975535699445314,
+                  0.7124968102723452
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.9186329131691768,
+                  0.673403430290431
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.9358564185405291,
+                  0.6322155990932448
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.949015761184604,
+                  0.5893147880480087
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.9579404718827529,
+                  0.5451031997297762
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.9624999999999999,
+                  0.5000000000000003
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.962605400289029,
+                  0.45443734492492965
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.9582106231883845,
+                  0.40885624018309075
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.9493133920117633,
+                  0.3637022726328649
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.9359556544037637,
+                  0.31942125535272414
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.9182235995776962,
+                  0.27645482870829596
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.8962472371129324,
+                  0.23523606082659687
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.8701995374307481,
+                  0.19618509125600403
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.8402951384460271,
+                  0.15970486155397517
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.806788627263513,
+                  0.126176976069114
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7699724101079646,
+                  0.09595773527173301
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7301741879033196,
+                  0.06937438264240497
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6877540590041211,
+                  0.046721604361649516
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6431012744902865,
+                  0.02825831886951291
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5966306751236127,
+                  0.014204790800274758
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.548778842492134,
+                  0.004740100867039632
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4999999999999995,
+                  0
+                ]
+              }
+            ],
+            "strokeWidth": 0.4,
+            "filled": false,
+            "generator": {
+              "kind": "spiral",
+              "turns": 3,
+              "divergence": 1,
+              "innerRadius": 0.1,
+              "reverse": true
+            }
+          }
+        },
+        "box3d-one": {
+          "name": "box3d-one",
+          "visible": true,
+          "locked": false,
+          "fallback": {
+            "id": "box3d-one",
+            "name": "box3d-one",
+            "transform": {
+              "x": 16,
+              "y": 24,
+              "width": 12,
+              "height": 12,
+              "rotation": 0
+            },
+            "zIndex": 13,
+            "visible": true,
+            "locked": false,
+            "type": "path",
+            "commands": [
+              {
+                "kind": "M",
+                "values": [
+                  0.2,
+                  0.25
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.8,
+                  0.25
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.8,
+                  0.75
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.2,
+                  0.75
+                ]
+              },
+              {
+                "kind": "Z",
+                "values": []
+              },
+              {
+                "kind": "M",
+                "values": [
+                  0.2,
+                  0.25
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5,
+                  0.04999999999999999
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5,
+                  0.04999999999999999
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.8,
+                  0.25
+                ]
+              },
+              {
+                "kind": "M",
+                "values": [
+                  0.8,
+                  0.25
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5,
+                  0.04999999999999999
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5,
+                  0.04999999999999999
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.2,
+                  0.25
+                ]
+              }
+            ],
+            "strokeWidth": 0.4,
+            "filled": false,
+            "generator": {
+              "kind": "box3d",
+              "perspective": "one-point",
+              "vanishingX": 0.5,
+              "vanishingY": 0.05,
+              "depth": 1,
+              "secondVanishingX": 1.5,
+              "secondVanishingY": 0.5,
+              "faceFills": [
+                "#ffffff",
+                "#e8e8e8",
+                "#d0d0d0",
+                "#b8b8b8"
+              ]
+            }
+          }
+        },
+        "box3d-two": {
+          "name": "box3d-two",
+          "visible": true,
+          "locked": false,
+          "fallback": {
+            "id": "box3d-two",
+            "name": "box3d-two",
+            "transform": {
+              "x": 30,
+              "y": 24,
+              "width": 12,
+              "height": 12,
+              "rotation": 0
+            },
+            "zIndex": 14,
+            "visible": true,
+            "locked": false,
+            "type": "path",
+            "commands": [
+              {
+                "kind": "M",
+                "values": [
+                  0.3,
+                  0.3
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7,
+                  0.3
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7,
+                  0.7
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.3,
+                  0.7
+                ]
+              },
+              {
+                "kind": "Z",
+                "values": []
+              },
+              {
+                "kind": "M",
+                "values": [
+                  0.3,
+                  0.3
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  -0.34000000000000014,
+                  0.13999999999999999
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  1.34,
+                  0.13999999999999999
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7,
+                  0.3
+                ]
+              },
+              {
+                "kind": "M",
+                "values": [
+                  0.3,
+                  0.7
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  -0.34000000000000014,
+                  0.13999999999999999
+                ]
+              },
+              {
+                "kind": "M",
+                "values": [
+                  0.7,
+                  0.7
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  1.34,
+                  0.13999999999999999
+                ]
+              }
+            ],
+            "strokeWidth": 0.4,
+            "filled": false,
+            "generator": {
+              "kind": "box3d",
+              "perspective": "two-point",
+              "vanishingX": -0.5,
+              "vanishingY": 0.1,
+              "depth": 0.8,
+              "secondVanishingX": 1.5,
+              "secondVanishingY": 0.1
+            }
+          }
+        },
+        "dip-pen": {
+          "name": "dip-pen",
+          "visible": true,
+          "locked": false,
+          "fallback": {
+            "id": "dip-pen",
+            "name": "dip-pen",
+            "transform": {
+              "x": 44,
+              "y": 24,
+              "width": 20,
+              "height": 6,
+              "rotation": 0
+            },
+            "zIndex": 15,
+            "visible": true,
+            "locked": false,
+            "type": "path",
+            "commands": [
+              {
+                "kind": "M",
+                "values": [
+                  0,
+                  0.26
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  1,
+                  0.4911880215351701
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  1,
+                  0.5211880215351701
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0,
+                  0.6599999999999999
+                ]
+              },
+              {
+                "kind": "Z",
+                "values": []
+              }
+            ],
+            "strokeWidth": 0,
+            "filled": true,
+            "fillColor": "#000000",
+            "generator": {
+              "kind": "dipPen",
+              "widthMm": 4,
+              "thinning": 10,
+              "angle": 30,
+              "mass": 2,
+              "fixation": -90,
+              "pressureSensitive": true,
+              "minWidth": 0.5,
+              "maxWidth": 2
+            }
+          }
+        },
+        "outlined-text": {
+          "name": "outlined-text",
+          "visible": true,
+          "locked": false,
+          "fallback": {
+            "id": "outlined-text",
+            "name": "outlined-text",
+            "transform": {
+              "x": 44,
+              "y": 32,
+              "width": 12,
+              "height": 6,
+              "rotation": 0
+            },
+            "zIndex": 16,
+            "visible": true,
+            "locked": false,
+            "type": "path",
+            "commands": [
+              {
+                "kind": "M",
+                "values": [
+                  0,
+                  1
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5,
+                  0
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  1,
+                  1
+                ]
+              },
+              {
+                "kind": "Z",
+                "values": []
+              },
+              {
+                "kind": "M",
+                "values": [
+                  0.3,
+                  0.6
+                ]
+              },
+              {
+                "kind": "Q",
+                "values": [
+                  0.5,
+                  0.4,
+                  0.7,
+                  0.6
+                ]
+              },
+              {
+                "kind": "Z",
+                "values": []
+              }
+            ],
+            "strokeWidth": 0.4,
+            "filled": true,
+            "fillColor": "#000000",
+            "fillRule": "evenodd",
+            "sourceText": "A",
+            "sourceFontResourceId": "font-demo"
+          }
+        },
+        "nonzero": {
+          "name": "nonzero",
+          "visible": true,
+          "locked": true,
+          "fallback": {
+            "id": "nonzero",
+            "name": "nonzero",
+            "transform": {
+              "x": 58,
+              "y": 32,
+              "width": 8,
+              "height": 6,
+              "rotation": 0
+            },
+            "zIndex": 17,
+            "visible": true,
+            "locked": true,
+            "type": "path",
+            "commands": [
+              {
+                "kind": "M",
+                "values": [
+                  0,
+                  0
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  1,
+                  0
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  1,
+                  1
+                ]
+              },
+              {
+                "kind": "Z",
+                "values": []
+              }
+            ],
+            "strokeWidth": 0.4,
+            "filled": true,
+            "fillRule": "nonzero",
+            "strokeCap": "round",
+            "strokeJoin": "round"
+          }
+        },
+        "spiral-forward": {
+          "name": "spiral-forward",
+          "visible": true,
+          "locked": false,
+          "fallback": {
+            "id": "spiral-forward",
+            "name": "spiral-forward",
+            "transform": {
+              "x": 2,
+              "y": 37,
+              "width": 6,
+              "height": 3,
+              "rotation": 0
+            },
+            "zIndex": 18,
+            "visible": true,
+            "locked": false,
+            "type": "path",
+            "commands": [
+              {
+                "kind": "M",
+                "values": [
+                  0.5,
+                  0.5
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5003828794544124,
+                  0.49611255966143675
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.501524143140751,
+                  0.49233761499684975
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5034017735615758,
+                  0.4887858554406382
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5059794286307046,
+                  0.48556438230451116
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5092069675161328,
+                  0.4827749753056962
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.513021177336397,
+                  0.4805124309616591
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5173466913638497,
+                  0.47886299541586264
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5220970869120796,
+                  0.4779029130879204
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5271761487510337,
+                  0.47769711110362184
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5324792817305681,
+                  0.47829803777267177
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5378950543274684,
+                  0.4797446714645079
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5433068530864665,
+                  0.4820617141078864
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5485946264239012,
+                  0.48525898123317185
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5536366950220517,
+                  0.489330998014743
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.558311605078449,
+                  0.4942568081838148
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5625,
+                  0.5
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5660864857555756,
+                  0.5065089507250099
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5689614650283521,
+                  0.513717288266759
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5710229155426249,
+                  0.5215445658899797
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5721780884774443,
+                  0.5298971431535227
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.572345103716076,
+                  0.5386692635677577
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.57145441980725,
+                  0.547744316900122
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5694501579193084,
+                  0.5569962716240775
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5662912607362388,
+                  0.5662912607362388
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.561952469156606,
+                  0.5754893020862047
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5564251017910533,
+                  0.5844461324994773
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5497176245871169,
+                  0.5930151333492406
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5418560004149318,
+                  0.601049323868422
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5328838110952321,
+                  0.6084033974071643
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5228621471112651,
+                  0.6149357750472536
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5118692630867827,
+                  0.6205106504954614
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5,
+                  0.625
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4873649780043926,
+                  0.6282855311725879
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.47408956660723295,
+                  0.6302605450535541
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4603126417816165,
+                  0.630831686525888
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.44618514232365925,
+                  0.6299205592593997
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4318684403806175,
+                  0.6274651827378481
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4175325435361528,
+                  0.623421270576159
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.40335414811569464,
+                  0.6177633112544795
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.38951456543960195,
+                  0.610485434560398
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.3761975445786242,
+                  0.6016020494168339
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.36358701673161364,
+                  0.5911482413547785
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.35186478762898726,
+                  0.5791799206387418
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.3412082053496226,
+                  0.5657737149377499
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.3317878316095727,
+                  0.551026603423636
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.32376514492754455,
+                  0.5350552922372731
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.31729030408752634,
+                  0.5179953343573802
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.3125,
+                  0.5
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.30951542341039984,
+                  0.4812389067337951
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.30844037492124404,
+                  0.46189642148122495
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.30935954249084896,
+                  0.44216984945321264
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.3123369699586449,
+                  0.4222674278008411
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.3174147382403796,
+                  0.4024061443289927
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.3246118786549318,
+                  0.3828094039724277
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.33392353541034947,
+                  0.3637045678554668
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.3453203916154427,
+                  0.34532039161544276
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.3587483703229382,
+                  0.32788439124345314
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.3741286190814964,
+                  0.3116201659627046
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.3913577833096333,
+                  0.2967447086072151
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4103085705394319,
+                  0.2834657345676672
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4308306042479601,
+                  0.2719790606263096
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.45275156263671884,
+                  0.26246606490234264
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.47587859437202223,
+                  0.2550912586705141
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.49999999999999994,
+                  0.25
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5248871645368024,
+                  0.24731637799338752
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5502967236447831,
+                  0.24714129489604214
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5759729428751912,
+                  0.24955077150758592
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6016502867219771,
+                  0.2545944991766895
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6270561517226322,
+                  0.2622946592186074
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6519137355912974,
+                  0.27264502788602274
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6759450124047611,
+                  0.2856103820751784
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6988737822087164,
+                  0.30112621779128346
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7204287620917178,
+                  0.31909879006271036
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7403466848062045,
+                  0.3394054795177712
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.758375370414557,
+                  0.3618954872580084
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7742767362142882,
+                  0.38639085601661377
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7878297103569534,
+                  0.41268781191955617
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7988330151228593,
+                  0.4405584175107108
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.8071077867464982,
+                  0.4697525231014247
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.8125,
+                  0.49999999999999994
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.8148826674236248,
+                  0.5310132358073999
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.8141577851291598,
+                  0.5624898687707908
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.8102579994756771,
+                  0.5941157352035954
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.803147971605266,
+                  0.6255680012447952
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7928254198031648,
+                  0.6565184477742569
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7793218228828864,
+                  0.6866368751550225
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7627027712599928,
+                  0.7155945926649887
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.743067956032876,
+                  0.7430679560328755
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.7205507901975173,
+                  0.7687419154268891
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.695317660045954,
+                  0.7923135355751136
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6675668087936164,
+                  0.8134954494363292
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.6375268585062044,
+                  0.8320192069962435
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.605454980408848,
+                  0.8476384813402165
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.571634727615297,
+                  0.8601320951480612
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5363735481691728,
+                  0.8693068321635106
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.5000000000000001,
+                  0.875
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.46286069292200266,
+                  0.8770817128406372
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.42531698610320123,
+                  0.8754568651543617
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.3877414724680007,
+                  0.8700667704589401
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.35051428423238673,
+                  0.8608904423872215
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.3140192561741182,
+                  0.847945498824937
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.27863998528125244,
+                  0.8312886736517955
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.24475582707478355,
+                  0.8110159245951639
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.2127378701429649,
+                  0.7872621298570348
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.18294493123793987,
+                  0.7602003704577451
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.15571961365597742,
+                  0.730040799609679
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.13138447154189858,
+                  0.6970291048452414
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.11023832222180102,
+                  0.6614445730290226
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.09255274767652061,
+                  0.623597772737252
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.07856882482673688,
+                  0.583827872741305
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.06849412241947711,
+                  0.5424996194397704
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.0625,
+                  0.5000000000000001
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.06071924174235055,
+                  0.4567346216514052
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.06324405482043632,
+                  0.41312384097719335
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.07012445855779686,
+                  0.36959868013959685
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.08136708683082322,
+                  0.32659656970956863
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.09693442215329079,
+                  0.2845569601224934
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.1167444755792954,
+                  0.2439168457175273
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.14067092206966497,
+                  0.20510624681455575
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.1685436963188054,
+                  0.16854369631880628
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.200150049282027,
+                  0.1346317779027688
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.2352360608265957,
+                  0.10375276288706836
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.27350859910313374,
+                  0.0762643925201264
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.3146377124481593,
+                  0.05249585143984564
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.358259434934344,
+                  0.03274397669325757
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.403978982132687,
+                  0.01726974480153498
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.451374309289632,
+                  0.006295077002464788
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0.4999999999999998,
+                  0
+                ]
+              }
+            ],
+            "strokeWidth": 0.4,
+            "filled": false,
+            "generator": {
+              "kind": "spiral",
+              "turns": 2,
+              "divergence": 1,
+              "innerRadius": 0,
+              "reverse": false
+            }
+          }
+        },
+        "dip-pen-plain": {
+          "name": "dip-pen-plain",
+          "visible": true,
+          "locked": false,
+          "fallback": {
+            "id": "dip-pen-plain",
+            "name": "dip-pen-plain",
+            "transform": {
+              "x": 10,
+              "y": 37,
+              "width": 20,
+              "height": 3,
+              "rotation": 0
+            },
+            "zIndex": 19,
+            "visible": true,
+            "locked": false,
+            "type": "path",
+            "commands": [
+              {
+                "kind": "M",
+                "values": [
+                  0,
+                  0.45
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  1,
+                  0.565
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  1,
+                  0.595
+                ]
+              },
+              {
+                "kind": "L",
+                "values": [
+                  0,
+                  0.55
+                ]
+              },
+              {
+                "kind": "Z",
+                "values": []
+              }
+            ],
+            "strokeWidth": 0,
+            "filled": true,
+            "fillColor": "#000000",
+            "generator": {
+              "kind": "dipPen",
+              "widthMm": 2,
+              "thinning": 20,
+              "angle": 45,
+              "mass": 1,
+              "fixation": 0,
+              "pressureSensitive": false,
+              "minWidth": 0.5,
+              "maxWidth": 2
+            }
+          }
+        }
+      }
+    }
+  }
+}

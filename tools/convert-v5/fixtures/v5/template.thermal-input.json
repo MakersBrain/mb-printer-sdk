@@ -1,0 +1,231 @@
+{
+  "version": 5,
+  "name": "Template",
+  "media": {
+    "width": 60000,
+    "height": 22000,
+    "unit": "micrometre",
+    "dpi": 203,
+    "orientation": "landscape",
+    "printableBounds": {
+      "x": 0,
+      "y": 0,
+      "width": 60000,
+      "height": 22000
+    },
+    "shape": "rectangle",
+    "continuous": false,
+    "zones": []
+  },
+  "coordinateSystem": {
+    "unit": "micrometre",
+    "origin": "top-left",
+    "rounding": "half-away-from-zero"
+  },
+  "elements": [
+    {
+      "id": "name",
+      "transform": {
+        "x": 2000,
+        "y": 2000,
+        "width": 36000,
+        "height": 6000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 0,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "text",
+      "text": "{{name}}",
+      "fontResource": null,
+      "fontSize": 4000,
+      "horizontalAlign": "left",
+      "verticalAlign": "top",
+      "overflow": "word-wrap",
+      "lineHeightPermille": 1200
+    },
+    {
+      "id": "price",
+      "transform": {
+        "x": 2000,
+        "y": 9000,
+        "width": 36000,
+        "height": 5000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 1,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "text",
+      "text": "{{price}} EUR",
+      "fontResource": null,
+      "fontSize": 3000,
+      "horizontalAlign": "left",
+      "verticalAlign": "top",
+      "overflow": "word-wrap",
+      "lineHeightPermille": 1200
+    },
+    {
+      "id": "caption",
+      "transform": {
+        "x": 2000,
+        "y": 15000,
+        "width": 36000,
+        "height": 5000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 2,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "text",
+      "text": "{{caption}}",
+      "fontResource": null,
+      "fontSize": 3000,
+      "horizontalAlign": "left",
+      "verticalAlign": "top",
+      "overflow": "word-wrap",
+      "lineHeightPermille": 1200
+    },
+    {
+      "id": "record-qr",
+      "transform": {
+        "x": 40000,
+        "y": 2000,
+        "width": 16000,
+        "height": 16000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 3,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": {
+        "preserveAspect": true
+      },
+      "type": "svg",
+      "resource": "thermal-svg-record-qr"
+    }
+  ],
+  "resources": [
+    {
+      "id": "thermal-svg-record-qr",
+      "mediaType": "image/svg+xml",
+      "sha256": "a075f5de7809a09bf253c777c8844d2303a0ae65d0267d1b76837a0b767de5e7",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4Ij48cGF0aCBkPSJNMTggMThoMzF2NGgtMzF6TTU3IDE4aDV2NGgtNXpNNzEgMThoNHY0aC00ek03OSAxOGgzMXY0aC0zMXpNMTggMjJoNHY0aC00ek00NCAyMmg1djRoLTV6TTY2IDIyaDl2NGgtOXpNNzkgMjJoNXY0aC01ek0xMDYgMjJoNHY0aC00ek0xOCAyNmg0djVoLTR6TTI2IDI2aDE0djVoLTE0ek00NCAyNmg1djVoLTV6TTUzIDI2aDE4djVoLTE4ek03OSAyNmg1djVoLTV6TTg4IDI2aDE0djVoLTE0ek0xMDYgMjZoNHY1aC00ek0xOCAzMWg0djRoLTR6TTI2IDMxaDE0djRoLTE0ek00NCAzMWg1djRoLTV6TTUzIDMxaDR2NGgtNHpNNjYgMzFoOXY0aC05ek03OSAzMWg1djRoLTV6TTg4IDMxaDE0djRoLTE0ek0xMDYgMzFoNHY0aC00ek0xOCAzNWg0djVoLTR6TTI2IDM1aDE0djVoLTE0ek00NCAzNWg1djVoLTV6TTUzIDM1aDR2NWgtNHpNNjIgMzVoMTN2NWgtMTN6TTc5IDM1aDV2NWgtNXpNODggMzVoMTR2NWgtMTR6TTEwNiAzNWg0djVoLTR6TTE4IDQwaDR2NGgtNHpNNDQgNDBoNXY0aC01ek01MyA0MGg0djRoLTR6TTYyIDQwaDR2NGgtNHpNNzEgNDBoNHY0aC00ek03OSA0MGg1djRoLTV6TTEwNiA0MGg0djRoLTR6TTE4IDQ0aDMxdjVoLTMxek01MyA0NGg0djVoLTR6TTYyIDQ0aDR2NWgtNHpNNzEgNDRoNHY1aC00ek03OSA0NGgzMXY1aC0zMXpNNTMgNDloOXY0aC05ek02NiA0OWg5djRoLTl6TTE4IDUzaDR2NGgtNHpNMjYgNTNoMjN2NGgtMjN6TTU3IDUzaDV2NGgtNXpNNzEgNTNoNHY0aC00ek03OSA1M2gyM3Y0aC0yM3pNMjIgNTdoOXY1aC05ek0zNSA1N2g5djVoLTl6TTUzIDU3aDl2NWgtOXpNNzEgNTdoMTN2NWgtMTN6TTg4IDU3aDV2NWgtNXpNMTAyIDU3aDh2NWgtOHpNMjIgNjJoOXY0aC05ek00NCA2Mmg1djRoLTV6TTYyIDYyaDl2NGgtOXpNNzUgNjJoNHY0aC00ek05MyA2Mmg0djRoLTR6TTEwMiA2Mmg0djRoLTR6TTIyIDY2aDR2NWgtNHpNNDkgNjZoOHY1aC04ek02MiA2Nmg0djVoLTR6TTkzIDY2aDE3djVoLTE3ek0yNiA3MWg1djRoLTV6TTM1IDcxaDV2NGgtNXpNNDQgNzFoNXY0aC01ek01NyA3MWg1djRoLTV6TTY2IDcxaDV2NGgtNXpNODggNzFoNXY0aC01ek0xMDYgNzFoNHY0aC00ek01MyA3NWg0djRoLTR6TTY2IDc1aDE4djRoLTE4ek04OCA3NWg5djRoLTl6TTEwMiA3NWg4djRoLTh6TTE4IDc5aDMxdjVoLTMxek01NyA3OWg1djVoLTV6TTcxIDc5aDR2NWgtNHpNNzkgNzloNXY1aC01ek0xMDIgNzloNHY1aC00ek0xOCA4NGg0djRoLTR6TTQ0IDg0aDV2NGgtNXpNNTMgODRoOXY0aC05ek02NiA4NGgxOHY0aC0xOHpNOTMgODRoOXY0aC05ek0xOCA4OGg0djVoLTR6TTI2IDg4aDE0djVoLTE0ek00NCA4OGg1djVoLTV6TTUzIDg4aDR2NWgtNHpNNzEgODhoNHY1aC00ek0xMDYgODhoNHY1aC00ek0xOCA5M2g0djRoLTR6TTI2IDkzaDE0djRoLTE0ek00NCA5M2g1djRoLTV6TTUzIDkzaDR2NGgtNHpNNzEgOTNoNHY0aC00ek04NCA5M2g5djRoLTl6TTk3IDkzaDV2NGgtNXpNMTggOTdoNHY1aC00ek0yNiA5N2gxNHY1aC0xNHpNNDQgOTdoNXY1aC01ek01MyA5N2g5djVoLTl6TTY2IDk3aDV2NWgtNXpNNzUgOTdoNHY1aC00ek05MyA5N2g5djVoLTl6TTE4IDEwMmg0djRoLTR6TTQ0IDEwMmg1djRoLTV6TTYyIDEwMmg0djRoLTR6TTkzIDEwMmg5djRoLTl6TTE4IDEwNmgzMXY0aC0zMXpNNTMgMTA2aDl2NGgtOXpNNjYgMTA2aDV2NGgtNXpNNzUgMTA2aDR2NGgtNHpNODggMTA2aDV2NGgtNXpNMTAyIDEwNmg0djRoLTR6IiBmaWxsPSIjMDAwMDAwIi8+PC9zdmc+"
+    }
+  ],
+  "fields": [
+    {
+      "key": "name",
+      "label": "Product"
+    },
+    {
+      "key": "price",
+      "label": "Price"
+    },
+    {
+      "key": "qty",
+      "label": "Copies"
+    },
+    {
+      "key": "caption",
+      "label": "Caption"
+    }
+  ],
+  "extensions": {
+    "makersbrain.render:dither": {
+      "algorithm": "auto",
+      "threshold": 128
+    },
+    "makersbrain.editor:state": {
+      "id": "9b0c2f0e-1111-4c6e-9a51-000000000011",
+      "createdAt": "2026-12-21T09:00:00.000Z",
+      "modifiedAt": "2026-12-21T10:30:00.000Z",
+      "template": {
+        "fields": [
+          "name",
+          "price",
+          "qty",
+          "caption"
+        ],
+        "fieldLabels": {
+          "name": "Product",
+          "price": "Price",
+          "qty": "Copies",
+          "caption": "Caption"
+        },
+        "quantityField": "qty",
+        "derived": [
+          {
+            "name": "caption",
+            "expression": "{{name}} at {{price}}"
+          }
+        ],
+        "records": [
+          {
+            "name": "Alpha",
+            "price": "1.00",
+            "qty": "2",
+            "caption": "Alpha at 1.00"
+          },
+          {
+            "name": "Beta",
+            "price": "2.50",
+            "qty": "1",
+            "caption": "Beta at 2.50"
+          }
+        ],
+        "currentRecord": 1
+      },
+      "mediaLayout": {
+        "safeArea": {
+          "x": 0,
+          "y": 0,
+          "width": 60,
+          "height": 22
+        },
+        "showCutLine": false
+      },
+      "fonts": [],
+      "resourceNames": {},
+      "elements": {
+        "name": {
+          "name": "name",
+          "visible": true,
+          "locked": false,
+          "fontFamily": "sans-serif",
+          "fontWeight": 400,
+          "lineHeight": 1.2
+        },
+        "price": {
+          "name": "price",
+          "visible": true,
+          "locked": false,
+          "fontFamily": "sans-serif",
+          "fontWeight": 400,
+          "lineHeight": 1.2
+        },
+        "caption": {
+          "name": "caption",
+          "visible": true,
+          "locked": false,
+          "fontFamily": "sans-serif",
+          "fontWeight": 400,
+          "lineHeight": 1.2
+        },
+        "record-qr": {
+          "name": "record-qr",
+          "visible": true,
+          "locked": false,
+          "fitToBox": true
+        }
+      }
+    }
+  }
+}

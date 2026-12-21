@@ -1,0 +1,194 @@
+{
+  "version": 5,
+  "name": "Atelier · Products",
+  "media": {
+    "width": 30000,
+    "height": 20000,
+    "unit": "micrometre",
+    "dpi": 203,
+    "orientation": "portrait",
+    "printableBounds": {
+      "x": 0,
+      "y": 0,
+      "width": 30000,
+      "height": 20000
+    },
+    "shape": "rectangle",
+    "continuous": false,
+    "zones": []
+  },
+  "coordinateSystem": {
+    "unit": "micrometre",
+    "origin": "top-left",
+    "rounding": "half-away-from-zero"
+  },
+  "elements": [
+    {
+      "id": "qr",
+      "transform": {
+        "x": 500,
+        "y": 500,
+        "width": 12500,
+        "height": 12500,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 0,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": {
+        "preserveAspect": true
+      },
+      "type": "svg",
+      "resource": "thermal-svg-qr"
+    },
+    {
+      "id": "reference",
+      "transform": {
+        "x": 13125,
+        "y": 1625,
+        "width": 16375,
+        "height": 3500,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 1,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "text",
+      "text": "{{reference}}",
+      "fontResource": null,
+      "fontSize": 1750,
+      "horizontalAlign": "center",
+      "verticalAlign": "middle",
+      "overflow": "shrink-to-fit",
+      "lineHeightPermille": 1200
+    },
+    {
+      "id": "price",
+      "transform": {
+        "x": 13125,
+        "y": 5250,
+        "width": 16375,
+        "height": 6000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 2,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "text",
+      "text": "{{unit_price}}",
+      "fontResource": null,
+      "fontSize": 3250,
+      "horizontalAlign": "center",
+      "verticalAlign": "middle",
+      "overflow": "shrink-to-fit",
+      "lineHeightPermille": 1200
+    },
+    {
+      "id": "description",
+      "transform": {
+        "x": 625,
+        "y": 13125,
+        "width": 28750,
+        "height": 6250,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 3,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "text",
+      "text": "{{description}}",
+      "fontResource": null,
+      "fontSize": 2000,
+      "horizontalAlign": "center",
+      "verticalAlign": "middle",
+      "overflow": "word-wrap",
+      "lineHeightPermille": 1200
+    }
+  ],
+  "resources": [
+    {
+      "id": "thermal-svg-qr",
+      "mediaType": "image/svg+xml",
+      "sha256": "632bbeb0b37916e730e8fea84d11246013251e06b1e9c2434986bee65cff9202",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIj48cGF0aCBkPSJNOCA4aDI4djRoLTI4ek00NCA4aDh2NGgtOHpNNTYgOGg0djRoLTR6TTY0IDhoMjh2NGgtMjh6TTggMTJoNHY0aC00ek0zMiAxMmg0djRoLTR6TTU2IDEyaDR2NGgtNHpNNjQgMTJoNHY0aC00ek04OCAxMmg0djRoLTR6TTggMTZoNHY0aC00ek0xNiAxNmgxMnY0aC0xMnpNMzIgMTZoNHY0aC00ek00MCAxNmg4djRoLTh6TTU2IDE2aDR2NGgtNHpNNjQgMTZoNHY0aC00ek03MiAxNmgxMnY0aC0xMnpNODggMTZoNHY0aC00ek04IDIwaDR2NGgtNHpNMTYgMjBoMTJ2NGgtMTJ6TTMyIDIwaDR2NGgtNHpNNDAgMjBoNHY0aC00ek01MiAyMGg0djRoLTR6TTY0IDIwaDR2NGgtNHpNNzIgMjBoMTJ2NGgtMTJ6TTg4IDIwaDR2NGgtNHpNOCAyNGg0djRoLTR6TTE2IDI0aDEydjRoLTEyek0zMiAyNGg0djRoLTR6TTQwIDI0aDEydjRoLTEyek01NiAyNGg0djRoLTR6TTY0IDI0aDR2NGgtNHpNNzIgMjRoMTJ2NGgtMTJ6TTg4IDI0aDR2NGgtNHpNOCAyOGg0djRoLTR6TTMyIDI4aDR2NGgtNHpNNDAgMjhoNHY0aC00ek01MiAyOGg0djRoLTR6TTY0IDI4aDR2NGgtNHpNODggMjhoNHY0aC00ek04IDMyaDI4djRoLTI4ek00MCAzMmg0djRoLTR6TTQ4IDMyaDR2NGgtNHpNNTYgMzJoNHY0aC00ek02NCAzMmgyOHY0aC0yOHpNNDAgMzZoNHY0aC00ek00OCAzNmg0djRoLTR6TTggNDBoNHY0aC00ek0xNiA0MGgyMHY0aC0yMHpNNTIgNDBoNHY0aC00ek02NCA0MGgyMHY0aC0yMHpNMTYgNDRoMTJ2NGgtMTJ6TTQwIDQ0aDR2NGgtNHpNNDggNDRoNHY0aC00ek01NiA0NGg4djRoLTh6TTY4IDQ0aDh2NGgtOHpNODQgNDRoOHY0aC04ek0xMiA0OGg0djRoLTR6TTIwIDQ4aDMydjRoLTMyek01NiA0OGg4djRoLTh6TTc2IDQ4aDR2NGgtNHpNODQgNDhoNHY0aC00ek04IDUyaDh2NGgtOHpNNDQgNTJoMjB2NGgtMjB6TTY4IDUyaDI0djRoLTI0ek0xMiA1NmgxMnY0aC0xMnpNMjggNTZoOHY0aC04ek01MiA1Nmg0djRoLTR6TTY0IDU2aDh2NGgtOHpNNzYgNTZoNHY0aC00ek04OCA1Nmg0djRoLTR6TTQwIDYwaDR2NGgtNHpNNTIgNjBoNHY0aC00ek02MCA2MGg4djRoLTh6TTcyIDYwaDR2NGgtNHpNODAgNjBoMTJ2NGgtMTJ6TTggNjRoMjh2NGgtMjh6TTQ4IDY0aDEydjRoLTEyek02NCA2NGg0djRoLTR6TTg0IDY0aDR2NGgtNHpNOCA2OGg0djRoLTR6TTMyIDY4aDR2NGgtNHpNNDAgNjhoNHY0aC00ek01MiA2OGgxMnY0aC0xMnpNNzYgNjhoMTJ2NGgtMTJ6TTggNzJoNHY0aC00ek0xNiA3MmgxMnY0aC0xMnpNMzIgNzJoNHY0aC00ek00MCA3Mmg4djRoLTh6TTUyIDcyaDR2NGgtNHpNNjQgNzJoNHY0aC00ek04NCA3Mmg4djRoLTh6TTggNzZoNHY0aC00ek0xNiA3NmgxMnY0aC0xMnpNMzIgNzZoNHY0aC00ek00MCA3Nmg0djRoLTR6TTQ4IDc2aDh2NGgtOHpNNjggNzZoMTZ2NGgtMTZ6TTggODBoNHY0aC00ek0xNiA4MGgxMnY0aC0xMnpNMzIgODBoNHY0aC00ek00MCA4MGg0djRoLTR6TTQ4IDgwaDIwdjRoLTIwek03NiA4MGg4djRoLTh6TTggODRoNHY0aC00ek0zMiA4NGg0djRoLTR6TTQ4IDg0aDE2djRoLTE2ek02OCA4NGgxNnY0aC0xNnpNOCA4OGgyOHY0aC0yOHpNNDAgODhoNHY0aC00ek01MiA4OGg4djRoLTh6TTY0IDg4aDR2NGgtNHpNODQgODhoNHY0aC00eiIgZmlsbD0iIzAwMDAwMCIvPjwvc3ZnPg=="
+    }
+  ],
+  "fields": [
+    {
+      "key": "reference",
+      "label": "Reference"
+    },
+    {
+      "key": "unit_price",
+      "label": "Unit price"
+    },
+    {
+      "key": "description",
+      "label": "Description"
+    }
+  ],
+  "extensions": {
+    "makersbrain.render:dither": {
+      "algorithm": "auto",
+      "threshold": 128
+    },
+    "makersbrain.editor:state": {
+      "id": "479d9670-e45c-47fb-9bda-9480144127f4",
+      "createdAt": "2026-12-20T20:01:17.080Z",
+      "modifiedAt": "2026-12-20T20:01:17.080Z",
+      "template": {
+        "fields": [
+          "reference",
+          "unit_price",
+          "description"
+        ],
+        "fieldLabels": {
+          "reference": "Reference",
+          "unit_price": "Unit price",
+          "description": "Description"
+        },
+        "records": [],
+        "currentRecord": 0
+      },
+      "mediaLayout": {},
+      "fonts": [],
+      "resourceNames": {},
+      "elements": {
+        "qr": {
+          "name": "Reference QR",
+          "visible": true,
+          "locked": false,
+          "fitToBox": true
+        },
+        "reference": {
+          "name": "Reference",
+          "visible": true,
+          "locked": false,
+          "fontFamily": "DejaVu Sans",
+          "fontWeight": 400
+        },
+        "price": {
+          "name": "Unit price",
+          "visible": true,
+          "locked": false,
+          "fontFamily": "DejaVu Sans",
+          "fontWeight": 700
+        },
+        "description": {
+          "name": "Description",
+          "visible": true,
+          "locked": false,
+          "fontFamily": "DejaVu Sans",
+          "fontWeight": 400
+        }
+      }
+    }
+  }
+}

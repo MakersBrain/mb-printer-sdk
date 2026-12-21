@@ -530,6 +530,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "convert-v5"
+version = "0.1.0"
+dependencies = [
+ "mb-printer-core",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "core-foundation"
 version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
