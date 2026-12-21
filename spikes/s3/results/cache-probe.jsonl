@@ -1,0 +1,19 @@
+serving /tmp/claude-1000/s/009373925217/scratchpad/spike-s3/spikes/s3/ on http://127.0.0.1:4317/
+{"launch":1,"variant":"full-shipped","sw":false,"compileMs":40.80000001192093,"firstCallMs":34.90000003576279,"delivery":"","wasmCodeCacheAfter":72,"jsCodeCacheAfter":21642}
+{"launch":2,"variant":"full-shipped","sw":false,"compileMs":31.899999976158142,"firstCallMs":34.89999997615814,"delivery":"cache","wasmCodeCacheAfter":72,"jsCodeCacheAfter":21642}
+{"launch":3,"variant":"full-shipped","sw":false,"compileMs":31.700000047683716,"firstCallMs":34.60000002384186,"delivery":"cache","wasmCodeCacheAfter":72,"jsCodeCacheAfter":21642}
+{"launch":4,"variant":"full-shipped","sw":false,"compileMs":30.69999998807907,"firstCallMs":34.30000001192093,"delivery":"cache","wasmCodeCacheAfter":72,"jsCodeCacheAfter":21642}
+{"launch":1,"variant":"full-shipped","sw":true,"compileMs":60,"firstCallMs":34.89999997615814,"delivery":"cache","wasmCodeCacheAfter":72,"jsCodeCacheAfter":483}
+{"launch":2,"variant":"full-shipped","sw":true,"compileMs":33.5,"firstCallMs":34.60000002384186,"delivery":"cache-storage","wasmCodeCacheAfter":72,"jsCodeCacheAfter":72}
+{"launch":3,"variant":"full-shipped","sw":true,"compileMs":31.399999976158142,"firstCallMs":34.69999998807907,"delivery":"cache-storage","wasmCodeCacheAfter":72,"jsCodeCacheAfter":72}
+{"launch":4,"variant":"full-shipped","sw":true,"compileMs":30.80000001192093,"firstCallMs":34.60000002384186,"delivery":"cache-storage","wasmCodeCacheAfter":72,"jsCodeCacheAfter":72}
+{"launch":1,"variant":"full-shipped","sw":false,"compileMs":32.30000001192093,"firstCallMs":36.19999998807907,"delivery":"","wasmCodeCacheAfter":72,"jsCodeCacheAfter":21669}
+{"launch":2,"variant":"full-shipped","sw":false,"compileMs":32,"firstCallMs":37.59999996423721,"delivery":"cache","wasmCodeCacheAfter":72,"jsCodeCacheAfter":21669}
+{"launch":3,"variant":"full-shipped","sw":false,"compileMs":35.10000002384186,"firstCallMs":35.69999998807907,"delivery":"cache","wasmCodeCacheAfter":72,"jsCodeCacheAfter":21669}
+serving /tmp/claude-1000/s/009373925217/scratchpad/spike-s3/spikes/s3/ on http://127.0.0.1:4317/
+{"launch":1,"variant":"full-shipped","sw":false,"compileMs":36.5,"firstCallMs":34.39999997615814,"delivery":"","wasmCodeCacheAfter":72,"jsCodeCacheAfter":21642}
+{"launch":2,"variant":"full-shipped","sw":false,"compileMs":31.5,"firstCallMs":34.09999996423721,"delivery":"cache","wasmCodeCacheAfter":72,"jsCodeCacheAfter":21642}
+{"launch":3,"variant":"full-shipped","sw":false,"compileMs":30.399999976158142,"firstCallMs":38.19999998807907,"delivery":"cache","wasmCodeCacheAfter":72,"jsCodeCacheAfter":21642}
+{"launch":1,"variant":"v-render-noimport-shipped","sw":false,"compileMs":16.80000001192093,"firstCallMs":34,"delivery":"","wasmCodeCacheAfter":72,"jsCodeCacheAfter":10863}
+{"launch":2,"variant":"v-render-noimport-shipped","sw":false,"compileMs":15.300000011920929,"firstCallMs":34.60000002384186,"delivery":"cache","wasmCodeCacheAfter":72,"jsCodeCacheAfter":10863}
+{"launch":3,"variant":"v-render-noimport-shipped","sw":false,"compileMs":14.399999976158142,"firstCallMs":34.09999996423721,"delivery":"cache","wasmCodeCacheAfter":72,"jsCodeCacheAfter":10863}

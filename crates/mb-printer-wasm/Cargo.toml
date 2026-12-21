@@ -29,3 +29,42 @@ wasm-bindgen = "=0.2.127"
 wasm-bindgen-futures = "0.4"
 js-sys = "0.3"
 web-sys = { version = "0.3", features = ["AbortSignal", "AddEventListenerOptions", "Event", "EventTarget"] }
+
+# Spike S3 only (branch spike/s3-wasm-size): binding sets for size and
+# start-up measurements. `full` is the shipped module.
+[features]
+default = ["full"]
+full = []
+v-render = []
+v-render-noimport = []
+v-inline = []
+v-eval = []
+v-printer = []
+# (b1) templates plus shaped text metrics, no rasteriser, images or SVG.
+v-text = []
+# Spike S3 add-ons, measured on top of a variant: the S4 test scene through each
+# PDF backend, and jsonschema 0.33 validating a document against the v5 schema.
+add-krilla = ["dep:s4-krilla", "dep:s4-common"]
+add-pdf-writer = ["dep:s4-pdf-writer", "dep:s4-common"]
+add-jsonschema = ["dep:jsonschema", "dep:getrandom03"]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies.s4-krilla]
+path = "../../spikes/s3/s4-copy/with-krilla"
+optional = true
+[target.'cfg(target_arch = "wasm32")'.dependencies.s4-pdf-writer]
+path = "../../spikes/s3/s4-copy/with-pdf-writer"
+optional = true
+[target.'cfg(target_arch = "wasm32")'.dependencies.s4-common]
+path = "../../spikes/s3/s4-copy/common"
+optional = true
+[target.'cfg(target_arch = "wasm32")'.dependencies.jsonschema]
+version = "0.33"
+default-features = false
+optional = true
+# jsonschema 0.33 pulls ahash with its default runtime-rng, so getrandom 0.3
+# needs its wasm_js backend on wasm32-unknown-unknown.
+[target.'cfg(target_arch = "wasm32")'.dependencies.getrandom03]
+package = "getrandom"
+version = "0.3"
+features = ["wasm_js"]
+optional = true

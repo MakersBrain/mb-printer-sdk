@@ -9,7 +9,7 @@ use mb_printer_core::{
 use std::collections::BTreeMap;
 use std::num::NonZeroU16;
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", any(feature = "full", feature = "v-printer")))]
 mod transport;
 
 #[derive(Debug, serde::Serialize)]

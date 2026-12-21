@@ -1,0 +1,189 @@
+== full-shipped
+total 9647669
+   1765754  18.3%  data segment .rodata
+   1301430  13.5%  custom: function names" subsection
+   1202098  12.5%  hayro (PDF import)
+    925403   9.6%  std/core/alloc
+    875346   9.1%  font parsing (skrifa/read-fonts/ttf-parser)
+    714867   7.4%  resvg/usvg/tiny-skia (SVG)
+    641953   6.7%  image codecs
+    551345   5.7%  serde/serde_json
+    364481   3.8%  mb_printer_core
+    265749   2.8%  vello/kurbo/peniko (hayro raster)
+    226296   2.3%  shaping (rustybuzz + unicode tables)
+    192201   2.0%  moxcms (colour)
+    118360   1.2%  deflate/inflate/brotli
+     79523   0.8%  pic_scale
+     68197   0.7%  mb_printer_wasm
+     47231   0.5%  pxfm
+     36807   0.4%  (unattributed: types, tables, glue)
+     34738   0.4%  smallvec
+     28742   0.3%  wuff (WOFF)
+     24417   0.3%  imagesize
+     23052   0.2%  fontdue
+     21297   0.2%  weezl
+     21184   0.2%  wasm-bindgen glue
+     20593   0.2%  barcodes (qrcode/barcoders)
+     17654   0.2%  color
+== v-render-noimport-shipped
+total 4294815
+    714622  16.6%  resvg/usvg/tiny-skia (SVG)
+    600202  14.0%  data segment .rodata
+    582374  13.6%  custom: function names" subsection
+    539149  12.6%  image codecs
+    489175  11.4%  std/core/alloc
+    367427   8.6%  serde/serde_json
+    255030   5.9%  mb_printer_core
+    226287   5.3%  shaping (rustybuzz + unicode tables)
+    208389   4.9%  font parsing (skrifa/read-fonts/ttf-parser)
+     86398   2.0%  deflate/inflate/brotli
+     32887   0.8%  mb_printer_wasm
+     28740   0.7%  wuff (WOFF)
+     24417   0.6%  imagesize
+     23030   0.5%  fontdue
+     22853   0.5%  (unattributed: types, tables, glue)
+     21297   0.5%  weezl
+     20593   0.5%  barcodes (qrcode/barcoders)
+     10983   0.3%  data_url
+      7909   0.2%  sha2
+      6240   0.1%  base64
+      3077   0.1%  smallvec
+      2731   0.1%  tracing
+      2350   0.1%  wasm-bindgen glue
+      2072   0.0%  elem
+      1889   0.0%  tracing_core
+== v-inline-shipped
+total 3611973
+    714609  19.8%  resvg/usvg/tiny-skia (SVG)
+    576492  16.0%  data segment .rodata
+    520623  14.4%  image codecs
+    415897  11.5%  custom: function names" subsection
+    414919  11.5%  std/core/alloc
+    226285   6.3%  shaping (rustybuzz + unicode tables)
+    208389   5.8%  font parsing (skrifa/read-fonts/ttf-parser)
+    157289   4.4%  serde/serde_json
+    126996   3.5%  mb_printer_core
+     63575   1.8%  deflate/inflate/brotli
+     28740   0.8%  wuff (WOFF)
+     24417   0.7%  imagesize
+     23030   0.6%  fontdue
+     21297   0.6%  weezl
+     20593   0.6%  barcodes (qrcode/barcoders)
+     17937   0.5%  (unattributed: types, tables, glue)
+     10983   0.3%  data_url
+      7909   0.2%  sha2
+      3996   0.1%  base64
+      3875   0.1%  mb_printer_wasm
+      3077   0.1%  smallvec
+      2111   0.1%  wasm-bindgen glue
+      1823   0.1%  elem
+      1819   0.1%  vello/kurbo/peniko (hayro raster)
+      1810   0.1%  zmij
+== v-text-shipped
+total 1233563
+    387212  31.4%  data segment .rodata
+    226178  18.3%  shaping (rustybuzz + unicode tables)
+    198412  16.1%  font parsing (skrifa/read-fonts/ttf-parser)
+    167205  13.6%  std/core/alloc
+    109558   8.9%  custom: function names" subsection
+     56498   4.6%  deflate/inflate/brotli
+     28736   2.3%  wuff (WOFF)
+     17618   1.4%  serde/serde_json
+     17471   1.4%  mb_printer_core
+     12463   1.0%  (unattributed: types, tables, glue)
+      3077   0.2%  smallvec
+      2111   0.2%  wasm-bindgen glue
+      1810   0.1%  zmij
+      1581   0.1%  mb_printer_wasm
+      1276   0.1%  __rustc
+       484   0.0%  elem
+       481   0.0%  data segment .data
+       472   0.0%  simd_adler32
+       458   0.0%  type
+       132   0.0%  custom: custom section 'target_features'
+       102   0.0%  custom: custom section 'producers'
+        64   0.0%  bytes
+        26   0.0%  custom: table names" subsection
+        24   0.0%  global
+        23   0.0%  custom: module name" subsection
+== v-printer-shipped
+total 839480
+    214961  25.6%  serde/serde_json
+    210649  25.1%  custom: function names" subsection
+    126682  15.1%  data segment .rodata
+    107604  12.8%  std/core/alloc
+    100184  11.9%  mb_printer_core
+     22894   2.7%  mb_printer_wasm
+     21004   2.5%  wasm-bindgen glue
+      9517   1.1%  (unattributed: types, tables, glue)
+      8754   1.0%  mb_printer_executor
+      4683   0.6%  uuid
+      2349   0.3%  tracing_core
+      1810   0.2%  zmij
+      1569   0.2%  tracing
+      1299   0.2%  once_cell
+      1276   0.2%  __rustc
+      1061   0.1%  itoa
+       713   0.1%  data segment .data
+       579   0.1%  elem
+       526   0.1%  type
+       512   0.1%  futures_util
+       456   0.1%  web_time
+       132   0.0%  custom: custom section 'target_features'
+       102   0.0%  custom: custom section 'producers'
+        26   0.0%  custom: table names" subsection
+        24   0.0%  global
+== v-text+add-jsonschema-shipped
+total 4231769
+   1017260  24.0%  data segment .rodata
+    636238  15.0%  custom: function names" subsection
+    609539  14.4%  std/core/alloc
+    421319  10.0%  jsonschema
+    360181   8.5%  regex_automata
+    226284   5.3%  shaping (rustybuzz + unicode tables)
+    198462   4.7%  font parsing (skrifa/read-fonts/ttf-parser)
+    179417   4.2%  regex_syntax
+     83030   2.0%  referencing
+     68511   1.6%  aho_corasick
+     66564   1.6%  fancy_regex
+     56509   1.3%  deflate/inflate/brotli
+     51737   1.2%  serde/serde_json
+     51241   1.2%  num_bigint
+     28740   0.7%  wuff (WOFF)
+     27253   0.6%  fluent_uri
+     21482   0.5%  idna
+     17495   0.4%  mb_printer_core
+     15721   0.4%  (unattributed: types, tables, glue)
+     11751   0.3%  ahash
+     11742   0.3%  memchr
+     10993   0.3%  smallvec
+      7765   0.2%  once_cell
+      7103   0.2%  icu_normalizer
+      5776   0.1%  parking_lot
+== v-render+add-krilla-shipped
+total 10864659
+   1781354  16.4%  data segment .rodata
+   1509020  13.9%  custom: function names" subsection
+   1220405  11.2%  font parsing (skrifa/read-fonts/ttf-parser)
+   1211126  11.1%  hayro (PDF import)
+   1199517  11.0%  std/core/alloc
+    746407   6.9%  resvg/usvg/tiny-skia (SVG)
+    673528   6.2%  image codecs
+    367730   3.4%  serde/serde_json
+    302590   2.8%  krilla
+    266418   2.5%  vello/kurbo/peniko (hayro raster)
+    260582   2.4%  mb_printer_core
+    228672   2.1%  shaping (rustybuzz + unicode tables)
+    192198   1.8%  moxcms (colour)
+    142771   1.3%  pdf_writer
+    119690   1.1%  deflate/inflate/brotli
+     92118   0.8%  write_fonts
+     79524   0.7%  pic_scale
+     69511   0.6%  subsetter
+     47231   0.4%  pxfm
+     36099   0.3%  smallvec
+     34509   0.3%  mb_printer_wasm
+     30354   0.3%  (unattributed: types, tables, glue)
+     28742   0.3%  wuff (WOFF)
+     24417   0.2%  imagesize
+     23235   0.2%  xmp_writer

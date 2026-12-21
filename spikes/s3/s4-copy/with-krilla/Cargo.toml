@@ -1,0 +1,13 @@
+[package]
+name = "s4-krilla"
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+s4-common = { path = "../common" }
+krilla = { version = "0.8.2", default-features = false, features = ["raster-images"] }

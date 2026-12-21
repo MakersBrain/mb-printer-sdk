@@ -1,0 +1,52 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
+# Spike S3: render WASM size and start-up
+
+Evidence for `docs/spikes/s3-wasm-size.md` in mb-studio. Spike code only: the
+cargo features below exist on branch `spike/s3-wasm-size` and nowhere else.
+
+## Variants
+
+`crates/mb-printer-wasm` gets spike features that gate each `#[wasm_bindgen]`
+export (`tools/gate-bindings.py` inserted the gates). The linker then drops
+whatever the kept exports do not reach. `full` (default) is the shipped module.
+
+| Feature | Exports kept |
+| --- | --- |
+| `full` | all 31 (the shipped module) |
+| `v-render` | model, templates, materialise, render, PDF/PNG export, sheets, PDF and La Poste import; no printers or transports |
+| `v-render-noimport` | `v-render` without `normalizePdf` and `extractLaPostePdf` (hayro) |
+| `v-inline` | `evaluateTemplate*` and `measureDocument` (today's measure rasterises) |
+| `v-text` | `evaluateTemplate*` and `spikeMeasureText` (rustybuzz shaping and wrapping, no raster) |
+| `v-eval` | `evaluateTemplate*` |
+| `v-printer` | capabilities, media, protocol and status plans, IPP, `executePlan` |
+| `add-krilla`, `add-pdf-writer` | S4's scene through each backend (`s4-copy/`, from S4 commit `2ad01b0`) |
+| `add-jsonschema` | jsonschema 0.33, `default-features = false`, validating against the v5 schema |
+
+## Commands
+
+From the worktree root, in the `default` dev shell:
+
+    sh spikes/s3/build-variants.sh [features ...]   # shipped profile, then LTO (cdylib only)
+    (cd spikes/s3 && sh sizes.sh)                     # out/sizes.tsv
+    nix shell nixpkgs#twiggy -c twiggy top -n 100000 -f csv out/<build>/pkg/mb_printer_wasm_bg.wasm > top.csv
+    python3 -I spikes/s3/tools/by-crate.py top.csv 25
+
+From `spikes/s3/bench`, in the `web` dev shell, with `CHROMIUM_PATH` set to the
+Playwright headless shell and `BENCH_TMP` to a scratch folder:
+
+    node server.mjs 4317 &
+    LINGER_MS=5000 node run.mjs 4317 5 1,4 full-shipped,v-text-shipped full-shipped > results.jsonl
+    PAGE_QUERY='&compile=worker' node run.mjs 4317 5 1,4 full-text-shipped,v-text-shipped
+    node cache-probe.mjs 4317 full-shipped 4 400 [sw]
+    node summarize.mjs results.jsonl
+
+`full-text-shipped` is `out/full+v-text-shipped` renamed (a `+` in the query
+string reads as a space).
+
+## Results
+
+`results/`: sizes (`sizes.tsv`, `by-crate.txt`, `full-shipped-sections.txt`),
+start-up (`startup*.jsonl`, `startup-summary.tsv`), the code cache probes, the
+main-thread gap during compile, and the page versus worker compile runs
+(`inline-*.jsonl`, `inline-hosts.txt`).

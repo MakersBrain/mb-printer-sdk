@@ -1,0 +1,19 @@
+
+mb_printer_wasm_bg.wasm:	file format wasm 0x1
+module name: <mb_printer_wasm.wasm>
+
+Sections:
+
+     Type start=0x0000000b end=0x000007c1 (size=0x000007b6) count: 217
+   Import start=0x000007c4 end=0x0000142f (size=0x00000c6b) count: 51
+ Function start=0x00001432 end=0x00003650 (size=0x0000221e) count: 8473
+    Table start=0x00003652 end=0x0000365d (size=0x0000000b) count: 2
+   Memory start=0x0000365f end=0x00003662 (size=0x00000003) count: 1
+   Global start=0x00003664 end=0x0000367d (size=0x00000019) count: 3
+   Export start=0x00003680 end=0x00003cb7 (size=0x00000637) count: 47
+     Elem start=0x00003cba end=0x00004b03 (size=0x00000e49) count: 1
+     Code start=0x00004b08 end=0x00646419 (size=0x00641911) count: 8473
+     Data start=0x0064641d end=0x007f5915 (size=0x001af4f8) count: 2
+   Custom start=0x007f5919 end=0x0093352c (size=0x0013dc13) "name"
+   Custom start=0x0093352e end=0x0093359e (size=0x00000070) "producers"
+   Custom start=0x009335a1 end=0x00933635 (size=0x00000094) "target_features"

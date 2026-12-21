@@ -2005,3 +2005,25 @@ fn qr(
     }
     Ok(())
 }
+
+/// Spike S3 only: line count and widest line of one paragraph set in an
+/// embedded face, shaped with rustybuzz, without rasterising anything. Used to
+/// measure what a "templates and text metrics" inline WASM build would weigh.
+pub fn spike_measure_text(
+    face_bytes: Vec<u8>,
+    text: &str,
+    size: i32,
+    width: i32,
+    spacing: i32,
+) -> Result<(usize, i32), RenderError> {
+    let bytes = sfnt_bytes(face_bytes, &ProcessingLimits::default())?;
+    let face = rustybuzz::Face::from_slice(&bytes, 0)
+        .ok_or_else(|| RenderError::Font("cannot parse OpenType face".into()))?;
+    let lines = embedded_wrap(&face, text, size, width, spacing);
+    let widest = lines
+        .iter()
+        .map(|line| embedded_advance(&face, line, size, spacing))
+        .max()
+        .unwrap_or(0);
+    Ok((lines.len(), widest))
+}

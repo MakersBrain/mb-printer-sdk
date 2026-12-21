@@ -1,0 +1,18 @@
+[package]
+name = "s4-pdf-writer"
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+s4-common = { path = "../common" }
+pdf-writer = "0.16.0"
+# Static fonts only: the default "variable-fonts" feature pulls in skrifa and write-fonts.
+subsetter = { version = "0.2.6", default-features = false }
+miniz_oxide = "0.8"
+png = "0.18"
+xmp-writer = "0.3.4"

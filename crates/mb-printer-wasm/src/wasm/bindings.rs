@@ -177,28 +177,34 @@ fn materialize_error(error: super::MaterializeApiError) -> JsValue {
     }
     value.into()
 }
+#[cfg(any(feature = "full", feature = "v-render", feature = "v-render-noimport"))]
 #[wasm_bindgen(js_name=validateDocument)]
 pub fn validate_document(input: &str) -> String {
     super::validate_document_json(input)
 }
+#[cfg(any(feature = "full", feature = "v-printer"))]
 #[wasm_bindgen(js_name=printerCapabilities)]
 pub fn printer_capabilities() -> String {
     super::capabilities_json()
 }
 /// JSON `BuildInfo`: package name and version plus the git commit the
 /// WebAssembly module was compiled from.
+#[cfg(any(feature = "full", feature = "v-render", feature = "v-render-noimport", feature = "v-printer"))]
 #[wasm_bindgen(js_name=buildInfo)]
 pub fn build_info() -> String {
     super::build_info_json()
 }
+#[cfg(any(feature = "full", feature = "v-render", feature = "v-render-noimport"))]
 #[wasm_bindgen(js_name=importV3)]
 pub fn import_v3(input: &str) -> Result<String, JsValue> {
     super::import_v3_json(input).map_err(|e| JsValue::from_str(&e))
 }
+#[cfg(any(feature = "full", feature = "v-render", feature = "v-render-noimport", feature = "v-inline", feature = "v-eval", feature = "v-text"))]
 #[wasm_bindgen(js_name=evaluateTemplate)]
 pub fn evaluate_template(input: &str, fields_json: &str) -> Result<String, JsValue> {
     super::evaluate_template_json(input, fields_json).map_err(|e| JsValue::from_str(&e))
 }
+#[cfg(any(feature = "full", feature = "v-render", feature = "v-render-noimport", feature = "v-inline", feature = "v-eval", feature = "v-text"))]
 #[wasm_bindgen(js_name=evaluateTemplateContext)]
 pub fn evaluate_template_context(
     input: &str,
@@ -209,6 +215,7 @@ pub fn evaluate_template_context(
     super::evaluate_template_context_json(input, fields_json, locale, current_date)
         .map_err(|e| JsValue::from_str(&e))
 }
+#[cfg(any(feature = "full", feature = "v-render", feature = "v-render-noimport"))]
 #[wasm_bindgen(js_name=materializeRecord)]
 pub fn materialize_record(
     document_json: &str,
@@ -218,10 +225,12 @@ pub fn materialize_record(
     super::materialize_record_json(document_json, record_json, options_json)
         .map_err(materialize_error)
 }
+#[cfg(any(feature = "full", feature = "v-render", feature = "v-render-noimport"))]
 #[wasm_bindgen(js_name=planZoneBatch)]
 pub fn plan_zone_batch(document_json: &str, input_json: &str) -> Result<String, JsValue> {
     super::plan_zone_batch_json(document_json, input_json).map_err(materialize_error)
 }
+#[cfg(any(feature = "full", feature = "v-render", feature = "v-render-noimport"))]
 #[wasm_bindgen(js_name=materializeZoneBatch)]
 pub fn materialize_zone_batch(
     document_json: &str,
@@ -231,6 +240,7 @@ pub fn materialize_zone_batch(
     super::materialize_zone_batch_json(document_json, records_json, options_json)
         .map_err(materialize_error)
 }
+#[cfg(any(feature = "full", feature = "v-render", feature = "v-render-noimport"))]
 #[wasm_bindgen(js_name=extractLaPoste)]
 pub fn extract_laposte(
     code: &str,
@@ -252,6 +262,7 @@ pub fn extract_laposte(
     )
     .map_err(|e| JsValue::from_str(&e))
 }
+#[cfg(any(feature = "full", feature = "v-printer"))]
 #[wasm_bindgen(js_name=protocolPlan)]
 pub fn protocol_plan(
     model: &str,
@@ -262,26 +273,32 @@ pub fn protocol_plan(
     super::protocol_plan_json(model, width_bytes, height, bytes_json)
         .map_err(|e| JsValue::from_str(&e))
 }
+#[cfg(any(feature = "full", feature = "v-render", feature = "v-render-noimport"))]
 #[wasm_bindgen(js_name=renderPacked)]
 pub fn render_packed(input: &str) -> Result<Vec<u8>, JsValue> {
     super::render_packed(input).map_err(|e| JsValue::from_str(&e))
 }
+#[cfg(any(feature = "full", feature = "v-render", feature = "v-render-noimport"))]
 #[wasm_bindgen(js_name=renderPng)]
 pub fn render_png(input: &str) -> Result<Vec<u8>, JsValue> {
     super::render_png(input).map_err(|e| JsValue::from_str(&e))
 }
+#[cfg(any(feature = "full", feature = "v-render", feature = "v-render-noimport", feature = "v-inline"))]
 #[wasm_bindgen(js_name=measureDocument)]
 pub fn measure_document(input: &str) -> Result<String, JsValue> {
     super::measure_document_json(input).map_err(|e| JsValue::from_str(&e))
 }
+#[cfg(any(feature = "full", feature = "v-render", feature = "v-render-noimport"))]
 #[wasm_bindgen(js_name=renderPdf)]
 pub fn render_pdf(input: &str) -> Result<Vec<u8>, JsValue> {
     super::render_pdf(input).map_err(|e| JsValue::from_str(&e))
 }
+#[cfg(any(feature = "full", feature = "v-render", feature = "v-render-noimport"))]
 #[wasm_bindgen(js_name=renderBatchPdf)]
 pub fn render_batch_pdf(input: &str) -> Result<Vec<u8>, JsValue> {
     super::render_batch_pdf(input).map_err(|e| JsValue::from_str(&e))
 }
+#[cfg(any(feature = "full", feature = "v-render", feature = "v-render-noimport"))]
 #[wasm_bindgen(js_name=planSheet)]
 pub fn plan_sheet(
     plan_input_json: &str,
@@ -290,6 +307,7 @@ pub fn plan_sheet(
 ) -> Result<String, JsValue> {
     super::plan_sheet_json(plan_input_json, layout_json, options_json).map_err(sheet_error)
 }
+#[cfg(any(feature = "full", feature = "v-render", feature = "v-render-noimport"))]
 #[wasm_bindgen(js_name=buildSheetPdf)]
 pub fn build_sheet_pdf(
     documents_json: &str,
@@ -298,48 +316,59 @@ pub fn build_sheet_pdf(
 ) -> Result<Vec<u8>, JsValue> {
     super::build_sheet_pdf_json(documents_json, layout_json, options_json).map_err(sheet_error)
 }
+#[cfg(any(feature = "full", feature = "v-render"))]
 #[wasm_bindgen(js_name=normalizePdf)]
 pub fn normalize_pdf(bytes: Vec<u8>, dpi: u16, first_page_only: bool) -> Result<String, JsValue> {
     super::normalize_pdf_json(bytes, dpi, first_page_only).map_err(|e| JsValue::from_str(&e))
 }
+#[cfg(any(feature = "full", feature = "v-render"))]
 #[wasm_bindgen(js_name=extractLaPostePdf)]
 pub fn extract_laposte_pdf(code: &str, bytes: Vec<u8>, dpi: u16) -> Result<String, JsValue> {
     super::extract_laposte_pdf_json(code, bytes, dpi).map_err(|e| JsValue::from_str(&e))
 }
+#[cfg(any(feature = "full", feature = "v-printer"))]
 #[wasm_bindgen(js_name=mediaPresets)]
 pub fn media_presets(model: &str) -> Result<String, JsValue> {
     super::media_presets_json(model).map_err(|e| JsValue::from_str(&e))
 }
+#[cfg(any(feature = "full", feature = "v-printer"))]
 #[wasm_bindgen(js_name=matchMedia)]
 pub fn match_media(model: &str, width_mm: f64, height_mm: f64) -> Result<String, JsValue> {
     super::match_media_json(model, width_mm, height_mm).map_err(|e| JsValue::from_str(&e))
 }
+#[cfg(any(feature = "full", feature = "v-printer"))]
 #[wasm_bindgen(js_name=statusPlan)]
 pub fn status_plan(model: &str) -> Result<String, JsValue> {
     super::status_plan_json(model).map_err(|e| JsValue::from_str(&e))
 }
+#[cfg(any(feature = "full", feature = "v-printer"))]
 #[wasm_bindgen(js_name=parsePhomemoStatus)]
 pub fn parse_phomemo_status(frames_json: &str) -> Result<String, JsValue> {
     super::parse_phomemo_status_json(frames_json).map_err(|e| JsValue::from_str(&e))
 }
+#[cfg(any(feature = "full", feature = "v-printer"))]
 #[wasm_bindgen(js_name=parseBrotherStatus)]
 pub fn parse_brother_status(data: &[u8]) -> Result<String, JsValue> {
     super::parse_brother_status_json(data).map_err(|e| JsValue::from_str(&e))
 }
 
+#[cfg(any(feature = "full", feature = "v-printer"))]
 #[wasm_bindgen(js_name=decodeIpp)]
 pub fn decode_ipp(data: &[u8], maximum_message_bytes: usize) -> Result<String, JsValue> {
     super::decode_ipp_json(data, maximum_message_bytes).map_err(|error| JsValue::from_str(&error))
 }
 
+#[cfg(any(feature = "full", feature = "v-printer"))]
 #[wasm_bindgen(js_name=encodeIpp)]
 pub fn encode_ipp(input: &str, maximum_message_bytes: usize) -> Result<Vec<u8>, JsValue> {
     super::encode_ipp_json(input, maximum_message_bytes).map_err(|error| JsValue::from_str(&error))
 }
+#[cfg(any(feature = "full"))]
 #[wasm_bindgen(js_name=renderProtocolPlan)]
 pub fn render_protocol_plan(input: &str, model: &str) -> Result<String, JsValue> {
     super::render_protocol_plan(input, model).map_err(|e| JsValue::from_str(&e))
 }
+#[cfg(any(feature = "full"))]
 #[wasm_bindgen(js_name=renderProtocolPlanWithOptions)]
 pub fn render_protocol_plan_with_options(
     input: &str,
@@ -349,6 +378,7 @@ pub fn render_protocol_plan_with_options(
     super::render_protocol_plan_with_options(input, model, options_json)
         .map_err(|e| JsValue::from_str(&e))
 }
+#[cfg(any(feature = "full"))]
 #[wasm_bindgen(js_name=renderProtocolBatchPlanWithOptions)]
 pub fn render_protocol_batch_plan_with_options(
     input: &str,
@@ -362,6 +392,7 @@ pub fn render_protocol_batch_plan_with_options(
 /// Executes a serialized core plan through a structural browser transport.
 /// All execution policy remains in `mb-printer-executor`; JavaScript only
 /// supplies the platform I/O operations.
+#[cfg(any(feature = "full", feature = "v-printer"))]
 #[wasm_bindgen(js_name = executePlan, unchecked_return_type = "ExecutionResult")]
 pub async fn execute_plan(
     plan_json: &str,
@@ -403,4 +434,60 @@ pub async fn execute_plan(
     )
     .await;
     Ok(map_execution_result(result))
+}
+
+/// Spike S3 only: shaped text metrics with no rasteriser (see
+/// `mb_printer_core::render::spike_measure_text`). Returns `[lines, widestDots]`.
+#[cfg(feature = "v-text")]
+#[wasm_bindgen(js_name=spikeMeasureText)]
+pub fn spike_measure_text(
+    face: Vec<u8>,
+    text: &str,
+    size: i32,
+    width: i32,
+    spacing: i32,
+) -> Result<Vec<i32>, JsValue> {
+    let (lines, widest) =
+        mb_printer_core::render::spike_measure_text(face, text, size, width, spacing)
+            .map_err(|error| JsValue::from_str(&error.to_string()))?;
+    Ok(vec![lines as i32, widest])
+}
+
+/// Spike S3 only: the S4 two-page scene through krilla or pdf-writer.
+#[cfg(any(feature = "add-krilla", feature = "add-pdf-writer"))]
+#[wasm_bindgen(js_name=spikePdf)]
+pub fn spike_pdf(
+    font: &[u8],
+    jpeg: &[u8],
+    png: &[u8],
+    package: &[u8],
+    icc_srgb: &[u8],
+) -> Result<Vec<u8>, JsValue> {
+    let inputs = s4_common::Inputs {
+        font,
+        jpeg,
+        png,
+        package,
+        icc_srgb,
+    };
+    #[cfg(feature = "add-krilla")]
+    let pdf = s4_krilla::generate(&inputs);
+    #[cfg(all(feature = "add-pdf-writer", not(feature = "add-krilla")))]
+    let pdf = s4_pdf_writer::generate(&inputs);
+    pdf.map_err(|error| JsValue::from_str(&error))
+}
+
+/// Spike S3 only: validate a document against the v5 JSON Schema with
+/// jsonschema 0.33 (default features off). Returns the error count.
+#[cfg(feature = "add-jsonschema")]
+#[wasm_bindgen(js_name=spikeSchemaErrors)]
+pub fn spike_schema_errors(document_json: &str) -> Result<u32, JsValue> {
+    let schema: serde_json::Value =
+        serde_json::from_str(include_str!("../../../../schema/mb-label-v5.schema.json"))
+            .map_err(|error| JsValue::from_str(&error.to_string()))?;
+    let validator = jsonschema::validator_for(&schema)
+        .map_err(|error| JsValue::from_str(&error.to_string()))?;
+    let instance: serde_json::Value = serde_json::from_str(document_json)
+        .map_err(|error| JsValue::from_str(&error.to_string()))?;
+    Ok(validator.iter_errors(&instance).count() as u32)
 }
