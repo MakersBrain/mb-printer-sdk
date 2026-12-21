@@ -406,8 +406,20 @@ const SEMANTIC: &[(&str, &str, Container, &[ErrorCode])] = &[
         &[ResourceLength],
     ),
     (
+        "resource-media-font.json",
+        "/resources/0/mediaType",
+        Container::Flat,
+        &[ResourceMedia],
+    ),
+    (
         "resource-media-mismatch.json",
         "/resources/1/mediaType",
+        Container::Flat,
+        &[ResourceMedia],
+    ),
+    (
+        "resource-media-svg.json",
+        "/pages/0/elements/2/type",
         Container::Flat,
         &[ResourceMedia],
     ),
