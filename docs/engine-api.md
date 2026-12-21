@@ -35,7 +35,10 @@ The Studio module is one module with two hosts (spike S3 in mb-studio's
 `compileStreaming`, instantiates it, makes each inline call once so that V8
 has compiled those functions, and posts the compiled `WebAssembly.Module` to
 the page in its `ready` message. The page only instantiates it. The page never
-compiles the module, and its first inline call does not stall. PDF import
+compiles the module, and its first inline call does not stall. Posting a
+compiled module is proven only in Chromium (S3 follow-up 2): until Firefox and
+Safari are, `ready` may come without the module, and the inline host then
+compiles the module itself. PDF import
 (hayro) is 59 % of the module after brotli, so it is a separate module that
 only the worker loads. The WASM crates have no `jsonschema` dependency: in
 WASM, `validate` checks the schema with the model's own checks (product owner,
@@ -45,7 +48,8 @@ WASM, `validate` checks the schema with the model's own checks (product owner,
 
 Each method of `Engine` with the function `mb-studio-wasm` exports for it
 (`js_name` in camelCase, as today), and the `mb-studio-render` function that
-the export wraps. `mb_studio_render::model::validate` exists (story E1-05);
+the export wraps. Story E1-05 adds `mb_studio_render::model::validate`,
+with `Container`, `DocumentLimits`, `parse_document_json` and `validate_value`;
 the other `mb-studio-render` paths are the modules of plan 3.2, which phase 2
 fills with today's `mb-printer-core` code (named in brackets) and phase 4
 extends.
@@ -53,13 +57,13 @@ extends.
 | Method | Host | Rust export | Wraps |
 | --- | --- | --- | --- |
 | `Engine.buildInfo` | both | `build_info() -> String` | the crate's `BUILD_INFO`, as `mb-printer-wasm` has today; read once when the engine starts |
-| `Engine.putResource` | both | `put_resource(sha256: &str, bytes: &[u8]) -> Result<(), JsValue>` | `model::ResourceStore::put` (new in E2) |
+| `Engine.putResource` | both | `put_resource(sha256: &str, media_type: &str, bytes: &[u8]) -> Result<(), JsValue>` | `model::ResourceStore::put` (new in E2) |
 | `Engine.evaluate` | inline | `evaluate(source: &str, context_json: &str) -> Result<String, JsValue>` | `template::evaluate` (`mb_printer_core::template::evaluate_with_context`) |
 | `Engine.measureText` | inline | `measure_text(document_json: &str, frame: &str) -> Result<String, JsValue>` | `layout::layout_frame` (new: parley, spike S2) |
 | `Engine.validate` | worker | `validate(json: &[u8], container: &str) -> Result<String, JsValue>` | `model::validate(json, container, &DocumentLimits::default())`, `container` being `Container::Flat` or `Container::Package` (E1-05) |
 | `Engine.measure` | worker | `measure(document_json: &str, options_json: &str) -> Result<String, JsValue>` | `layout::measure` (`mb_printer_core::render::measure_with_limits`) |
 | `Engine.renderPage` | worker | `render_page(document_json: &str, page: &str, options_json: &str) -> Result<JsValue, JsValue>` | `scene` then `backend::raster` (`mb_printer_core::render::render_with_limits`) |
-| `Engine.export` | worker | `export(document_json: &str, request_json: &str) -> Result<Vec<u8>, JsValue>` | `template::materialize`, `scene`, `impose` for a label sheet, then `backend::pdf`, `svg`, `raster` or `cut` (`export::pdf_pages_physical_with_limits`, `sheet::pdf`, `export::png_with_limits`) |
+| `Engine.export` | worker | `export_document(document_json: &str, request_json: &str) -> Result<Vec<u8>, JsValue>`, `js_name = export` (wasm-bindgen would name a Rust `export` `_export`, as `export` is a JavaScript keyword) | `template::materialize`, `scene`, `impose` for a label sheet, then `backend::pdf`, `svg`, `raster` or `cut` (`export::pdf_pages_physical_with_limits`, `sheet::pdf`, `export::png_with_limits`) |
 | `Engine.materialize` | worker | `materialize(document_json: &str, request_json: &str) -> Result<String, JsValue>` | `template::materialize_record` (`mb_printer_core::materialize::materialize_record`) |
 | `Engine.planZoneBatch` | worker | `plan_zone_batch(document_json: &str, request_json: &str) -> Result<String, JsValue>` | `template::plan_zone_batch` (`mb_printer_core::materialize::plan_zone_batch`) |
 | `Engine.materializeZoneBatch` | worker | `materialize_zone_batch(document_json: &str, request_json: &str) -> Result<String, JsValue>` | `template::materialize_zone_batch` (`mb_printer_core::materialize::materialize_zone_batch`) |
@@ -78,8 +82,9 @@ promise and posts the result.
 ## PrinterClient
 
 Each method of `PrinterClient` with the function `mb-printer-wasm` exports for
-it. Six exist today under the same `js_name`; `prepare`, `plan` and
-`parseStatus` are new.
+it. Six of the exports exist today: four under the method's name, and
+`definitions` and `execute` under today's `printerCapabilities` and
+`executePlan`. `prepare`, `plan` and `parseStatus` are new.
 
 | Method | Rust export | Wraps |
 | --- | --- | --- |
@@ -88,7 +93,7 @@ it. Six exist today under the same `js_name`; `prepare`, `plan` and
 | `PrinterClient.mediaPresets` | `media_presets(model: &str)` (exists) | `media::presets_for` |
 | `PrinterClient.matchMedia` | `match_media(model: &str, width_mm: f64, height_mm: f64)` (exists) | `media::match_media` |
 | `PrinterClient.prepare` | `prepare(pages: js_sys::Array, raster_json: &str) -> Result<js_sys::Array, JsValue>` | `raster::prepare` (dithering moves there in phase 4, plan 3.2) |
-| `PrinterClient.plan` | `plan(model: &str, pages: js_sys::Array, media_json: &str, options_json: &str) -> Result<JsValue, JsValue>` | `raster::prepare` for grey and colour pages, then `language::PageLanguage::plan` of the model's page language (`protocol::plan_with_limits`) |
+| `PrinterClient.plan` | `plan(model: &str, pages: js_sys::Array, media_json: &str, options_json: &str) -> Result<JsValue, JsValue>` | `raster::prepare` for grey and colour pages, then `language::PageLanguage::plan` of the model's page language (`protocol::plan_with_limits`). `options_json` carries the operator's extra feed of a continuous job (`extraFeedBeforeUm`, `extraFeedAfterUm`, as `ContinuousJobOptionsWire` requires today), which the model's `continuousMedia` bounds (`minimum_extra_feed_mm`, `maximum_extra_feed_mm`) |
 | `PrinterClient.statusPlan` | `status_plan(model: &str)` (exists) | `PageLanguage::status_plan` (`protocol::status_plan`) |
 | `PrinterClient.parseStatus` | `parse_status(model: &str, frames: js_sys::Array) -> Result<String, JsValue>` | `PageLanguage::parse_status` (`protocol::brother_parse_status`, `protocol::phomemo_parse_status`), then `media::match_media` to name the media |
 | `PrinterClient.execute` | `execute_plan(plan, transport, timing, signal, on_progress)` (exists, `executePlan`) | `mb_printer_executor::execute_with_options` |
@@ -102,17 +107,18 @@ writes them as JSON arrays of numbers.
 
 ## Resource store
 
-- `putResource(sha256, bytes)` stores the bytes of one resource under their
-  SHA-256, written as 64 lower-case hex digits. It hashes the bytes and refuses
-  a mismatch with `resource.hash_mismatch`; it refuses more than the 50 MiB of
-  a resource (`DocumentLimits::max_resource_bytes` of E1-05) with
-  `resource.too_large`. Storing the same hash again does nothing and succeeds,
+- `putResource(sha256, mediaType, bytes)` stores the bytes of one resource
+  under their SHA-256, written as 64 lower-case hex digits. It hashes the
+  bytes and refuses a mismatch with `resource.hash_mismatch`; it refuses more
+  than the 50 MiB of a resource (`DocumentLimits::max_resource_bytes`, which
+  E1-05 adds) with `resource.too_large`. Storing the same hash again does nothing and succeeds,
   so callers may put a resource whenever they are unsure.
 - A method that reads a resource the store does not hold rejects with
   `resource.missing` and the field of the element that names it. The engine
   never fetches resources.
 - Each host keeps its own store, in its own instance's memory. The inline host
-  keeps only what its calls read, the fonts (`font/*` resources); the worker
+  keeps only what its calls read, the fonts: the resources whose `mediaType`,
+  which `putResource` is given, is `font/*`. The worker
   keeps every resource. `Engine.putResource` copies a font into the inline
   store first, then transfers the buffer to the worker, so the caller's
   `Uint8Array` is detached by the call.
@@ -174,8 +180,9 @@ object:
 guard: version 1, no other key, a dotted lower-case code of at most 64
 characters, a message of at most 1,024, and details limited to `item`, `page`
 and `action` (non-negative integers) and `field` (a JSON pointer of at most
-256 characters). `mb_studio_render::model::ModelError` already has this shape
-(`code`, a fixed `message`, `details.page` and `details.field`). Today only
+256 characters). `mb_studio_render::model::ModelError`, which E1-05 adds,
+has this shape (`code`, a fixed `message`, `details.page` and
+`details.field`). Today only
 five functions return structured errors (`materializeRecord`, `planZoneBatch`,
 `materializeZoneBatch`, `planSheet`, `buildSheetPdf`) and `executePlan` an
 `Error` with a `code`; 22 throw the Rust error's text as a string, which can
@@ -184,6 +191,27 @@ hold document data. E2 replaces those. Codes the contract itself uses:
 `engine.cancelled` for a call whose `AbortSignal` fired. The page reports a
 value that fails the guard as an unknown error and never shows or logs it as
 is.
+
+## Open for E2 and E4
+
+- **Raster hints.** An image's `rasterHint` (`dither`, `threshold`,
+  `invert`) overrides the profile's `raster` for that image, but `prepare`
+  and `plan` take one setting per call, so the hint cannot reach the
+  dithering in `mb-printer-core`. The fuller fix is an optional list of
+  regions on grey and RGBA `PrinterPage`s, each with its own setting, which
+  the render module fills from the scene.
+- **`measureText` per keystroke.** It runs inline and synchronously and, as
+  written, sends the whole document as JSON on each call. Measure it on a
+  200-page document against the 16 ms keystroke budget, or narrow it to the
+  story, the frame and the fonts and styles they use.
+- **Printing on the page.** `prepare` and `plan` run on the page with the
+  printer module. Measure a 1,000-record batch; if it stalls the page, run the
+  printer module in the worker too and keep only `execute` on the page.
+- **Error fixtures.** As section 8.2 of the architecture review plan asks,
+  contract fixtures cover every error code the exports return.
+- **`EvaluationContext`.** `engine.ts` takes it from mb-studio's
+  `core/template/evaluate.ts`, the TypeScript evaluator that E3 deletes; the
+  type moves before that file goes.
 
 ## Today's functions
 
