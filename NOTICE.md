@@ -10,7 +10,10 @@ their JSON metadata records source commit and capture method.
 
 The Studio v6 fixtures in `fixtures/v6/` (mirrored in
 `crates/mb-studio-render/fixtures/v6/`) embed a printable-ASCII subset of
-DejaVu Sans 2.37 as base64 data. DejaVu Sans is under the Bitstream Vera Fonts
+DejaVu Sans 2.37 as base64 data, and the package fixture
+`fixtures/package/valid/leaflet-a5.mbs` (mirrored in
+`crates/mb-studio-render/fixtures/package/`) holds the same subset as a
+resource. DejaVu Sans is under the Bitstream Vera Fonts
 licence and the Arev Fonts licence (Tavmjong Bah), with the DejaVu changes in
 the public domain; the subset keeps the font's copyright and licence strings.
 

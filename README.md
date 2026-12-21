@@ -28,7 +28,9 @@ integration:
   that is not published either. It is a Cargo workspace of its own with its
   own `Cargo.lock`, excluded from this one, so its typify dependencies change
   nothing in the crates the SDK ships; `THIRD_PARTY_LICENSES.md` lists them
-  apart.
+  apart. The `.mbs` package that carries a v6 document is described in
+  [`schema/studio-package.md`](schema/studio-package.md), with fixtures in
+  [`fixtures/package/`](fixtures/package/).
 
 `mb-printer-core` has no dependency on an async runtime or platform transport.
 Both native and WebAssembly adapters depend on the shared executor; the executor

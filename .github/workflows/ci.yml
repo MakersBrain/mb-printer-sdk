@@ -46,7 +46,7 @@ jobs:
       - name: Check that mb-printer-core mirrors the label schemas and fixtures
         run: diff -qr -x 'studio-*' schema crates/mb-printer-core/schema && diff -qr fixtures/v4 crates/mb-printer-core/fixtures/v4 && diff -qr fixtures/v5 crates/mb-printer-core/fixtures/v5 && diff -qr fixtures/v3 crates/mb-printer-core/fixtures/v3 && diff -qr fixtures/template crates/mb-printer-core/fixtures/template && diff -qr fixtures/protocol crates/mb-printer-core/fixtures/protocol && diff -qr fixtures/wasm crates/mb-printer-core/fixtures/wasm && test -z "$(find crates/mb-printer-core/schema -name 'studio-*')"
       - name: Check that mb-studio-render mirrors the Studio schema and fixtures
-        run: diff -qr -x 'mb-label-*' schema crates/mb-studio-render/schema && diff -qr fixtures/v6 crates/mb-studio-render/fixtures/v6 && test -z "$(find crates/mb-studio-render/schema -name 'mb-label-*')"
+        run: diff -qr -x 'mb-label-*' schema crates/mb-studio-render/schema && diff -qr fixtures/v6 crates/mb-studio-render/fixtures/v6 && diff -qr fixtures/package crates/mb-studio-render/fixtures/package && test -z "$(find crates/mb-studio-render/schema -name 'mb-label-*')"
       - run: diff -q fixtures/hardware/unsigned/ql-1110nwb-ipp-inspect-2026-08-31.json crates/mb-printer-core/tests/fixtures/ql-1110nwb-ipp-inspect-2026-08-31.json && diff -q fixtures/hardware/unsigned/hl-l2375dw-ipp-inspect-2026-08-31.json crates/mb-printer-core/tests/fixtures/hl-l2375dw-ipp-inspect-2026-08-31.json
       - run: python3 scripts/generate_dependency_inventory.py && git diff --exit-code -- THIRD_PARTY_LICENSES.md
       - run: sh scripts/check_release_version.sh

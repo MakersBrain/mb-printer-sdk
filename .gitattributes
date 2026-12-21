@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Package fixtures are byte-exact: never convert line endings in them.
+*.mbs binary

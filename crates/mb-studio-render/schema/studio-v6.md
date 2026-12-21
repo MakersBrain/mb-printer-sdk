@@ -27,8 +27,9 @@ minor version until epic E3 switches the editor to it (see `VERSIONING.md`).
   Together they use every element type, paint, path command, generator and
   sheet, which `crates/mb-studio-render/tests/model.rs` checks. These are
   flat `.mbs.json` files. In a `.mbs` package the same JSON is
-  `document.json`, without `dataBase64`. The thermal label uses the built-in
-  bitmap face, and the sampler has no text. The other three embed DejaVu
+  `document.json`, without `dataBase64`, as
+  [studio-package.md](studio-package.md) describes. The thermal label uses the
+  built-in bitmap face, and the sampler has no text. The other three embed DejaVu
   Sans as a resource (W7). To keep them small, that resource is a printable-ASCII subset of
   Studio's bundled face (19,864 bytes), with the font's copyright and
   licence strings kept. Studio embeds the whole face. The leaflet has saved

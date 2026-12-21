@@ -33,4 +33,9 @@ fixtures against mb-printer-core's catalogue
 
 It builds for native Rust and `wasm32-unknown-unknown`.
 
+Its tests check the v6 schema and fixtures (`tests/schema.rs`) and hold the
+reference reader of the `.mbs` package contract, `schema/studio-package.md`
+(`tests/package_contract.rs`), whose fixtures
+`examples/write_package_fixtures.rs` writes.
+
 Licensed under AGPL-3.0-or-later; see `LICENSE` at the repository root.
