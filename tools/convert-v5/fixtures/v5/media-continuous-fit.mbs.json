@@ -1,0 +1,114 @@
+{
+  "version": 5,
+  "name": "Continuous, fit to content",
+  "media": {
+    "width": 50000,
+    "height": 23000,
+    "unit": "micrometre",
+    "dpi": 203,
+    "orientation": "landscape",
+    "printableBounds": {
+      "x": 0,
+      "y": 0,
+      "width": 50000,
+      "height": 23000
+    },
+    "shape": "rectangle",
+    "continuous": true,
+    "zones": []
+  },
+  "coordinateSystem": {
+    "unit": "micrometre",
+    "origin": "top-left",
+    "rounding": "half-away-from-zero"
+  },
+  "elements": [
+    {
+      "id": "fit-text",
+      "transform": {
+        "x": 2000,
+        "y": 2000,
+        "width": 46000,
+        "height": 6000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 0,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "text",
+      "text": "Fit to content",
+      "fontResource": null,
+      "fontSize": 3000,
+      "horizontalAlign": "left",
+      "verticalAlign": "top",
+      "overflow": "word-wrap",
+      "lineHeightPermille": 1200
+    },
+    {
+      "id": "fit-rule",
+      "transform": {
+        "x": 2000,
+        "y": 20000,
+        "width": 46000,
+        "height": 1000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 1,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "line",
+      "strokeWidth": 400
+    }
+  ],
+  "resources": [],
+  "fields": [],
+  "extensions": {
+    "makersbrain.render:dither": {
+      "algorithm": "auto",
+      "threshold": 128
+    },
+    "makersbrain.editor:state": {
+      "id": "9b0c2f0e-1111-4c6e-9a51-000000000009",
+      "createdAt": "2026-12-21T09:00:00.000Z",
+      "modifiedAt": "2026-12-21T10:30:00.000Z",
+      "continuousSettings": {
+        "version": 1,
+        "lengthMode": "fit-content",
+        "fixedLengthMm": 60,
+        "leadingMarginMm": 1,
+        "trailingMarginMm": 2,
+        "batchLengthMode": "uniform-longest"
+      },
+      "mediaLayout": {
+        "safeArea": {
+          "x": 0,
+          "y": 0,
+          "width": 50,
+          "height": 60
+        },
+        "showCutLine": false
+      },
+      "fonts": [],
+      "resourceNames": {},
+      "elements": {
+        "fit-text": {
+          "name": "fit-text",
+          "visible": true,
+          "locked": false,
+          "fontFamily": "sans-serif",
+          "fontWeight": 400,
+          "lineHeight": 1.2
+        },
+        "fit-rule": {
+          "name": "fit-rule",
+          "visible": true,
+          "locked": false
+        }
+      }
+    }
+  }
+}

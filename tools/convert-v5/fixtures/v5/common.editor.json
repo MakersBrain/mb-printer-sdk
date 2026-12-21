@@ -1,0 +1,790 @@
+{
+  "version": 4,
+  "id": "9b0c2f0e-1111-4c6e-9a51-000000000005",
+  "title": "A title longer than 256 characters: long title long title long title long title long title long title long title long title long title long title long title long title long title long title long title long title long title long title long title long title long title long title long title long title end",
+  "media": {
+    "width": 72,
+    "height": 50,
+    "unit": "mm",
+    "dpi": 203,
+    "orientation": "landscape",
+    "printableBounds": {
+      "x": 0,
+      "y": 0,
+      "width": 72,
+      "height": 50
+    },
+    "shape": "rectangle",
+    "safeArea": {
+      "x": 0,
+      "y": 0,
+      "width": 72,
+      "height": 50
+    },
+    "showCutLine": false,
+    "zones": [
+      {
+        "id": "left",
+        "name": "left",
+        "x": 0,
+        "y": 0,
+        "width": 36,
+        "height": 50
+      },
+      {
+        "id": "right",
+        "name": "right",
+        "x": 36,
+        "y": 0,
+        "width": 36,
+        "height": 50
+      }
+    ]
+  },
+  "coordinateSystem": {
+    "origin": "top-left",
+    "x": "right",
+    "y": "down",
+    "rounding": "half-away-from-zero",
+    "precision": 1000
+  },
+  "elements": [
+    {
+      "id": "text-zone",
+      "name": "text-zone",
+      "transform": {
+        "x": 2,
+        "y": 2,
+        "width": 12,
+        "height": 8,
+        "rotation": 0
+      },
+      "zIndex": 0,
+      "visible": true,
+      "locked": false,
+      "groupId": "all",
+      "constraints": [
+        {
+          "kind": "zone",
+          "value": "left"
+        },
+        {
+          "kind": "inside-media"
+        }
+      ],
+      "opacity": 0.7,
+      "type": "text",
+      "text": "Common",
+      "fontFamily": "sans-serif",
+      "fontSize": 3,
+      "fontWeight": 400,
+      "horizontalAlign": "left",
+      "verticalAlign": "top",
+      "overflow": "word-wrap",
+      "lineHeight": 1.2
+    },
+    {
+      "id": "text-aspect",
+      "name": "text-aspect",
+      "transform": {
+        "x": 2,
+        "y": 12,
+        "width": 12,
+        "height": 8,
+        "rotation": 15
+      },
+      "zIndex": 1,
+      "visible": true,
+      "locked": false,
+      "groupId": "all",
+      "constraints": [
+        {
+          "kind": "aspect"
+        },
+        {
+          "kind": "min-size",
+          "value": 2
+        }
+      ],
+      "opacity": 0.7,
+      "type": "text",
+      "text": "Common",
+      "fontFamily": "sans-serif",
+      "fontSize": 3,
+      "fontWeight": 400,
+      "horizontalAlign": "left",
+      "verticalAlign": "top",
+      "overflow": "word-wrap",
+      "lineHeight": 1.2
+    },
+    {
+      "id": "image-zone",
+      "name": "image-zone",
+      "transform": {
+        "x": 16,
+        "y": 2,
+        "width": 12,
+        "height": 8,
+        "rotation": 0
+      },
+      "zIndex": 2,
+      "visible": true,
+      "locked": false,
+      "groupId": "all",
+      "constraints": [
+        {
+          "kind": "zone",
+          "value": "right"
+        },
+        {
+          "kind": "inside-media"
+        }
+      ],
+      "opacity": 0.7,
+      "type": "image",
+      "resourceId": "res-ramp",
+      "fit": "stretch",
+      "dither": {
+        "algorithm": "auto",
+        "threshold": 128
+      },
+      "invert": false
+    },
+    {
+      "id": "image-aspect",
+      "name": "image-aspect",
+      "transform": {
+        "x": 16,
+        "y": 12,
+        "width": 12,
+        "height": 8,
+        "rotation": 15
+      },
+      "zIndex": 3,
+      "visible": true,
+      "locked": false,
+      "groupId": "all",
+      "constraints": [
+        {
+          "kind": "aspect"
+        },
+        {
+          "kind": "min-size",
+          "value": 2
+        }
+      ],
+      "opacity": 0.7,
+      "type": "image",
+      "resourceId": "res-ramp",
+      "fit": "stretch",
+      "dither": {
+        "algorithm": "auto",
+        "threshold": 128
+      },
+      "invert": false
+    },
+    {
+      "id": "svg-zone",
+      "name": "svg-zone",
+      "transform": {
+        "x": 30,
+        "y": 2,
+        "width": 12,
+        "height": 8,
+        "rotation": 0
+      },
+      "zIndex": 4,
+      "visible": true,
+      "locked": false,
+      "groupId": "all",
+      "constraints": [
+        {
+          "kind": "zone",
+          "value": "left"
+        },
+        {
+          "kind": "inside-media"
+        }
+      ],
+      "opacity": 0.7,
+      "type": "svg",
+      "resourceId": "res-artwork"
+    },
+    {
+      "id": "svg-aspect",
+      "name": "svg-aspect",
+      "transform": {
+        "x": 30,
+        "y": 12,
+        "width": 12,
+        "height": 8,
+        "rotation": 15
+      },
+      "zIndex": 5,
+      "visible": true,
+      "locked": false,
+      "groupId": "all",
+      "constraints": [
+        {
+          "kind": "aspect"
+        },
+        {
+          "kind": "min-size",
+          "value": 2
+        }
+      ],
+      "opacity": 0.7,
+      "type": "svg",
+      "resourceId": "res-artwork"
+    },
+    {
+      "id": "line-zone",
+      "name": "line-zone",
+      "transform": {
+        "x": 44,
+        "y": 2,
+        "width": 12,
+        "height": 8,
+        "rotation": 0
+      },
+      "zIndex": 6,
+      "visible": true,
+      "locked": false,
+      "groupId": "all",
+      "constraints": [
+        {
+          "kind": "zone",
+          "value": "right"
+        },
+        {
+          "kind": "inside-media"
+        }
+      ],
+      "opacity": 0.7,
+      "type": "line",
+      "strokeWidth": 0.4,
+      "filled": false
+    },
+    {
+      "id": "line-aspect",
+      "name": "line-aspect",
+      "transform": {
+        "x": 44,
+        "y": 12,
+        "width": 12,
+        "height": 8,
+        "rotation": 15
+      },
+      "zIndex": 7,
+      "visible": true,
+      "locked": false,
+      "groupId": "all",
+      "constraints": [
+        {
+          "kind": "aspect"
+        },
+        {
+          "kind": "min-size",
+          "value": 2
+        }
+      ],
+      "opacity": 0.7,
+      "type": "line",
+      "strokeWidth": 0.4,
+      "filled": false
+    },
+    {
+      "id": "rectangle-zone",
+      "name": "rectangle-zone",
+      "transform": {
+        "x": 58,
+        "y": 2,
+        "width": 12,
+        "height": 8,
+        "rotation": 0
+      },
+      "zIndex": 8,
+      "visible": true,
+      "locked": false,
+      "groupId": "all",
+      "constraints": [
+        {
+          "kind": "zone",
+          "value": "left"
+        },
+        {
+          "kind": "inside-media"
+        }
+      ],
+      "opacity": 0.7,
+      "type": "rectangle",
+      "strokeWidth": 0.4,
+      "filled": false
+    },
+    {
+      "id": "rectangle-aspect",
+      "name": "rectangle-aspect",
+      "transform": {
+        "x": 58,
+        "y": 12,
+        "width": 12,
+        "height": 8,
+        "rotation": 15
+      },
+      "zIndex": 9,
+      "visible": true,
+      "locked": false,
+      "groupId": "all",
+      "constraints": [
+        {
+          "kind": "aspect"
+        },
+        {
+          "kind": "min-size",
+          "value": 2
+        }
+      ],
+      "opacity": 0.7,
+      "type": "rectangle",
+      "strokeWidth": 0.4,
+      "filled": false
+    },
+    {
+      "id": "ellipse-zone",
+      "name": "ellipse-zone",
+      "transform": {
+        "x": 2,
+        "y": 22,
+        "width": 12,
+        "height": 8,
+        "rotation": 0
+      },
+      "zIndex": 10,
+      "visible": true,
+      "locked": false,
+      "groupId": "all",
+      "constraints": [
+        {
+          "kind": "zone",
+          "value": "right"
+        },
+        {
+          "kind": "inside-media"
+        }
+      ],
+      "opacity": 0.7,
+      "type": "ellipse",
+      "strokeWidth": 0.4,
+      "filled": false
+    },
+    {
+      "id": "ellipse-aspect",
+      "name": "ellipse-aspect",
+      "transform": {
+        "x": 2,
+        "y": 32,
+        "width": 12,
+        "height": 8,
+        "rotation": 15
+      },
+      "zIndex": 11,
+      "visible": true,
+      "locked": false,
+      "groupId": "all",
+      "constraints": [
+        {
+          "kind": "aspect"
+        },
+        {
+          "kind": "min-size",
+          "value": 2
+        }
+      ],
+      "opacity": 0.7,
+      "type": "ellipse",
+      "strokeWidth": 0.4,
+      "filled": false
+    },
+    {
+      "id": "triangle-zone",
+      "name": "triangle-zone",
+      "transform": {
+        "x": 16,
+        "y": 22,
+        "width": 12,
+        "height": 8,
+        "rotation": 0
+      },
+      "zIndex": 12,
+      "visible": true,
+      "locked": false,
+      "groupId": "all",
+      "constraints": [
+        {
+          "kind": "zone",
+          "value": "left"
+        },
+        {
+          "kind": "inside-media"
+        }
+      ],
+      "opacity": 0.7,
+      "type": "triangle",
+      "strokeWidth": 0.4,
+      "filled": false
+    },
+    {
+      "id": "triangle-aspect",
+      "name": "triangle-aspect",
+      "transform": {
+        "x": 16,
+        "y": 32,
+        "width": 12,
+        "height": 8,
+        "rotation": 15
+      },
+      "zIndex": 13,
+      "visible": true,
+      "locked": false,
+      "groupId": "all",
+      "constraints": [
+        {
+          "kind": "aspect"
+        },
+        {
+          "kind": "min-size",
+          "value": 2
+        }
+      ],
+      "opacity": 0.7,
+      "type": "triangle",
+      "strokeWidth": 0.4,
+      "filled": false
+    },
+    {
+      "id": "barcode-zone",
+      "name": "barcode-zone",
+      "transform": {
+        "x": 30,
+        "y": 22,
+        "width": 12,
+        "height": 8,
+        "rotation": 0
+      },
+      "zIndex": 14,
+      "visible": true,
+      "locked": false,
+      "groupId": "all",
+      "constraints": [
+        {
+          "kind": "zone",
+          "value": "right"
+        },
+        {
+          "kind": "inside-media"
+        }
+      ],
+      "opacity": 0.7,
+      "type": "barcode",
+      "value": "42",
+      "symbology": "code128",
+      "showText": true
+    },
+    {
+      "id": "barcode-aspect",
+      "name": "barcode-aspect",
+      "transform": {
+        "x": 30,
+        "y": 32,
+        "width": 12,
+        "height": 8,
+        "rotation": 15
+      },
+      "zIndex": 15,
+      "visible": true,
+      "locked": false,
+      "groupId": "all",
+      "constraints": [
+        {
+          "kind": "aspect"
+        },
+        {
+          "kind": "min-size",
+          "value": 2
+        }
+      ],
+      "opacity": 0.7,
+      "type": "barcode",
+      "value": "42",
+      "symbology": "code128",
+      "showText": true
+    },
+    {
+      "id": "qr-zone",
+      "name": "qr-zone",
+      "transform": {
+        "x": 44,
+        "y": 22,
+        "width": 12,
+        "height": 8,
+        "rotation": 0
+      },
+      "zIndex": 16,
+      "visible": true,
+      "locked": false,
+      "groupId": "all",
+      "constraints": [
+        {
+          "kind": "zone",
+          "value": "left"
+        },
+        {
+          "kind": "inside-media"
+        }
+      ],
+      "opacity": 0.7,
+      "type": "qr",
+      "value": "common",
+      "errorCorrection": "M"
+    },
+    {
+      "id": "qr-aspect",
+      "name": "qr-aspect",
+      "transform": {
+        "x": 44,
+        "y": 32,
+        "width": 12,
+        "height": 8,
+        "rotation": 15
+      },
+      "zIndex": 17,
+      "visible": true,
+      "locked": false,
+      "groupId": "all",
+      "constraints": [
+        {
+          "kind": "aspect"
+        },
+        {
+          "kind": "min-size",
+          "value": 2
+        }
+      ],
+      "opacity": 0.7,
+      "type": "qr",
+      "value": "common",
+      "errorCorrection": "M"
+    },
+    {
+      "id": "group-zone-child",
+      "name": "group-zone-child",
+      "transform": {
+        "x": 58,
+        "y": 22,
+        "width": 12,
+        "height": 8,
+        "rotation": 0
+      },
+      "zIndex": 18,
+      "visible": true,
+      "locked": false,
+      "groupId": "group-zone",
+      "type": "rectangle",
+      "strokeWidth": 0.4,
+      "filled": false
+    },
+    {
+      "id": "group-zone",
+      "name": "group-zone",
+      "transform": {
+        "x": 0,
+        "y": 0,
+        "width": 12,
+        "height": 8,
+        "rotation": 0
+      },
+      "zIndex": 19,
+      "visible": true,
+      "locked": false,
+      "groupId": "all",
+      "constraints": [
+        {
+          "kind": "zone",
+          "value": "right"
+        },
+        {
+          "kind": "inside-media"
+        }
+      ],
+      "opacity": 0.7,
+      "type": "group",
+      "childIds": [
+        "group-zone-child"
+      ]
+    },
+    {
+      "id": "group-aspect-child",
+      "name": "group-aspect-child",
+      "transform": {
+        "x": 58,
+        "y": 32,
+        "width": 12,
+        "height": 8,
+        "rotation": 15
+      },
+      "zIndex": 20,
+      "visible": true,
+      "locked": false,
+      "groupId": "group-aspect",
+      "type": "rectangle",
+      "strokeWidth": 0.4,
+      "filled": false
+    },
+    {
+      "id": "group-aspect",
+      "name": "group-aspect",
+      "transform": {
+        "x": 0,
+        "y": 0,
+        "width": 12,
+        "height": 8,
+        "rotation": 0
+      },
+      "zIndex": 21,
+      "visible": true,
+      "locked": false,
+      "groupId": "all",
+      "constraints": [
+        {
+          "kind": "aspect"
+        },
+        {
+          "kind": "min-size",
+          "value": 2
+        }
+      ],
+      "opacity": 0.7,
+      "type": "group",
+      "childIds": [
+        "group-aspect-child"
+      ]
+    },
+    {
+      "id": "all",
+      "name": "all",
+      "transform": {
+        "x": 0,
+        "y": 0,
+        "width": 68,
+        "height": 38,
+        "rotation": 0
+      },
+      "zIndex": 22,
+      "visible": true,
+      "locked": false,
+      "type": "group",
+      "childIds": [
+        "text-zone",
+        "text-aspect",
+        "image-zone",
+        "image-aspect",
+        "svg-zone",
+        "svg-aspect",
+        "line-zone",
+        "line-aspect",
+        "rectangle-zone",
+        "rectangle-aspect",
+        "ellipse-zone",
+        "ellipse-aspect",
+        "triangle-zone",
+        "triangle-aspect",
+        "barcode-zone",
+        "barcode-aspect",
+        "qr-zone",
+        "qr-aspect",
+        "group-zone",
+        "group-aspect"
+      ]
+    },
+    {
+      "id": "élément 1",
+      "name": "A name longer than 256 characters: long name long name long name long name long name long name long name long name long name long name long name long name long name long name long name long name long name long name long name long name long name long name long name long name long name long name end",
+      "transform": {
+        "x": 2,
+        "y": 42,
+        "width": 20,
+        "height": 4,
+        "rotation": 0
+      },
+      "zIndex": 23,
+      "visible": true,
+      "locked": false,
+      "type": "rectangle",
+      "strokeWidth": 0.4,
+      "filled": false
+    },
+    {
+      "id": "drawn-constrained",
+      "name": "drawn-constrained",
+      "transform": {
+        "x": 24,
+        "y": 42,
+        "width": 6,
+        "height": 6,
+        "rotation": 0
+      },
+      "zIndex": 24,
+      "visible": true,
+      "locked": false,
+      "constraints": [
+        {
+          "kind": "aspect"
+        },
+        {
+          "kind": "zone",
+          "value": "left"
+        },
+        {
+          "kind": "min-size",
+          "value": 1.5
+        },
+        {
+          "kind": "inside-media"
+        }
+      ],
+      "type": "star",
+      "strokeWidth": 0.4,
+      "filled": true,
+      "sides": 5,
+      "innerRadius": 0.5,
+      "rounded": 0,
+      "randomAmount": 0,
+      "randomSeed": 1
+    }
+  ],
+  "resources": [
+    {
+      "id": "res-ramp",
+      "name": "ramp.png",
+      "mimeType": "image/png",
+      "sha256": "1b9aa143cd010f6e15d01679fad598a6e26d4c055a83d99ce14aaf564e4e361f",
+      "data": "iVBORw0KGgoAAAANSUhEUgAAACgAAAAeCAAAAAB7tgMBAAAE2UlEQVR4AQHOBDH7AAAAAAAAAAAABAsRGB4lLDI5P0ZMU1lgZm1zeoGHjpSboaiutbvCyM8AAAcNFBohJy40O0FITlVcYmlvdnyDiZCWnaOqsbe+xMvR2N7l6/L4/wAABw0UGiEnLjQ7QUhOVVxiaW92fIOJkJado6qxt77Ey9HY3uXr8vj/AAAHDRQaIScuNDtBSE5VXGJpb3Z8g4mQlp2jqrG3vsTL0dje5evy+P8AAAAAAAAAAAAECxEYHiUsMjk/RkxTWWBmbXN6gYeOlJuhqK61u8LIzwAABw0UGiEnLjQ7QUhOVVxiaW92fIOJkJado6qxt77Ey9HY3uXr8vj/AAAHDRQaIScuNDtBSE5VXGJpb3Z8g4mQlp2jqrG3vsTL0dje5evy+P8AAAcNFBohJy40O0FITlVcYmlvdnyDiZCWnaOqsbe+xMvR2N7l6/L4/wAAAAAAAAAAAAQLERgeJSwyOT9GTFNZYGZtc3qBh46Um6GorrW7wsjPAAAHDRQaIScuNDtBSE5VXGJpb3Z8g4mQlp2jqrG3vsTL0dje5evy+P8AAAcNFBohJy40O0FITlVcYmlvdnyDiZCWnaOqsbe+xMvR2N7l6/L4/wAABw0UGiEnLjQ7QUhOVVxiaW92fIOJkJado6qxt77Ey9HY3uXr8vj/AAAAAAAAAAAABAsRGB4lLDI5P0ZMU1lgZm1zeoGHjpSboaiutbvCyM8AAAcNFBohJy40O0FITlVcYmlvdnyDiZCWnaOqsbe+xMvR2N7l6/L4/wAABw0UGiEnLjQ7QUhOVVxiaW92fIOJkJado6qxt77Ey9HY3uXr8vj/AAAHDRQaIScuNDtBSE5VXGJpb3Z8g4mQlp2jqrG3vsTL0dje5evy+P8AAAAAAAAAAAAECxEYHiUsMjk/RkxTWWBmbXN6gYeOlJuhqK61u8LIzwAABw0UGiEnLjQ7QUhOVVxiaW92fIOJkJado6qxt77Ey9HY3uXr8vj/AAAHDRQaIScuNDtBSE5VXGJpb3Z8g4mQlp2jqrG3vsTL0dje5evy+P8AAAcNFBohJy40O0FITlVcYmlvdnyDiZCWnaOqsbe+xMvR2N7l6/L4/wAAAAAAAAAAAAQLERgeJSwyOT9GTFNZYGZtc3qBh46Um6GorrW7wsjPAAAHDRQaIScuNDtBSE5VXGJpb3Z8g4mQlp2jqrG3vsTL0dje5evy+P8AAAcNFBohJy40O0FITlVcYmlvdnyDiZCWnaOqsbe+xMvR2N7l6/L4/wAABw0UGiEnLjQ7QUhOVVxiaW92fIOJkJado6qxt77Ey9HY3uXr8vj/AAAAAAAAAAAABAsRGB4lLDI5P0ZMU1lgZm1zeoGHjpSboaiutbvCyM8AAAcNFBohJy40O0FITlVcYmlvdnyDiZCWnaOqsbe+xMvR2N7l6/L4/wAABw0UGiEnLjQ7QUhOVVxiaW92fIOJkJado6qxt77Ey9HY3uXr8vj/AAAHDRQaIScuNDtBSE5VXGJpb3Z8g4mQlp2jqrG3vsTL0dje5evy+P8AAAAAAAAAAAAECxEYHiUsMjk/RkxTWWBmbXN6gYeOlJuhqK61u8LIzwAABw0UGiEnLjQ7QUhOVVxiaW92fIOJkJado6qxt77Ey9HY3uXr8vj/I7kgB+a8uwMAAAAASUVORK5CYII="
+    },
+    {
+      "id": "res-artwork",
+      "name": "artwork.svg",
+      "mimeType": "image/svg+xml",
+      "sha256": "5895c3eb72851e224d06fc38c28f0f8ab4d8b9e49aafffda478585c9e9713d6c",
+      "data": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMCIgaGVpZ2h0PSIxMCIgdmlld0JveD0iMCAwIDIwIDEwIj48cmVjdCB4PSIxIiB5PSIxIiB3aWR0aD0iMTgiIGhlaWdodD0iOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIi8+PGNpcmNsZSBjeD0iMTAiIGN5PSI1IiByPSIzIi8+PC9zdmc+"
+    }
+  ],
+  "fonts": [],
+  "extensions": {
+    "acme.labeller:origin": {
+      "tool": "Acme Labeller",
+      "version": 3
+    }
+  },
+  "createdAt": "2026-12-21T09:00:00.000Z",
+  "modifiedAt": "2026-12-21T10:30:00.000Z"
+}
