@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use mb_studio_render::model::{
     Container, DocumentLimits, ErrorCode, MAX_DOCUMENT_BYTES, MAX_ERRORS, ModelError,
-    StudioDocument, validate,
+    StudioDocument, parse_document_json, validate, validate_value,
 };
 use serde_json::{Value, json};
 
@@ -298,10 +298,28 @@ const SEMANTIC: &[(&str, &str, Container, &[ErrorCode])] = &[
         &[GroupShared],
     ),
     (
+        "imposition-too-many-slots.json",
+        "/outputs/1/imposition",
+        Container::Flat,
+        &[SheetSlots],
+    ),
+    (
+        "media-preset-without-model.json",
+        "/outputs/0/printer",
+        Container::Flat,
+        &[MediaPreset],
+    ),
+    (
         "package-resource-with-data.json",
         "/resources/0/dataBase64",
         Container::Package,
         &[ResourceData],
+    ),
+    (
+        "printable-bounds-outside-page.json",
+        "/outputs/0/media/printableBounds",
+        Container::Flat,
+        &[Bounds],
     ),
     (
         "reference-default-output.json",
@@ -388,6 +406,12 @@ const SEMANTIC: &[(&str, &str, Container, &[ErrorCode])] = &[
         &[ResourceLength],
     ),
     (
+        "resource-media-mismatch.json",
+        "/resources/1/mediaType",
+        Container::Flat,
+        &[ResourceMedia],
+    ),
+    (
         "spot-duplicate.json",
         "/swatches/2/spot/name",
         Container::Flat,
@@ -422,6 +446,12 @@ const SEMANTIC: &[(&str, &str, Container, &[ErrorCode])] = &[
         "/pages/0/zones/0/cloneOf",
         Container::Flat,
         &[ZoneCycle],
+    ),
+    (
+        "zone-outside-page.json",
+        "/pages/0/zones/0/bounds/x",
+        Container::Flat,
+        &[Bounds],
     ),
 ];
 
@@ -869,7 +899,7 @@ fn schema_errors_carry_no_user_data() {
         "/title",
         "/pages/0/elements/4",
         "/pages/0/elements/5",
-        "/pages/0/elements/6",
+        "/pages/0/elements/6/id",
         "/extensions",
         "/data/records/0",
         "/fonts/0/family",
@@ -1000,6 +1030,63 @@ fn json_is_read_as_i_json() {
         );
         assert_no_user_data(&errors, what);
     }
+}
+
+/// Rule P13 of `schema/studio-package.md`: an integer, or a number with no
+/// fractional part as a double, outside plus or minus 2^53 - 1 is not
+/// I-JSON. `previewRecord` has no maximum, so only this refuses them.
+#[test]
+fn integers_beyond_two_to_the_53_are_refused() {
+    let limits = DocumentLimits::default();
+    let mut document = base();
+    document["data"]["previewRecord"] = json!(0);
+    let text = serde_json::to_string(&document).unwrap();
+    assert!(text.contains("\"previewRecord\":0"));
+    let with = |number: &str| {
+        text.replace(
+            "\"previewRecord\":0",
+            &format!("\"previewRecord\":{number}"),
+        )
+    };
+    for accepted in ["9007199254740991", "9007199254740991.0", "1e15"] {
+        validate(with(accepted), Container::Flat, &limits)
+            .unwrap_or_else(|errors| panic!("{accepted}: {errors:?}"));
+    }
+    for refused in [
+        "9007199254740992",
+        "9007199254740993",
+        "9007199254740992.5",
+        "1e17",
+        "1e19",
+        "1e23",
+        "9223372036854775807",
+        "18446744073709551615",
+    ] {
+        let errors = validate(with(refused), Container::Flat, &limits).unwrap_err();
+        assert_eq!(codes(&errors), BTreeSet::from([NotJson]), "{refused}");
+        assert!(
+            parse_document_json(with(refused).as_bytes()).is_err(),
+            "{refused}"
+        );
+    }
+}
+
+/// `validate` is `parse_document_json` then `validate_value`, and
+/// `validate_value` holds a value read some other way to the same numbers.
+#[test]
+fn validate_is_its_two_public_halves() {
+    let limits = DocumentLimits::default();
+    for path in fixtures("valid").iter().chain(&fixtures("invalid")) {
+        let bytes = fs::read(path).unwrap();
+        let whole = validate(&bytes, Container::Flat, &limits);
+        let halves = parse_document_json(&bytes)
+            .map_err(|error| vec![error])
+            .and_then(|value| validate_value(value, Container::Flat, &limits));
+        assert_eq!(whole, halves, "{}", name(path));
+    }
+    let value: Value = serde_json::from_str("{\"format\": 1e19}").unwrap();
+    let errors = validate_value(value, Container::Flat, &limits).unwrap_err();
+    assert_eq!(codes(&errors), BTreeSet::from([NotJson]));
 }
 
 #[test]
