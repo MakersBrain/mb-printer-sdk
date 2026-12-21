@@ -55,7 +55,7 @@
       },
       "zOrder": 0,
       "visible": true,
-      "locked": false,
+      "locked": true,
       "groupId": "all",
       "constraints": {
         "preserveAspect": false,
@@ -81,7 +81,7 @@
         "rotationMillidegrees": 15000
       },
       "zOrder": 1,
-      "visible": true,
+      "visible": false,
       "locked": false,
       "groupId": "all",
       "constraints": {
@@ -109,7 +109,7 @@
       },
       "zOrder": 2,
       "visible": true,
-      "locked": false,
+      "locked": true,
       "groupId": "all",
       "constraints": {
         "preserveAspect": false,
@@ -130,7 +130,7 @@
         "rotationMillidegrees": 15000
       },
       "zOrder": 3,
-      "visible": true,
+      "visible": false,
       "locked": false,
       "groupId": "all",
       "constraints": {
@@ -153,7 +153,7 @@
       },
       "zOrder": 4,
       "visible": true,
-      "locked": false,
+      "locked": true,
       "groupId": "all",
       "constraints": {
         "preserveAspect": true,
@@ -173,7 +173,7 @@
         "rotationMillidegrees": 15000
       },
       "zOrder": 5,
-      "visible": true,
+      "visible": false,
       "locked": false,
       "groupId": "all",
       "constraints": {
@@ -195,7 +195,7 @@
       },
       "zOrder": 6,
       "visible": true,
-      "locked": false,
+      "locked": true,
       "groupId": "all",
       "constraints": {
         "preserveAspect": false,
@@ -215,7 +215,7 @@
         "rotationMillidegrees": 15000
       },
       "zOrder": 7,
-      "visible": true,
+      "visible": false,
       "locked": false,
       "groupId": "all",
       "constraints": {
@@ -237,7 +237,7 @@
       },
       "zOrder": 8,
       "visible": true,
-      "locked": false,
+      "locked": true,
       "groupId": "all",
       "constraints": {
         "preserveAspect": false,
@@ -258,7 +258,7 @@
         "rotationMillidegrees": 15000
       },
       "zOrder": 9,
-      "visible": true,
+      "visible": false,
       "locked": false,
       "groupId": "all",
       "constraints": {
@@ -281,7 +281,7 @@
       },
       "zOrder": 10,
       "visible": true,
-      "locked": false,
+      "locked": true,
       "groupId": "all",
       "constraints": {
         "preserveAspect": false,
@@ -302,7 +302,7 @@
         "rotationMillidegrees": 15000
       },
       "zOrder": 11,
-      "visible": true,
+      "visible": false,
       "locked": false,
       "groupId": "all",
       "constraints": {
@@ -325,7 +325,7 @@
       },
       "zOrder": 12,
       "visible": true,
-      "locked": false,
+      "locked": true,
       "groupId": "all",
       "constraints": {
         "preserveAspect": false,
@@ -346,7 +346,7 @@
         "rotationMillidegrees": 15000
       },
       "zOrder": 13,
-      "visible": true,
+      "visible": false,
       "locked": false,
       "groupId": "all",
       "constraints": {
@@ -369,7 +369,7 @@
       },
       "zOrder": 14,
       "visible": true,
-      "locked": false,
+      "locked": true,
       "groupId": "all",
       "constraints": {
         "preserveAspect": false,
@@ -391,7 +391,7 @@
         "rotationMillidegrees": 15000
       },
       "zOrder": 15,
-      "visible": true,
+      "visible": false,
       "locked": false,
       "groupId": "all",
       "constraints": {
@@ -415,7 +415,7 @@
       },
       "zOrder": 16,
       "visible": true,
-      "locked": false,
+      "locked": true,
       "groupId": "all",
       "constraints": {
         "preserveAspect": false,
@@ -436,7 +436,7 @@
         "rotationMillidegrees": 15000
       },
       "zOrder": 17,
-      "visible": true,
+      "visible": false,
       "locked": false,
       "groupId": "all",
       "constraints": {
@@ -459,7 +459,7 @@
       },
       "zOrder": 18,
       "visible": true,
-      "locked": false,
+      "locked": true,
       "groupId": "group-zone",
       "constraints": null,
       "type": "rectangle",
@@ -477,7 +477,7 @@
       },
       "zOrder": 19,
       "visible": true,
-      "locked": false,
+      "locked": true,
       "groupId": "all",
       "constraints": {
         "preserveAspect": false,
@@ -499,7 +499,7 @@
         "rotationMillidegrees": 15000
       },
       "zOrder": 20,
-      "visible": true,
+      "visible": false,
       "locked": false,
       "groupId": "group-aspect",
       "constraints": null,
@@ -517,7 +517,7 @@
         "rotationMillidegrees": 0
       },
       "zOrder": 21,
-      "visible": true,
+      "visible": false,
       "locked": false,
       "groupId": "all",
       "constraints": {
@@ -660,7 +660,7 @@
         "text-zone": {
           "name": "text-zone",
           "visible": true,
-          "locked": false,
+          "locked": true,
           "fontFamily": "sans-serif",
           "fontWeight": 400,
           "lineHeight": 1.2,
@@ -677,7 +677,7 @@
         },
         "text-aspect": {
           "name": "text-aspect",
-          "visible": true,
+          "visible": false,
           "locked": false,
           "fontFamily": "sans-serif",
           "fontWeight": 400,
@@ -696,7 +696,7 @@
         "image-zone": {
           "name": "image-zone",
           "visible": true,
-          "locked": false,
+          "locked": true,
           "fit": "stretch",
           "dither": {
             "algorithm": "auto",
@@ -716,7 +716,7 @@
         },
         "image-aspect": {
           "name": "image-aspect",
-          "visible": true,
+          "visible": false,
           "locked": false,
           "fit": "stretch",
           "dither": {
@@ -738,7 +738,7 @@
         "svg-zone": {
           "name": "svg-zone",
           "visible": true,
-          "locked": false,
+          "locked": true,
           "opacity": 0.7,
           "constraints": [
             {
@@ -752,7 +752,7 @@
         },
         "svg-aspect": {
           "name": "svg-aspect",
-          "visible": true,
+          "visible": false,
           "locked": false,
           "opacity": 0.7,
           "constraints": [
@@ -768,7 +768,7 @@
         "line-zone": {
           "name": "line-zone",
           "visible": true,
-          "locked": false,
+          "locked": true,
           "opacity": 0.7,
           "constraints": [
             {
@@ -782,7 +782,7 @@
         },
         "line-aspect": {
           "name": "line-aspect",
-          "visible": true,
+          "visible": false,
           "locked": false,
           "opacity": 0.7,
           "constraints": [
@@ -798,7 +798,7 @@
         "rectangle-zone": {
           "name": "rectangle-zone",
           "visible": true,
-          "locked": false,
+          "locked": true,
           "opacity": 0.7,
           "constraints": [
             {
@@ -812,7 +812,7 @@
         },
         "rectangle-aspect": {
           "name": "rectangle-aspect",
-          "visible": true,
+          "visible": false,
           "locked": false,
           "opacity": 0.7,
           "constraints": [
@@ -828,7 +828,7 @@
         "ellipse-zone": {
           "name": "ellipse-zone",
           "visible": true,
-          "locked": false,
+          "locked": true,
           "opacity": 0.7,
           "constraints": [
             {
@@ -842,7 +842,7 @@
         },
         "ellipse-aspect": {
           "name": "ellipse-aspect",
-          "visible": true,
+          "visible": false,
           "locked": false,
           "opacity": 0.7,
           "constraints": [
@@ -858,7 +858,7 @@
         "triangle-zone": {
           "name": "triangle-zone",
           "visible": true,
-          "locked": false,
+          "locked": true,
           "opacity": 0.7,
           "constraints": [
             {
@@ -872,7 +872,7 @@
         },
         "triangle-aspect": {
           "name": "triangle-aspect",
-          "visible": true,
+          "visible": false,
           "locked": false,
           "opacity": 0.7,
           "constraints": [
@@ -888,7 +888,7 @@
         "barcode-zone": {
           "name": "barcode-zone",
           "visible": true,
-          "locked": false,
+          "locked": true,
           "opacity": 0.7,
           "constraints": [
             {
@@ -902,7 +902,7 @@
         },
         "barcode-aspect": {
           "name": "barcode-aspect",
-          "visible": true,
+          "visible": false,
           "locked": false,
           "opacity": 0.7,
           "constraints": [
@@ -918,7 +918,7 @@
         "qr-zone": {
           "name": "qr-zone",
           "visible": true,
-          "locked": false,
+          "locked": true,
           "opacity": 0.7,
           "constraints": [
             {
@@ -932,7 +932,7 @@
         },
         "qr-aspect": {
           "name": "qr-aspect",
-          "visible": true,
+          "visible": false,
           "locked": false,
           "opacity": 0.7,
           "constraints": [
@@ -953,7 +953,7 @@
         "group-zone": {
           "name": "group-zone",
           "visible": true,
-          "locked": false,
+          "locked": true,
           "opacity": 0.7,
           "constraints": [
             {
@@ -972,7 +972,7 @@
         },
         "group-aspect": {
           "name": "group-aspect",
-          "visible": true,
+          "visible": false,
           "locked": false,
           "opacity": 0.7,
           "constraints": [

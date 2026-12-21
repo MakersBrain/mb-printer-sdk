@@ -116,7 +116,16 @@
       "overflow": "shrink-to-fit",
       "fontStyle": "italic",
       "underline": true,
-      "lineHeightPermille": 1200
+      "lineHeightPermille": 1200,
+      "runs": [
+        {
+          "text": "Shrink to fit "
+        },
+        {
+          "text": "a long line of text",
+          "underline": false
+        }
+      ]
     },
     {
       "id": "auto-height",
@@ -456,7 +465,16 @@
           "locked": false,
           "fontFamily": "sans-serif",
           "fontWeight": 400,
-          "lineHeight": 1.2
+          "lineHeight": 1.2,
+          "runs": [
+            {
+              "text": "Shrink to fit "
+            },
+            {
+              "text": "a long line of text",
+              "underline": false
+            }
+          ]
         },
         "auto-height": {
           "name": "auto-height",

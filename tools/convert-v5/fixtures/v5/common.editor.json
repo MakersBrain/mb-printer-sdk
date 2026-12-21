@@ -61,7 +61,7 @@
       },
       "zIndex": 0,
       "visible": true,
-      "locked": false,
+      "locked": true,
       "groupId": "all",
       "constraints": [
         {
@@ -94,7 +94,7 @@
         "rotation": 15
       },
       "zIndex": 1,
-      "visible": true,
+      "visible": false,
       "locked": false,
       "groupId": "all",
       "constraints": [
@@ -129,7 +129,7 @@
       },
       "zIndex": 2,
       "visible": true,
-      "locked": false,
+      "locked": true,
       "groupId": "all",
       "constraints": [
         {
@@ -161,7 +161,7 @@
         "rotation": 15
       },
       "zIndex": 3,
-      "visible": true,
+      "visible": false,
       "locked": false,
       "groupId": "all",
       "constraints": [
@@ -195,7 +195,7 @@
       },
       "zIndex": 4,
       "visible": true,
-      "locked": false,
+      "locked": true,
       "groupId": "all",
       "constraints": [
         {
@@ -221,7 +221,7 @@
         "rotation": 15
       },
       "zIndex": 5,
-      "visible": true,
+      "visible": false,
       "locked": false,
       "groupId": "all",
       "constraints": [
@@ -249,7 +249,7 @@
       },
       "zIndex": 6,
       "visible": true,
-      "locked": false,
+      "locked": true,
       "groupId": "all",
       "constraints": [
         {
@@ -276,7 +276,7 @@
         "rotation": 15
       },
       "zIndex": 7,
-      "visible": true,
+      "visible": false,
       "locked": false,
       "groupId": "all",
       "constraints": [
@@ -305,7 +305,7 @@
       },
       "zIndex": 8,
       "visible": true,
-      "locked": false,
+      "locked": true,
       "groupId": "all",
       "constraints": [
         {
@@ -332,7 +332,7 @@
         "rotation": 15
       },
       "zIndex": 9,
-      "visible": true,
+      "visible": false,
       "locked": false,
       "groupId": "all",
       "constraints": [
@@ -361,7 +361,7 @@
       },
       "zIndex": 10,
       "visible": true,
-      "locked": false,
+      "locked": true,
       "groupId": "all",
       "constraints": [
         {
@@ -388,7 +388,7 @@
         "rotation": 15
       },
       "zIndex": 11,
-      "visible": true,
+      "visible": false,
       "locked": false,
       "groupId": "all",
       "constraints": [
@@ -417,7 +417,7 @@
       },
       "zIndex": 12,
       "visible": true,
-      "locked": false,
+      "locked": true,
       "groupId": "all",
       "constraints": [
         {
@@ -444,7 +444,7 @@
         "rotation": 15
       },
       "zIndex": 13,
-      "visible": true,
+      "visible": false,
       "locked": false,
       "groupId": "all",
       "constraints": [
@@ -473,7 +473,7 @@
       },
       "zIndex": 14,
       "visible": true,
-      "locked": false,
+      "locked": true,
       "groupId": "all",
       "constraints": [
         {
@@ -501,7 +501,7 @@
         "rotation": 15
       },
       "zIndex": 15,
-      "visible": true,
+      "visible": false,
       "locked": false,
       "groupId": "all",
       "constraints": [
@@ -531,7 +531,7 @@
       },
       "zIndex": 16,
       "visible": true,
-      "locked": false,
+      "locked": true,
       "groupId": "all",
       "constraints": [
         {
@@ -558,7 +558,7 @@
         "rotation": 15
       },
       "zIndex": 17,
-      "visible": true,
+      "visible": false,
       "locked": false,
       "groupId": "all",
       "constraints": [
@@ -605,7 +605,7 @@
       },
       "zIndex": 19,
       "visible": true,
-      "locked": false,
+      "locked": true,
       "groupId": "all",
       "constraints": [
         {
@@ -651,7 +651,7 @@
         "rotation": 0
       },
       "zIndex": 21,
-      "visible": true,
+      "visible": false,
       "locked": false,
       "groupId": "all",
       "constraints": [

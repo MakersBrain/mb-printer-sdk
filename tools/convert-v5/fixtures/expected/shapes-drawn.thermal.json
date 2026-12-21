@@ -1,9 +1,9 @@
 {
   "editor": {
-    "black": 24595,
+    "black": 24798,
     "dither": "Auto",
     "height": 320,
-    "sha256": "ac732c388196cac31f871177735fecb8d607d68e11e10e9ff31d57d1f8caeffa",
+    "sha256": "9acba9377cedcdd01f6fa0ee3e52adec5325e74c97c83b412e55437d2e55323a",
     "width": 559
   },
   "editorDrawings": [
@@ -96,13 +96,23 @@
       "drawnIn": "saved file and print",
       "element": "path",
       "id": "nonzero"
+    },
+    {
+      "drawnIn": "saved file and print",
+      "element": "path",
+      "id": "spiral-forward"
+    },
+    {
+      "drawnIn": "saved file and print",
+      "element": "path",
+      "id": "dip-pen-plain"
     }
   ],
   "saved": {
-    "black": 24595,
+    "black": 24798,
     "dither": "Auto",
     "height": 320,
-    "sha256": "ac732c388196cac31f871177735fecb8d607d68e11e10e9ff31d57d1f8caeffa",
+    "sha256": "9acba9377cedcdd01f6fa0ee3e52adec5325e74c97c83b412e55437d2e55323a",
     "width": 559
   }
 }
