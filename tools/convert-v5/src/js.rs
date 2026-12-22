@@ -2,8 +2,7 @@
 //! The JavaScript the editor's decoder relies on, ported exactly: number
 //! rounding (`Math.round`, the editor's `mm`), `String(value)`, string
 //! lengths in UTF-16 code units, and the colour helpers `sdkColour` and
-//! `fromSdkColour` (mb-studio `packages/studio-editor/src/core/colour.ts:38-57`),
-//! with a variant of `sdkColour` that keeps the alpha (W4).
+//! `fromSdkColour` (mb-studio `packages/studio-editor/src/core/colour.ts:38-57`).
 
 use crate::canonical::ecmascript_number;
 use crate::json::Json;
@@ -150,7 +149,7 @@ const NAMED: &[(&str, &str)] = &[
     ("orange", "#ffa500"),
 ];
 
-/// The editor's `sdkColour` (`core/colour.ts:38-52`): `#rrggbb` for a CSS hex,
+/// The editor's `sdkColour` (`core/colour.ts:38-53`): `#rrggbb` for a CSS hex,
 /// `rgb()`/`rgba()` or a named colour, the alpha dropped; `None` for
 /// anything else. A channel that `parseFloat` cannot read is written `NaN`,
 /// as the editor writes it.
@@ -184,7 +183,7 @@ pub(crate) fn sdk_colour(value: &str) -> Option<String> {
             return Some(format!("#{}", &hex[..6]));
         }
     }
-    let ([red, green, blue], _) = rgb_channels(&text)?;
+    let [red, green, blue] = rgb_channels(&text)?;
     Some(format!(
         "#{}{}{}",
         hex2(channel(red)),
@@ -193,87 +192,11 @@ pub(crate) fn sdk_colour(value: &str) -> Option<String> {
     ))
 }
 
-/// [`sdk_colour`] keeping the alpha (W4): the same colours, read the same
-/// way, as `#rrggbb` when opaque and `#rrggbbaa` otherwise, the alpha in the
-/// lower-case hex digits of `round(alpha × 255)`. The alpha is that of
-/// `#rgba`, `#rrggbbaa`, or the fourth value of `rgb()` and `rgba()`, a
-/// number or a percentage clamped to 0 to 1, as CSS and resvg read it.
-/// `transparent`, which `sdk_colour` does not read, is `#00000000`, the
-/// colour CSS and resvg give it.
-///
-/// `None` for anything [`sdk_colour`] does not read, and for a colour it
-/// writes with `NaN` (a channel or alpha `parseFloat` cannot read), which no
-/// SVG renderer reads either.
-pub(crate) fn sdk_colour_alpha(value: &str) -> Option<String> {
-    let text = value.trim_matches(is_space).to_lowercase();
-    if text == "transparent" {
-        return Some("#00000000".to_owned());
-    }
-    let (rgb, alpha) = if let Some(hex) = text.strip_prefix('#') {
-        let digits: Vec<char> = hex.chars().collect();
-        let all_hex = digits.iter().all(|c| matches!(c, '0'..='9' | 'a'..='f'));
-        match digits.len() {
-            3 | 4 if all_hex => (
-                sdk_colour(&text)?,
-                digits
-                    .get(3)
-                    .map(|digit| format!("{digit}{digit}"))
-                    .unwrap_or_else(|| "ff".to_owned()),
-            ),
-            6 | 8 if all_hex => (
-                format!("#{}", &hex[..6]),
-                hex.get(6..).unwrap_or("ff").to_owned(),
-            ),
-            _ => return None,
-        }
-    } else if let Some((_, hex)) = NAMED.iter().find(|(name, _)| *name == text) {
-        ((*hex).to_owned(), "ff".to_owned())
-    } else {
-        let (_, alpha) = rgb_channels(&text)?;
-        let rgb = sdk_colour(&text)?;
-        let alpha = match alpha {
-            None => 1.0,
-            Some(token) => match token.strip_suffix('%') {
-                Some(number) => parse_float(number) / 100.0,
-                None => parse_float(token),
-            },
-        };
-        if alpha.is_nan() {
-            return None;
-        }
-        (rgb, hex2(alpha.clamp(0.0, 1.0) * 255.0))
-    };
-    if rgb.contains("NaN") {
-        return None;
-    }
-    Some(if alpha == "ff" {
-        rgb
-    } else {
-        format!("{rgb}{alpha}")
-    })
-}
-
-/// A colour of [`sdk_colour_alpha`] with its alpha multiplied by `opacity`,
-/// 0 to 1, as an SVG `stop-opacity` multiplies a stop's colour.
-pub(crate) fn with_opacity(colour: &str, opacity: f64) -> String {
-    let alpha = colour
-        .get(7..9)
-        .and_then(|alpha| u8::from_str_radix(alpha, 16).ok())
-        .unwrap_or(255);
-    let alpha = hex2(f64::from(alpha) * opacity.clamp(0.0, 1.0));
-    if alpha == "ff" {
-        colour[..7].to_owned()
-    } else {
-        format!("{}{alpha}", &colour[..7])
-    }
-}
-
-/// The three channels of `rgb(...)` or `rgba(...)`, and the alpha token if
-/// there is one, as the editor's pattern
+/// The three channels of `rgb(...)` or `rgba(...)`, as the editor's pattern
 /// `^rgba?\(\s*([\d.]+%?)[\s,]+([\d.]+%?)[\s,]+([\d.]+%?)(?:\s*[,/]\s*[\d.]+%?)?\s*\)$`
 /// finds them. Its parts cannot overlap, so one pass finds what the
 /// pattern finds.
-fn rgb_channels(text: &str) -> Option<([&str; 3], Option<&str>)> {
+fn rgb_channels(text: &str) -> Option<[&str; 3]> {
     let rest = text
         .strip_prefix("rgba(")
         .or_else(|| text.strip_prefix("rgb("))?;
@@ -284,13 +207,11 @@ fn rgb_channels(text: &str) -> Option<([&str; 3], Option<&str>)> {
     let rest = separator(rest)?;
     let (blue, rest) = number_token(rest)?;
     let mut rest = rest.trim_start_matches(is_space);
-    let mut alpha = None;
     if let Some(after) = rest.strip_prefix([',', '/']) {
-        let (token, after) = number_token(after.trim_start_matches(is_space))?;
-        alpha = Some(token);
+        let (_, after) = number_token(after.trim_start_matches(is_space))?;
         rest = after.trim_start_matches(is_space);
     }
-    (rest == ")").then_some(([red, green, blue], alpha))
+    (rest == ")").then_some([red, green, blue])
 }
 
 /// `[\d.]+%?` at the start of `text`, and what follows it.
@@ -369,10 +290,7 @@ pub(crate) fn from_sdk_colour(value: Option<&str>) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        from_sdk_colour, mm, parse_float, round, sdk_colour, sdk_colour_alpha, string, to_uint32,
-        with_opacity,
-    };
+    use super::{from_sdk_colour, mm, parse_float, round, sdk_colour, string, to_uint32};
     use crate::json::parse;
 
     #[test]
@@ -458,49 +376,6 @@ mod tests {
         for (input, expected) in cases {
             assert_eq!(sdk_colour(input).as_deref(), expected, "{input:?}");
         }
-    }
-
-    #[test]
-    fn sdk_colour_alpha_keeps_the_alpha_of_the_same_colours() {
-        let cases = [
-            ("Red", Some("#ff0000")),
-            ("  #ABC ", Some("#aabbcc")),
-            ("#abcd", Some("#aabbccdd")),
-            ("#abcf", Some("#aabbcc")),
-            ("#11223344", Some("#11223344")),
-            ("#112233ff", Some("#112233")),
-            ("#12345", None),
-            ("rgb(255, 128, 0)", Some("#ff8000")),
-            ("rgba(10%,20%,30%,0.5)", Some("#1a334d80")),
-            ("rgba(200, 0, 0, 0.5)", Some("#c8000080")),
-            ("rgb(1 2 3 / 50%)", Some("#01020380")),
-            ("rgba(1, 2, 3, 1.5)", Some("#010203")),
-            ("rgba(1, 2, 3, 0)", Some("#01020300")),
-            ("rgb(300, 1.5.5, 0)", Some("#ff0200")),
-            ("rgb(., 1, 1)", None),
-            ("rgba(1, 1, 1, .)", None),
-            ("rgb(1 2 3 4)", None),
-            ("transparent", Some("#00000000")),
-            (" Transparent ", Some("#00000000")),
-            ("none", None),
-            ("rebeccapurple", None),
-        ];
-        for (input, expected) in cases {
-            assert_eq!(sdk_colour_alpha(input).as_deref(), expected, "{input:?}");
-            // The same colour as sdkColour, opaque.
-            if let (Some(opaque), Some(alpha)) = (sdk_colour(input), sdk_colour_alpha(input)) {
-                assert_eq!(opaque, alpha[..7], "{input:?}");
-            }
-        }
-    }
-
-    #[test]
-    fn opacity_multiplies_the_alpha() {
-        assert_eq!(with_opacity("#ffffff", 0.5), "#ffffff80");
-        assert_eq!(with_opacity("#ffffff80", 0.5), "#ffffff40");
-        assert_eq!(with_opacity("#123456", 1.0), "#123456");
-        assert_eq!(with_opacity("#123456", 0.0), "#12345600");
-        assert_eq!(with_opacity("#12345680", 2.0), "#12345680");
     }
 
     #[test]
