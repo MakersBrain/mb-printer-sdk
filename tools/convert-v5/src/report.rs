@@ -68,7 +68,8 @@ pub(crate) fn quoted(text: &str) -> String {
 /// the report's codes do not change shape from story to story. H7
 /// (`editor_state.ignored`, E1-12) and H8 (`editor_state.field_invalid`,
 /// E1-13, a row the plan does not have yet) are the rows of the editor
-/// state.
+/// state. `qr.quiet_zone_clamped` (M15) is E1-14's proposal: Appendix C
+/// gives M15 no notice yet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[non_exhaustive]
 pub enum NoticeCode {
@@ -88,6 +89,9 @@ pub enum NoticeCode {
     ColourUnparsed,
     /// M13: a path generator value outside the schema's range is clamped.
     GeneratorClamped,
+    /// M15: a QR code's quiet zone above 16 modules is written as 16, the
+    /// most v6 holds. Proposed by E1-14; Appendix C does not have it yet.
+    QrQuietZoneClamped,
     /// M16: a crop prints differently once read as permille of the source.
     ImageCropOutputChanges,
     /// M17: two resources with the same bytes are merged.
@@ -125,6 +129,7 @@ impl NoticeCode {
         Self::ConstraintDropped,
         Self::ColourUnparsed,
         Self::GeneratorClamped,
+        Self::QrQuietZoneClamped,
         Self::ImageCropOutputChanges,
         Self::ResourceMerged,
         Self::ResourceOriginDropped,
@@ -149,6 +154,7 @@ impl NoticeCode {
             Self::ConstraintDropped => "constraint.dropped",
             Self::ColourUnparsed => "colour.unparsed",
             Self::GeneratorClamped => "generator.clamped",
+            Self::QrQuietZoneClamped => "qr.quiet_zone_clamped",
             Self::ImageCropOutputChanges => "image.crop_output_changes",
             Self::ResourceMerged => "resource.merged",
             Self::ResourceOriginDropped => "resource.origin_dropped",
@@ -174,6 +180,7 @@ impl NoticeCode {
             Self::ConstraintDropped => "M10",
             Self::ColourUnparsed => "M11, M20",
             Self::GeneratorClamped => "M13",
+            Self::QrQuietZoneClamped => "M15",
             Self::ImageCropOutputChanges => "M16",
             Self::ResourceMerged | Self::ResourceOriginDropped => "M17",
             Self::IdReplaced | Self::ExtensionDropped => "M18",
@@ -307,6 +314,7 @@ mod tests {
                 "constraint.dropped",
                 "colour.unparsed",
                 "generator.clamped",
+                "qr.quiet_zone_clamped",
                 "image.crop_output_changes",
                 "resource.merged",
                 "resource.origin_dropped",
