@@ -8,6 +8,7 @@
 //! so a converter built on plain `serde_json` would write different digits
 //! than E3's writer, which reads the file in JavaScript.
 
+mod numbers;
 mod support;
 
 use std::collections::BTreeSet;
@@ -15,7 +16,8 @@ use std::collections::BTreeSet;
 use convert_v5::canonical::ecmascript_number;
 use convert_v5::editor_view::ElementKind;
 use convert_v5::json::{self, Json};
-use support::{corpus_file, number_tokens, numbers};
+use numbers::{number_tokens, numbers};
+use support::corpus_file;
 
 #[test]
 fn plain_serde_json_misreads_47_path_values_that_the_exact_read_keeps() {

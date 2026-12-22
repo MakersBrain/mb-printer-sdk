@@ -8,14 +8,16 @@
 //! the view says the editor prints with is the one in
 //! `<name>.thermal-input.json` and in the thermal record of E1-11.
 
+mod numbers;
 mod support;
 
 use std::fs;
 
 use convert_v5::editor_view::{Dither, DitherAlgorithm, EditorView};
 use convert_v5::json::{self, Json};
+use numbers::{number_tokens, numbers};
 use serde_json::Value;
-use support::{corpus, corpus_file, fixtures, number_tokens, numbers};
+use support::{corpus, corpus_file, fixtures};
 
 /// The largest difference allowed between two lengths, in millimetres.
 const LENGTH_TOLERANCE: f64 = 1e-9;
