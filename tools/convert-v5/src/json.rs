@@ -24,12 +24,15 @@
 //! file has been read by `serde_json` before, so the reader only meets text
 //! that is valid JSON; it still refuses anything else.
 
+use std::collections::HashMap;
 use std::fmt;
 
 use serde::ser::{SerializeMap, SerializeSeq};
 use serde::{Serialize, Serializer};
 
-/// The deepest nesting accepted, as `serde_json`'s default recursion limit.
+/// One more than the deepest nesting accepted: 127 arrays or objects, one
+/// inside the other, as `serde_json`'s default recursion limit of 128
+/// accepts, so the reader refuses nothing `serde_json` read before it.
 const MAX_DEPTH: usize = 128;
 
 /// A JSON value with its numbers read exactly.
@@ -83,7 +86,9 @@ impl Object {
     }
 
     /// Sets `key`: in its place when the object has it, as `JSON.parse` and
-    /// JavaScript assignment do, otherwise at the end.
+    /// JavaScript assignment do, otherwise at the end. Each call looks
+    /// through the members; [`FromIterator`] builds a large object in
+    /// linear time.
     pub fn insert(&mut self, key: String, value: Json) {
         match self.0.iter_mut().find(|(name, _)| *name == key) {
             Some((_, slot)) => *slot = value,
@@ -93,10 +98,19 @@ impl Object {
 }
 
 impl FromIterator<(String, Json)> for Object {
+    /// The object of `members` in order, a repeated key keeping its first
+    /// place and its last value, with the places of the keys indexed.
     fn from_iter<I: IntoIterator<Item = (String, Json)>>(members: I) -> Self {
         let mut object = Object::default();
+        let mut places: HashMap<String, usize> = HashMap::new();
         for (key, value) in members {
-            object.insert(key, value);
+            match places.get(&key) {
+                Some(&place) => object.0[place].1 = value,
+                None => {
+                    places.insert(key.clone(), object.0.len());
+                    object.0.push((key, value));
+                }
+            }
         }
         object
     }
@@ -316,15 +330,15 @@ impl Parser<'_> {
     }
 
     fn object(&mut self, depth: usize) -> Result<Json, ParseError> {
-        if depth > MAX_DEPTH {
+        if depth >= MAX_DEPTH {
             return Err(self.error("nested too deeply"));
         }
         self.expect(b'{')?;
-        let mut object = Object::default();
+        let mut members = Vec::new();
         self.whitespace();
         if self.peek() == Some(b'}') {
             self.at += 1;
-            return Ok(Json::Object(object));
+            return Ok(Json::Object(Object::default()));
         }
         loop {
             self.whitespace();
@@ -335,13 +349,13 @@ impl Parser<'_> {
             self.whitespace();
             self.expect(b':')?;
             let value = self.value(depth)?;
-            object.insert(key, value);
+            members.push((key, value));
             self.whitespace();
             match self.peek() {
                 Some(b',') => self.at += 1,
                 Some(b'}') => {
                     self.at += 1;
-                    return Ok(Json::Object(object));
+                    return Ok(Json::Object(members.into_iter().collect()));
                 }
                 _ => return Err(self.error("expected `,` or `}`")),
             }
@@ -349,7 +363,7 @@ impl Parser<'_> {
     }
 
     fn array(&mut self, depth: usize) -> Result<Json, ParseError> {
-        if depth > MAX_DEPTH {
+        if depth >= MAX_DEPTH {
             return Err(self.error("nested too deeply"));
         }
         self.expect(b'[')?;
@@ -449,6 +463,19 @@ mod tests {
     use super::{Json, parse};
 
     #[test]
+    fn nests_as_deep_as_serde_json_and_no_deeper() {
+        for depth in [127, 128] {
+            for (open, close) in [("[", "]"), ("{\"a\":", "}")] {
+                let text = format!("{}1{}", open.repeat(depth), close.repeat(depth));
+                let ours = parse(&text).is_ok();
+                let theirs = serde_json::from_str::<serde_json::Value>(&text).is_ok();
+                assert_eq!(ours, depth == 127, "{open} {depth}");
+                assert_eq!(ours, theirs, "{open} {depth}");
+            }
+        }
+    }
+
+    #[test]
     fn reads_every_kind_of_value() {
         let value =
             parse(r#" {"a": [1, -2.5e3, true, false, null, "x\u00e9\n"], "b": {}} "#).unwrap();
@@ -510,10 +537,6 @@ mod tests {
         ] {
             assert!(parse(text).is_err(), "{text:?}");
         }
-        let deep = "[".repeat(129) + &"]".repeat(129);
-        assert!(parse(&deep).is_err());
-        let fine = "[".repeat(128) + &"]".repeat(128);
-        assert!(parse(&fine).is_ok());
     }
 
     #[test]
