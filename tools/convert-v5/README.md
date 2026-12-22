@@ -279,7 +279,10 @@ what it sent. The editor prints a shape one of two ways (`printsAsSvg`,
   black in a fill, a gradient stop or a face, and leaves a stroke out, as
   usvg 0.45 does (`parser/style.rs:127-150`, `parser/paint_server.rs:275-300`);
   a line, which v6 always strokes, gets a transparent stroke instead. Each is
-  `colour.unparsed`.
+  `colour.unparsed`. A `url()` names nothing in the drawing and paints its
+  fallback, if any; `currentColor` is black; exactly `inherit` is black in a
+  fill and nothing in a stroke, and a padded ` inherit` is nothing in both,
+  as usvg resolves only the exact value (`parser/svgtree/parse.rs:429`).
 - A native shape is printed by the SDK from the fields `sdkColour` gives it,
   which drop the alpha, so its paints are opaque. A filled shape is filled
   with the colour, or black when `sdkColour` cannot read it (the SDK's
@@ -304,9 +307,14 @@ SDK outlines it as a band with square outer corners (`rect`,
 keeps the editor's join, which the SDK's outline did not follow either. A 3D
 box keeps the face fills the box drew, `none` as transparent, and a solid
 stroke, as the drawing stroked its faces without a dash
-(`thermal-svg.ts:51-55`); missing entries are unfilled faces. Barcode and QR
-colours are the file's hex, in lower case (M20); v5 validation refuses any
-other colour there, so `colour.unparsed` cannot occur for them.
+(`thermal-svg.ts:51-55`); missing entries are unfilled faces. The opacity of
+a shape printed as a drawing, a 3D box with face fills among them, is
+written as the editor holds it (E1-14), though the print path left it out of
+the element it sent (`sdk-document.ts:233-236`), and a 3D box's face paths
+were drawn without it; the stories record this as a P14 print change, which
+E4 re-baselines. Barcode and QR colours are the file's hex, in lower case
+(M20); v5 validation refuses any other colour there, so `colour.unparsed`
+cannot occur for them.
 
 An image's crop is in permille of the source image, as the editor shows it
 (Q4); v5 printed it as pixels (`crop_source`, `render.rs:1278-1294`). When the

@@ -167,14 +167,17 @@ enum SvgPaint {
 /// `none`, a context paint, or an `inherit` the drawing's root does not set
 /// for a stroke, as nothing; `currentColor`, with no `color` in the
 /// drawing, or an `inherit` for a fill, as black; a `url()`, which names
-/// nothing in the drawing, as its fallback.
+/// nothing in the drawing, as its fallback. Only an attribute that is
+/// exactly `inherit` inherits (`parser/svgtree/parse.rs:429`); one that
+/// svgtypes reads as `inherit` only after trimming it, such as ` inherit`,
+/// reaches `convert_paint`, which draws nothing for it.
 fn svg_paint(text: &str, usage: Use) -> SvgPaint {
     match svgtypes::Paint::from_str(text) {
         Ok(svgtypes::Paint::Color(colour)) => SvgPaint::Colour(svg_colour(colour, 1.0)),
         Ok(svgtypes::Paint::CurrentColor) => SvgPaint::Colour(BLACK.to_owned()),
         Ok(svgtypes::Paint::Inherit) => match usage {
-            Use::Fill => SvgPaint::Colour(BLACK.to_owned()),
-            Use::Stroke => SvgPaint::Nothing,
+            Use::Fill if text == "inherit" => SvgPaint::Colour(BLACK.to_owned()),
+            Use::Fill | Use::Stroke => SvgPaint::Nothing,
         },
         Ok(svgtypes::Paint::FuncIRI(_, fallback)) => match fallback {
             Some(svgtypes::PaintFallback::Color(colour)) => {

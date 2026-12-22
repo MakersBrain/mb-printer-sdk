@@ -314,6 +314,57 @@ fn drawn_fills_keep_their_alpha() {
 }
 
 #[test]
+fn drawn_paint_values_are_read_as_usvg_reads_them() {
+    // (fillColor and strokeColor of a drawn star, its fill, its stroke, and
+    // whether the value is reported): `None` is no paint.
+    let cases: &[(&str, Option<&str>, Option<&str>, bool)] = &[
+        // A url() names nothing in the drawing: its fallback, or nothing.
+        ("url(#x)", None, None, false),
+        ("url(#x) lightgray", Some("#d3d3d3"), Some("#d3d3d3"), false),
+        ("url(#x) none", None, None, false),
+        (
+            "url(#x) currentColor",
+            Some("#000000"),
+            Some("#000000"),
+            false,
+        ),
+        // No `color` in the drawing.
+        ("currentColor", Some("#000000"), Some("#000000"), false),
+        ("currentcolor", Some("#000000"), None, true),
+        // Exactly `inherit` inherits the root's defaults; anything else
+        // svgtypes reads as inherit draws nothing.
+        ("inherit", Some("#000000"), None, false),
+        (" inherit", None, None, false),
+        ("INHERIT", Some("#000000"), None, true),
+        ("context-fill", None, None, false),
+        // svgtypes 0.15 refuses the space-separated form with an alpha.
+        ("rgb(10% 20% 30% / 40%)", Some("#000000"), None, true),
+    ];
+    for (text, fill, stroke, reported) in cases {
+        let input = edited("shapes-drawn", |value| {
+            fallback(value, "star")["fillColor"] = json!(text);
+            fallback(value, "star")["strokeColor"] = json!(text);
+        });
+        let conversion = converted(&input);
+        let document = output(&conversion);
+        let star = element(&document, "star");
+        assert_eq!(
+            star.get("fill").map(|fill| fill["color"].as_str().unwrap()),
+            *fill,
+            "{text:?}"
+        );
+        assert_eq!(
+            star.get("stroke")
+                .map(|stroke| stroke["paint"]["color"].as_str().unwrap()),
+            *stroke,
+            "{text:?}"
+        );
+        let unparsed = notices(&conversion, NoticeCode::ColourUnparsed);
+        assert_eq!(unparsed.len(), if *reported { 2 } else { 0 }, "{text:?}");
+    }
+}
+
+#[test]
 fn gradients_have_permille_stops_with_their_opacity_in_the_alpha() {
     let (_, document) = corpus_document("shapes-drawn");
     assert_eq!(
