@@ -117,7 +117,8 @@ The message names the JSON type found (null, a boolean, a number, a string or
 an array), nothing of the value. In an object, a field the decoder refuses is
 dropped on its own, so the file reads exactly as without it, and a number out
 of range is clamped, each as the editor does, with one
-`editor_state.field_invalid` notice (row H8) naming the field, on the element
+`editor_state.field_invalid` notice naming the field (row H8, which E1-13
+proposes for Appendix C), on the element
 the field belongs to:
 
 > The editor state's elements["cover"].fit is not valid; it is ignored, as
@@ -233,14 +234,14 @@ licence inventory are unchanged.
 ```
 
 `Report` and `Notice` in `src/report.rs` are the Rust type, with serde. Each
-notice has a stable `code` (`NoticeCode` lists all 17 of Appendix C, each
-with its row, and `editor_state.ignored` and `editor_state.field_invalid`,
-rows H7 and H8 that the plan does not have yet), the index of the v6 `page` and of the `element` in the v5
-file's `elements` array, both left out for a notice about the whole document,
-and an English `message`. Notices are in document order: the document's
-first, then each page's own, then its elements' by index, and notices about
-the same place in the order the converter made them. A file with nothing to
-report has `{"notices": []}`.
+notice has a stable `code`, the index of the v6 `page` and of the `element`
+in the v5 file's `elements` array, both left out for a notice about the
+whole document, and an English `message`. Notices are in document order:
+the document's first, then each page's own, then its elements' by index, and
+notices about the same place in the order the converter made them. A file
+with nothing to report has `{"notices": []}`. `NoticeCode` lists the 18 codes
+of Appendix C, each with its row, `editor_state.ignored` (H7) among them,
+and `editor_state.field_invalid`, which E1-13 proposes as row H8.
 
 A message may quote a short value that the conversion changed or refused,
 such as an id or a time that does not fit v6, written as a JSON string and

@@ -67,7 +67,8 @@ pub(crate) fn quoted(text: &str) -> String {
 /// the code's first use; every code of Appendix C is here already, so that
 /// the report's codes do not change shape from story to story. H7
 /// (`editor_state.ignored`, E1-12) and H8 (`editor_state.field_invalid`,
-/// E1-13) are the rows of the editor state.
+/// E1-13, a row the plan does not have yet) are the rows of the editor
+/// state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[non_exhaustive]
 pub enum NoticeCode {
