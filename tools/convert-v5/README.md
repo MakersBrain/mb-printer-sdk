@@ -13,29 +13,22 @@ E1-12 added the command, the canonical read, the document header (rows H1 to
 H5), the canonical form (H6) and the report. E1-13 added the editor state's
 decoder and `EditorView`, the file as the editor reads it (rows H7 and H8).
 E1-14 added the page, the elements and their geometry (rows M1 to M10, M13 to
-M15 and M19, and the element and zone ids of M18). Paints, resources and ids
-(E1-15), text (E1-16) and the output profile and data (E1-17) are not
-converted yet: `UNMAPPED` in `src/lib.rs` lists them, and the command prints a
-warning while it is not empty.
+M15 and M19, and the element and zone ids of M18). E1-15 added the paints,
+resources and extensions (rows M11, M12, M16 to M18, M20 and O7). Text
+(E1-16) and the output profile and data (E1-17) are not converted yet:
+`UNMAPPED` in `src/lib.rs` lists them, and the command prints a warning while
+it is not empty.
 
 Until then a converted file does not validate, and nothing is invented to
 make it. `model::validate` refuses it first for its empty `outputs` (the
 schema's `minItems`, E1-17). With a placeholder output profile, it refuses it
-only for the references the later stories resolve:
-
-- each text frame's `story`, which names the story E1-16 creates;
-- each image's and SVG's `resource`, the SHA-256 of a resource E1-15 writes;
-- each line's `stroke/paint/color/swatch`, the marker swatch
-  `convert-v5.unmapped-paint` (`UNMAPPED_PAINT`) until E1-15 maps strokes.
-
-An outlined text's `outlinedText.font` is left out until E1-16 writes it.
+only for each text frame's `story`, which names the story E1-16 creates. An
+outlined text's `outlinedText.font` is left out until E1-16 writes it.
 
 `tests/support/mod.rs` (`assert_valid_but_unmapped`) checks exactly that for
 every output of the tests, and that the file passes the whole validation once
-the test fills those references with placeholders: a story and a bitmap font
-per frame, the v5 file's own bytes for each resource, and a swatch.
-These are test data, never converter output. E1-15 to E1-17 shorten the list
-as they map each.
+the test adds a story and a bitmap font per frame. These are test data, never
+converter output. E1-16 and E1-17 shorten the list as they map each.
 
 ## Running it
 
@@ -261,14 +254,84 @@ v6 types cannot hold such an id.
 Fields of later stories are left to them, and where the schema requires
 one, the element gets the least that invents nothing: a text frame shows the
 story with its own id (E1-16) and keeps `overflow` and `verticalAlign` (T7);
-an image or SVG names its resource by the file's SHA-256 (M16, E1-15) and an
-image keeps its `fit`; a line's stroke has its width, dash, cap and join and
-the marker paint (M12, E1-15). Fills, other strokes, barcode and QR colours,
-a 3D box's `faceFills`, and an image's `crop` and `rasterHint` are E1-15's;
-an outlined text's `font` is E1-16's, from the font resource the converter's
-`Placement` records for the element.
+an image or SVG names its resource by the file's SHA-256 (M16) and an image
+keeps its `fit`. Fills, strokes, barcode and QR colours, a 3D box's
+`faceFills`, and an image's `crop` and `rasterHint` are E1-15's (`paints`,
+below), which `pages` calls for each element; an outlined text's `font` is
+E1-16's, from the font resource the converter's `Placement` records for the
+element.
 `tests/pages.rs` has an assertion for every row, on the corpus where it has
 the case and on an edited corpus file where it does not.
+
+## Paints, resources and extensions (M11, M12, M16 to M18, M20, O7)
+
+`src/paints.rs` paints each element as v5 printed it: the thermal output is
+the truth, and the editor's print input (`<name>.thermal-input.json`) shows
+what it sent. The editor prints a shape one of two ways (`printsAsSvg`,
+`thermal-svg.ts:13-23`), and the paints follow the way it took:
+
+- A drawn shape (any polygon, star or path, and a rectangle, ellipse,
+  triangle or line with a pattern, a gradient of two or more stops, a dash,
+  rounded corners or a cap other than butt) is printed as an SVG that resvg
+  rasterises with the editor's own CSS colours. Its paints keep their alpha
+  (W4), read by `js::sdk_colour_alpha`, `sdkColour` (`colour.ts:38-52`) with
+  the alpha kept: fill `fillColor`, black without one, none for `none`;
+  stroke `strokeColor`, black without one, none for `none` or a width of 0
+  without a colour. A colour resvg cannot read is black in a fill and leaves
+  a stroke out, as `usvg` does; a line, which v6 always strokes, gets a
+  transparent stroke instead. Each is `colour.unparsed`.
+- A native shape is printed by the SDK from the fields `sdkColour` gives it,
+  which drop the alpha, so its paints are opaque. A filled shape is filled
+  with the colour, or black when `sdkColour` cannot read it (the SDK's
+  default), and outlined only when it has a stroke colour `sdkColour` reads
+  (`render.rs:928-935`). The canvas strokes a filled shape without one in
+  black and shows the alpha; the converter follows the print. Each colour
+  `sdkColour` cannot read is `colour.unparsed`.
+
+A gradient's stops are permille offsets, made non-decreasing as SVG reads
+them, with the stop's opacity multiplied into its colour's alpha; a linear
+gradient keeps its angle in millidegrees, less whole turns. More than 32
+stops refuses the file (`Refusal::NotRepresentable`). A pattern keeps its
+kind, colours and scale (clamped to 0.5 to 20, as the drawing clamps it, in
+permille). Paint settings the print did not use (a gradient on an unfilled
+shape, or beside a pattern) are dropped without a notice. A stroke keeps the
+editor's dash, cap and join; for a native shape the SDK drew its outline its
+own way, which no v6 join reproduces. A 3D box keeps the face fills the box
+drew, `none` as transparent. Barcode and QR colours are the file's hex, in
+lower case (M20); v5 validation refuses any other colour there, so
+`colour.unparsed` cannot occur for them.
+
+An image's crop is in permille of the source image, as the editor shows it
+(Q4); v5 printed it as pixels (`crop_source`, `render.rs:1277-1293`). When the
+two show other pixels of the image, as for any crop of an image wider or
+higher than 1000 pixels or one past its pixels, the crop is kept with
+`image.crop_output_changes`. `rasterHint.invert` is the image's inversion.
+v5 printed the whole label with one dither, the view's `print_dither`, which
+E1-17 keeps in the output profile: an image's own dither is kept as
+`rasterHint` only when it is that one (O7), and is otherwise dropped with
+`image.dither_unused`.
+
+Resources are keyed by the SHA-256 of their bytes (W6), with the media type,
+length, name and origin the editor kept and the data as standard base64
+(M17). They are the file's resources the editor holds (not the drawings it
+printed shapes with, which are native again) and its state's fonts, from the
+bytes the state holds, which the editor prints with. Resources with the same
+bytes are one, with the name and origin of the first and
+`resource.merged`. An origin whose source v6 does not know, or whose key is
+longer than 512 characters, is dropped with `resource.origin_dropped`; a
+name is cut to 256 characters.
+
+A v6 resource has no id, so no resource id needs replacing (M18); extension
+keys pass the same `namespace:name` pattern in v5 validation. Other programs'
+extensions are kept as they are. The editor's three keys
+(`makersbrain.editor:state`, `makersbrain.render:dither`,
+`makersbrain.render:images`) are mapped and dropped without a notice; any
+other key in the `makersbrain` namespace, which v6 reserves, is dropped with
+`extension.dropped`.
+
+`tests/paints.rs` has an assertion for every row, on the corpus where it has
+the case and on an edited corpus file where it does not, and checks every
+native shape, barcode and QR code of the corpus against the thermal input.
 
 ## The canonical form (H6)
 

@@ -5,6 +5,23 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 
 ## Unreleased
 
+- The v5 to v6 converter in `tools/convert-v5` (unpublished) writes the
+  paints, resources and extensions (story E1-15, rows M11, M12, M16 to M18,
+  M20 and O7), as v5 printed them: fills, strokes, gradients, patterns and a
+  3D box's face fills keep their alpha where the editor printed the shape as
+  a drawing and are opaque where the SDK printed it natively; barcode and QR
+  colours; an image's crop in permille of the source, its inversion, and its
+  dither where the label printed with it; resources keyed by the SHA-256 of
+  their bytes, with the editor's names and origins and standard base64; other
+  programs' extensions. It reports `colour.unparsed`,
+  `image.crop_output_changes`, `image.dither_unused`, `resource.merged`,
+  `resource.origin_dropped` and `extension.dropped`, and refuses a gradient of
+  more than 32 stops. The marker swatch `convert-v5.unmapped-paint` and
+  `UNMAPPED_PAINT` are gone; converted documents still do not validate, for
+  the text frames' stories and the missing output profile only. The converter
+  depends on base64 0.22, already in the lock file for the SDK. Nothing in the
+  label formats, the published crates or the npm package changes.
+
 - The v5 to v6 converter in `tools/convert-v5` (unpublished) writes the page
   and the elements (story E1-14, rows M1 to M10, M13 to M15 and M19): one page
   with the media's size, round trim, bleed, safe area, background, paper
