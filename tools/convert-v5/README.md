@@ -328,9 +328,14 @@ again, as `restoreTemplate` does.
 
 - D1: `data.fields`, in order, each with the editor's label when it has one.
   A key listed twice is written once, where it first appears; labels and
-  record values are keyed by the key, so nothing is lost. The label of a
-  derived column is not written: v6 derived columns have no label, and the
-  editor shows labels for fields only.
+  record values are keyed by the key, so nothing is lost. A label longer
+  than v6's 256 characters (code points) keeps its first 256, with
+  `data.label_cut`: labels never print, and the editor shows them only in
+  its quantity review. The label of a derived column is not written, as v6
+  derived columns have no label; when it differs from the column's name,
+  which v5 writes as the label of a column without one, its loss is
+  reported with `data.label_dropped` (the `template` corpus file's
+  "Caption" for `caption`).
 - D2: `data.derived`, in order.
 - D3: `data.quantityField` and `data.records`, the records without the
   derived values v5 flattened in.
@@ -341,15 +346,16 @@ again, as `restoreTemplate` does.
 A file without a template has no `data`. A template value v6 cannot hold
 refuses the file, with indices and lengths in the message and never the
 value: more than 512 fields, a key or derived name that is empty or longer
-than 128 characters, a label longer than 256, an empty expression or one
-longer than 4,096, a derived name used twice, a quantity field that names
+than 128 characters, an empty expression or one longer than 4,096, a derived name used twice, a quantity field that names
 no field and no derived column (another program changed the fields), or a
-record value longer than 65,536 characters. Appendix C gives rows O1 to O6
-and D1 to D4 no notice code, and none of these can be changed without
-changing what the label shows or prints. Whether a derived expression parses
-(rule 8) is not checked here, as barcode and QR data are not (E1-14): a
-derived column whose expression neither evaluator accepts would make the
-output fail `model::validate`. No corpus file has one.
+record value longer than 65,536 characters. None of these can be cut or
+dropped without changing the data the label prints.
+
+Derived expressions are not parse-checked yet, like E1-14's barcode and QR
+data: rule 8 of `studio-v6.md` needs both template evaluators to accept an
+expression, and a derived column whose expression either evaluator refuses
+makes the output fail `model::validate`. No corpus file has one. E1-18 makes
+the converter refuse an output that fails `model::validate`.
 
 `tests/output.rs` has an assertion for every row, on the corpus and on
 edited corpus files for the cases it does not have.
@@ -434,8 +440,9 @@ the document's first, then each page's own, then its elements' by index, and
 notices about the same place in the order the converter made them. A file
 with nothing to report has `{"notices": []}`. `NoticeCode` lists the 18 codes
 of Appendix C, each with its row, `editor_state.ignored` (H7) among them,
-`editor_state.field_invalid`, which E1-13 proposes as row H8, and
-`qr.quiet_zone_clamped`, which E1-14 proposes for row M15.
+`editor_state.field_invalid`, which E1-13 proposes as row H8,
+`qr.quiet_zone_clamped`, which E1-14 proposes for row M15, and
+`data.label_cut` and `data.label_dropped`, which E1-17 adds to row D1.
 
 A message may quote a short value that the conversion changed or refused,
 such as an id or a time that does not fit v6, written as a JSON string and

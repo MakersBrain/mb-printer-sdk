@@ -16,9 +16,11 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
   as JavaScript writes the millimetres. `data` holds the editor's fields with
   their labels, derived columns, quantity field, records and the record the
   editor prints as `previewRecord`, the derived columns v5 flattened into the
-  fields and records taken out again. A DPI, continuous setting or template
-  value v6 cannot hold refuses the file with `Refusal::NotRepresentable`; no
-  notice code is added. Converted documents now pass the schema and fail
+  fields and records taken out again. A field label longer than 256
+  characters is cut with the new notice `data.label_cut`, and a derived
+  column's own label, which v6 cannot hold, is dropped with the new notice
+  `data.label_dropped` (row D1). A DPI, continuous setting or other template
+  value v6 cannot hold refuses the file with `Refusal::NotRepresentable`. Converted documents now pass the schema and fail
   `model::validate` only for the story, resource and line swatch references
   of E1-15 and E1-16. No dependency, feature or lock entry changes, and
   nothing in the label formats, the published crates or the npm package
