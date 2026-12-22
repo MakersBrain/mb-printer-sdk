@@ -22,7 +22,7 @@
 //!   stroke. `none` is no paint, and `transparent` is `#00000000`, as resvg
 //!   reads them.
 //! - **Native**: other rectangles, ellipses, triangles and lines went to the
-//!   SDK as v5 fields (`sdk-document.ts:315-332`), their colours through
+//!   SDK as v5 fields (`sdk-document.ts:267-284`), their colours through
 //!   `sdkColour`, which drops the alpha, and the SDK printed them opaque. So
 //!   their colours are opaque here too, though the canvas showed the alpha.
 //!   A colour `sdkColour` cannot read was left out of the SDK's fields, which
@@ -631,7 +631,7 @@ fn code_colour(colour: Option<&str>, value: &mut Map<String, Value>, notices: &m
 
 /// An image's crop in permille of the source (question 4), with
 /// `image.crop_output_changes` when that shows other pixels than v5 showed:
-/// v5 read the same numbers as pixels (`crop_source`, `render.rs:1277-1293`).
+/// v5 read the same numbers as pixels (`crop_source`, `render.rs:1278-1294`).
 fn image_crop(
     source: &Source<'_>,
     image: &ImageElement,
@@ -772,7 +772,7 @@ pub(crate) fn map(
 }
 
 /// The resources, keyed by the SHA-256 of their bytes (W6): every resource
-/// the editor holds, in the order it writes them (`sdk-document.ts:204-209`),
+/// the editor holds, in the order it writes them (`sdk-document.ts:213-217`),
 /// its resources then its fonts, and every other resource of the file that
 /// an element or a font names by hash. Resources with the same bytes are one,
 /// with the name, media type and origin of the first (`resource.merged`);

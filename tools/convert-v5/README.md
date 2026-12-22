@@ -302,7 +302,7 @@ lower case (M20); v5 validation refuses any other colour there, so
 `colour.unparsed` cannot occur for them.
 
 An image's crop is in permille of the source image, as the editor shows it
-(Q4); v5 printed it as pixels (`crop_source`, `render.rs:1277-1293`). When the
+(Q4); v5 printed it as pixels (`crop_source`, `render.rs:1278-1294`). When the
 two show other pixels of the image, as for any crop of an image wider or
 higher than 1000 pixels or one past its pixels, the crop is kept with
 `image.crop_output_changes`. `rasterHint.invert` is the image's inversion.
