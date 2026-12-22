@@ -33,6 +33,19 @@ fn read(name: &str, edit: impl FnOnce(&mut Value)) -> (EditorView, Report) {
     convert_v5::editor_view(&serde_json::to_vec(&value).unwrap()).unwrap()
 }
 
+/// A corpus file with its text changed by `edit`, read as the editor reads
+/// it. Unlike [`read`], which goes through `serde_json::Value` and so sorts
+/// every object's keys, this keeps the file's key order, which the
+/// comparison of runs depends on.
+fn read_text(name: &str, edit: &[(&str, &str)]) -> EditorView {
+    let mut text = String::from_utf8(corpus_file(name)).unwrap();
+    for (old, new) in edit {
+        assert_eq!(text.matches(old).count(), 1, "{old}");
+        text = text.replace(old, new);
+    }
+    convert_v5::editor_view(text.as_bytes()).unwrap().0
+}
+
 fn state(value: &mut Value) -> &mut Value {
     &mut value["extensions"]["makersbrain.editor:state"]
 }
@@ -153,6 +166,19 @@ fn header_fields_of_the_wrong_type_are_ignored() {
     let (view, report) = read("text", |value| state(value)["id"] = json!(""));
     assert_eq!(view.id.as_deref(), Some(""));
     assert!(report.is_empty());
+    // An empty id is falsy, so the editor does not take the render
+    // extensions as its own (`metadata.id && metadata.elements`,
+    // sdk-document.ts:549-552): they stay among the extensions.
+    let render = ["makersbrain.render:dither", "makersbrain.render:images"];
+    let has = |view: &EditorView, key: &str| {
+        view.extensions
+            .as_ref()
+            .is_some_and(|extensions| extensions.contains_key(key))
+    };
+    let (view, _) = read("images", |value| state(value)["id"] = json!(""));
+    assert!(render.iter().all(|key| has(&view, key)));
+    let (view, _) = read("images", |_| {});
+    assert!(!render.iter().any(|key| has(&view, key)));
 }
 
 #[test]
@@ -338,6 +364,13 @@ fn fonts_names_and_origins_drop_their_invalid_entries() {
         None,
         "resourceOrigins[\"res-browser\"]",
     );
+    // The editor reads an entry only for a resource of the file: one for
+    // another id is decoded and never used, and not reported.
+    let (_, report) = read("resources", |value| {
+        state(value)["resourceNames"]["no-such-resource"] = json!(5);
+        state(value)["resourceOrigins"]["no-such-resource"] = json!({"key": "", "source": "drive"});
+    });
+    assert!(report.is_empty(), "{:?}", report.notices);
     for (key, bad) in [
         ("resourceNames", json!([1])),
         ("resourceOrigins", json!("x")),
@@ -520,6 +553,29 @@ fn one_invalid_run_drops_the_saved_runs_and_the_files_runs_are_read() {
         entry(value, "runs").as_object_mut().unwrap().remove("runs");
     });
     assert_eq!(view, clean);
+
+    // Saved runs win only while they print as the file's runs, compared as
+    // JSON.stringify compares them, key order included.
+    let first_colour = |view: &EditorView| {
+        let ElementKind::Text(text) = &element(view, "runs").kind else {
+            panic!()
+        };
+        text.runs.as_ref().unwrap()[0].color.clone()
+    };
+    let saved = (
+        "\"fontSize\": 6,\n              \"color\": \"#333333\"",
+        "\"fontSize\": 6,\n              \"color\": \"rgb(51, 51, 51)\"",
+    );
+    let view = read_text("text", &[saved]);
+    assert_eq!(first_colour(&view).as_deref(), Some("rgb(51, 51, 51)"));
+    // The editor writes text, fontSize, color; the same run with its keys
+    // in another order no longer prints as saved.
+    let reordered = (
+        "\"text\": \"AA\",\n          \"fontSize\": 6000,\n          \"color\": \"#333333\"",
+        "\"color\": \"#333333\",\n          \"text\": \"AA\",\n          \"fontSize\": 6000",
+    );
+    let view = read_text("text", &[saved, reordered]);
+    assert_eq!(first_colour(&view).as_deref(), Some("#333333"));
 
     // A bad field drops that field only.
     let (view, report) = read("text", |value| {
@@ -727,6 +783,51 @@ fn an_invalid_fallback_leaves_the_svg_drawing() {
                 .any(|resource| resource.id == svg.resource_id)
         );
     }
+    // The editor's own check reads the type with String(); only the port
+    // asks for a string, and says so on an SVG element.
+    let (view, report) = read("shapes-drawn", |value| {
+        entry(value, "star")["fallback"]["type"] = json!(["star"]);
+    });
+    assert_eq!(
+        notices(&report),
+        [invalid(Some(11), "elements[\"star\"].fallback")]
+    );
+    assert!(matches!(element(&view, "star").kind, ElementKind::Svg(_)));
+
+    // On an element that is not an SVG drawing the editor decodes the
+    // fallback and never uses it: one it refuses is reported as ignored,
+    // and nothing only the port's stricter check refuses is reported.
+    let shape = || json!({"type": "polygon", "id": "fill-1", "name": "p", "transform": {}, "strokeWidth": 1, "filled": true});
+    let (_, report) = read("colours", |value| {
+        entry(value, "fill-1")["fallback"] = shape();
+        entry(value, "fill-1")["fallback"]["type"] = json!("hexagon");
+    });
+    assert_eq!(
+        notices(&report),
+        [invalid(Some(0), "elements[\"fill-1\"].fallback")]
+    );
+    assert!(
+        report.notices[0]
+            .message
+            .ends_with("is not valid; it is ignored, as the editor ignores it."),
+        "{}",
+        report.notices[0].message
+    );
+    let edits: [fn(&mut Value); 3] = [
+        |fallback| {
+            fallback.as_object_mut().unwrap().remove("strokeWidth");
+        },
+        |fallback| fallback["sides"] = json!("five"),
+        |fallback| fallback["type"] = json!(["polygon"]),
+    ];
+    for edit in edits {
+        let (_, report) = read("colours", |value| {
+            entry(value, "fill-1")["fallback"] = shape();
+            edit(&mut entry(value, "fill-1")["fallback"]);
+        });
+        assert!(report.is_empty(), "{:?}", report.notices);
+    }
+
     // A fallback on an element the file draws natively is not used.
     let (view, report) = read("colours", |value| {
         entry(value, "fill-1")["fallback"] = json!({"type": "polygon", "id": "fill-1", "name": "p", "transform": {}, "strokeWidth": 1, "filled": true});
@@ -784,15 +885,66 @@ fn the_files_value_wins_when_another_program_changed_it() {
         panic!()
     };
     assert_eq!(shape.stroke_color.as_deref(), Some("#00ff00"));
-    // Runs that no longer print as saved are the file's.
-    let (view, _) = read("text", |value| {
-        canonical(value, "runs")["runs"][0]["fontSize"] = json!(9999)
+    // A field of null, which mb-printer-core reads as no value, is still a
+    // field the file has: the editor decodes it to nothing, so the saved
+    // value goes (lossless: null is not undefined).
+    let (view, _) = read("common", |_| {});
+    assert_eq!(element(&view, "text-zone").opacity, Some(0.7));
+    let (view, _) = read("common", |value| {
+        canonical(value, "text-zone")["opacityPermille"] = json!(null);
     });
-    let ElementKind::Text(text) = &element(&view, "runs").kind else {
-        panic!()
+    assert_eq!(element(&view, "text-zone").opacity, None);
+    // On an SVG element restored from its fallback, the fallback's own
+    // opacity then shows through ({ ...fallback, ...base }).
+    let (view, _) = read("shapes-drawn", |value| {
+        canonical(value, "grid")["opacityPermille"] = json!(null);
+    });
+    assert_eq!(element(&view, "grid").opacity, Some(0.7));
+    let text_of = |view: &EditorView, id: &str| {
+        let ElementKind::Text(text) = &element(view, id).kind else {
+            panic!()
+        };
+        (text.letter_spacing, text.line_height)
     };
-    let runs: &[TextRun] = text.runs.as_deref().unwrap();
-    assert_eq!(runs[0].font_size, Some(9.999));
+    let (view, _) = read("text", |_| {});
+    assert!(text_of(&view, "auto-height").0.is_some());
+    assert!(text_of(&view, "middle-center").1.is_some());
+    let (view, _) = read("text", |value| {
+        canonical(value, "auto-height")["letterSpacing"] = json!(null);
+        canonical(value, "middle-center")["lineHeightPermille"] = json!(null);
+    });
+    assert_eq!(text_of(&view, "auto-height").0, None);
+    assert_eq!(text_of(&view, "middle-center").1, None);
+    // A colour of null is decoded to nothing too, and then the saved paint,
+    // spread first, keeps its colour.
+    let fill = |view: &EditorView| {
+        let ElementKind::Rectangle(shape) = &element(view, "fill-1").kind else {
+            panic!()
+        };
+        shape.fill_color.clone()
+    };
+    let (saved, _) = read("colours", |_| {});
+    let (view, _) = read("colours", |value| {
+        canonical(value, "fill-1")["fillColor"] = json!(null);
+    });
+    assert!(fill(&saved).is_some());
+    assert_eq!(fill(&view), fill(&saved));
+
+    // Runs that no longer print as saved are the file's; while they do,
+    // the saved runs win.
+    let runs_of = |view: &EditorView| {
+        let ElementKind::Text(text) = &element(view, "runs").kind else {
+            panic!()
+        };
+        text.runs.clone().unwrap()
+    };
+    let saved: Vec<TextRun> = runs_of(&read_text("text", &[]));
+    assert_eq!(saved[0].font_size, Some(6.0));
+    let changed = runs_of(&read_text(
+        "text",
+        &[("\"fontSize\": 6000,", "\"fontSize\": 9999,")],
+    ));
+    assert_eq!(changed[0].font_size, Some(9.999));
     // And the saved values win while they still print the same.
     let (view, _) = read("colours", |_| {});
     let ElementKind::Rectangle(shape) = &element(&view, "fill-1").kind else {

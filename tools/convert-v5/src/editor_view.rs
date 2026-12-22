@@ -1340,7 +1340,7 @@ fn bounds(value: &mb_printer_core::document::Bounds) -> Bounds {
 }
 
 /// The common fields of a canonical element.
-fn common_of(element: &CoreElement) -> &Common {
+pub(crate) fn common_of(element: &CoreElement) -> &Common {
     match element {
         CoreElement::Text { common, .. }
         | CoreElement::Image { common, .. }
@@ -1479,16 +1479,32 @@ impl<'a> Saved<'a> {
 /// `lossless` (`sdk-document.ts:392-397`): the saved value while it still
 /// encodes to the file's value, else the file's value decoded. A file
 /// without the field keeps the saved value.
+///
+/// `file` is the SDK field: `None` when the element has no such key
+/// (`undefined`), `Some(None)` when it has one that mb-printer-core reads as
+/// no value, such as `null`, and `Some(Some(value))` otherwise. A present
+/// key that is not a value is decoded, and every `decode` here gives
+/// `undefined` for it, so the saved value goes (`encode` never gives `null`).
 fn lossless<T: Clone, S: PartialEq>(
     saved: Option<T>,
-    file: Option<S>,
+    file: Option<Option<S>>,
     encode: impl Fn(Option<&T>) -> Option<S>,
     decode: impl Fn(&S) -> Option<T>,
 ) -> Option<T> {
     match file {
         None => saved,
-        Some(file) if encode(saved.as_ref()).as_ref() == Some(&file) => saved,
-        Some(file) => decode(&file),
+        Some(None) => None,
+        Some(Some(file)) if encode(saved.as_ref()).as_ref() == Some(&file) => saved,
+        Some(Some(file)) => decode(&file),
+    }
+}
+
+/// The SDK field `key` of the raw element for [`lossless`]: `typed` when
+/// mb-printer-core read a value, else whether the element has the key.
+fn sdk_field<S>(raw: Option<&Object>, key: &str, typed: Option<S>) -> Option<Option<S>> {
+    match typed {
+        Some(value) => Some(Some(value)),
+        None => raw.and_then(|raw| raw.get(key)).map(|_| None),
     }
 }
 
@@ -1535,7 +1551,11 @@ fn element(
         locked: saved.locked,
         opacity: lossless(
             saved.opacity,
-            common.opacity_permille.map(f64::from),
+            sdk_field(
+                raw_json,
+                "opacityPermille",
+                common.opacity_permille.map(f64::from),
+            ),
             opacity_permille,
             |value| Some(value / 1000.0),
         ),
@@ -1606,13 +1626,17 @@ fn element(
                 underline: (*underline == Some(true)).then_some(true),
                 letter_spacing: lossless(
                     saved.letter_spacing,
-                    letter_spacing.map(|value| value as f64),
+                    sdk_field(
+                        raw_json,
+                        "letterSpacing",
+                        letter_spacing.map(|value| value as f64),
+                    ),
                     |value| value.copied().filter(|value| truthy(*value)).map(mm),
                     |value| truthy(*value).then(|| from_mm(*value)),
                 ),
                 line_height: lossless(
                     saved.line_height,
-                    line_height.map(f64::from),
+                    sdk_field(raw_json, "lineHeightPermille", line_height.map(f64::from)),
                     line_height_permille,
                     |value| truthy(*value).then(|| value / 1000.0),
                 ),
@@ -1739,15 +1763,17 @@ fn shape(
     stroke_color: Option<&str>,
 ) -> Shape {
     let paint = saved.paint;
+    // A colour of `null` would also be decoded to no value, and then
+    // `...saved.paint` keeps the saved colour, as `None` here does.
     let fill = lossless(
         paint.and_then(|paint| paint.fill_color.clone()),
-        fill_color.map(str::to_owned),
+        fill_color.map(|value| Some(value.to_owned())),
         |value| value.filter(|_| filled).and_then(|value| sdk_colour(value)),
         |value| from_sdk_colour(Some(value)),
     );
     let stroke = lossless(
         paint.and_then(|paint| paint.stroke_color.clone()),
-        stroke_color.map(str::to_owned),
+        stroke_color.map(|value| Some(value.to_owned())),
         |value| value.and_then(|value| sdk_colour(value)),
         |value| from_sdk_colour(Some(value)),
     );

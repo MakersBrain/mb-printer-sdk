@@ -180,11 +180,5 @@ pub fn editor_view(input: &[u8]) -> Result<(EditorView, Report), Refusal> {
 /// The notices of the editor state, element notices placed on the v5
 /// element with the entry's id.
 fn report_editor_state(source: &read::Source<'_>, report: &mut Report) {
-    let ids: Vec<&str> = source
-        .view
-        .elements
-        .iter()
-        .map(|element| element.id.as_str())
-        .collect();
-    source.editor.report(&ids, report);
+    source.editor.report(&source.document, report);
 }
