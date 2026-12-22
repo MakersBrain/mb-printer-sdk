@@ -189,9 +189,12 @@ fn thermal_records_match_todays_renderer() {
     }
     for entry in fs::read_dir(&expected).unwrap() {
         let file = entry.unwrap().file_name().into_string().unwrap();
-        let known = file
-            .strip_suffix(".thermal.json")
-            .is_some_and(|name| names.iter().any(|item| item == name));
+        // The converted documents and reports beside the records are
+        // tests/golden.rs's.
+        let known = [".thermal.json", ".mbs.json", ".report.json"]
+            .iter()
+            .filter_map(|suffix| file.strip_suffix(suffix))
+            .any(|name| names.iter().any(|item| item == name));
         if !known {
             problems.push(format!("fixtures/expected/{file} has no corpus file"));
         }

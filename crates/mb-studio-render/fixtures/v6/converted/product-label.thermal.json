@@ -1,0 +1,17 @@
+{
+  "editor": {
+    "black": 5024,
+    "dither": "Auto",
+    "height": 160,
+    "sha256": "dffd4b574b9f544f8be2ace7a86d1a50da77060de847a0333a86527151813735",
+    "width": 240
+  },
+  "editorDrawings": [],
+  "saved": {
+    "black": 5026,
+    "dither": "Threshold(128)",
+    "height": 160,
+    "sha256": "de00209d3b23fa400f80cf1591cf37b852b23b4ca57a63b0974240a2c38902ca",
+    "width": 240
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "notices": [
+    {
+      "code": "resource.origin_dropped",
+      "message": "The origin of the resource \"res-mystery\" is dropped: its source \"mystery\" is not one v6 knows (browser, drive, library, external or team)."
+    },
+    {
+      "code": "resource.merged",
+      "message": "The resources \"res-browser\" and \"res-browser-twin\" hold the same bytes; they are one resource, 884e843e6e4d8e84f7166bd8f710510160dd0c4a53be9e5c65df497b7adf56e6, with the name and origin of \"res-browser\"."
+    }
+  ]
+}

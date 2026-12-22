@@ -1,0 +1,160 @@
+{
+  "createdAt": "2026-12-21T09:00:00.000Z",
+  "fonts": [
+    {
+      "family": "Built-in 8x8",
+      "id": "bitmap-8x8",
+      "source": {
+        "builtin": "bitmap-8x8"
+      },
+      "style": "normal",
+      "weight": 400
+    }
+  ],
+  "format": "makersbrain.studio",
+  "id": "9b0c2f0e-1111-4c6e-9a51-000000000006",
+  "modifiedAt": "2026-12-21T10:30:00.000Z",
+  "outputs": [
+    {
+      "colour": {
+        "space": "mono",
+        "spots": "process"
+      },
+      "dpi": 203,
+      "id": "thermal",
+      "kind": "thermal",
+      "marks": {
+        "bleed": false,
+        "crop": false,
+        "registration": "generic"
+      },
+      "media": {
+        "printableBounds": {
+          "height": 38000,
+          "width": 56000,
+          "x": 2000,
+          "y": 1000
+        }
+      },
+      "name": "Thermal 60 × 40 mm, 203 dpi",
+      "raster": {
+        "dither": "atkinson",
+        "threshold": 128
+      }
+    }
+  ],
+  "pages": [
+    {
+      "background": {
+        "color": "#eeeeee",
+        "type": "solid"
+      },
+      "bleed": 2000,
+      "elements": [
+        {
+          "constraints": {
+            "zone": "front"
+          },
+          "id": "in-zone",
+          "inset": 0,
+          "locked": false,
+          "name": "in-zone",
+          "opacity": 1000,
+          "overflow": "word-wrap",
+          "story": "in-zone",
+          "transform": {
+            "height": 6000,
+            "rotation": 0,
+            "width": 26000,
+            "x": 2000,
+            "y": 2000
+          },
+          "type": "text",
+          "verticalAlign": "top",
+          "visible": true
+        },
+        {
+          "constraints": {
+            "preserveAspect": true
+          },
+          "fit": "contain",
+          "id": "media-image",
+          "locked": false,
+          "name": "media-image",
+          "opacity": 1000,
+          "rasterHint": {
+            "dither": "atkinson",
+            "invert": false,
+            "threshold": 128
+          },
+          "resource": "389c71fbe92a6498666cdd8d1e71df7bcccf052f43e9cce2751652fd56f7c824",
+          "transform": {
+            "height": 20000,
+            "rotation": 0,
+            "width": 20000,
+            "x": 4000,
+            "y": 10000
+          },
+          "type": "image",
+          "visible": true
+        }
+      ],
+      "id": "page-1",
+      "paperColor": "#f5f0e6",
+      "safeArea": {
+        "height": 34000,
+        "width": 54000,
+        "x": 3000,
+        "y": 3000
+      },
+      "size": {
+        "height": 40000,
+        "width": 60000
+      },
+      "zones": [
+        {
+          "bounds": {
+            "height": 40000,
+            "width": 30000,
+            "x": 0,
+            "y": 0
+          },
+          "id": "front"
+        },
+        {
+          "bounds": {
+            "height": 40000,
+            "width": 30000,
+            "x": 30000,
+            "y": 0
+          },
+          "cloneOf": "front",
+          "id": "back"
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "byteLength": 140,
+      "dataBase64": "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAAAAADhZOFXAAAAU0lEQVR4AQFIALf/ACgwOEBIUFhgADA4QEhQWGBoADhASFBYYGhwAEBIUFhgaHB4AEhQWGBocHiAAFBYYGhweICIAFhgaHB4gIiQAGBocHiAiJCY92YYATYMa5UAAAAASUVORK5CYII=",
+      "mediaType": "image/png",
+      "name": "media.png",
+      "sha256": "389c71fbe92a6498666cdd8d1e71df7bcccf052f43e9cce2751652fd56f7c824"
+    }
+  ],
+  "stories": [
+    {
+      "defaults": {
+        "align": "left",
+        "font": "bitmap-8x8",
+        "lineHeight": 1200,
+        "size": 3000
+      },
+      "id": "in-zone",
+      "text": "Front"
+    }
+  ],
+  "title": "Rectangle media",
+  "version": 6
+}

@@ -1,0 +1,22 @@
+{
+  "notices": [
+    {
+      "code": "font.bitmap",
+      "element": 1,
+      "message": "Text of this frame has no font resource, so it prints in the SDK's built-in 8x8 bitmap face, but the editor showed it in \"DejaVu Sans\"; it gets the font bitmap-8x8, the face it prints in, which the editor will show too.",
+      "page": 0
+    },
+    {
+      "code": "font.bitmap",
+      "element": 2,
+      "message": "Text of this frame has no font resource, so it prints in the SDK's built-in 8x8 bitmap face, but the editor showed it in \"DejaVu Sans\"; it gets the font bitmap-8x8, the face it prints in, which the editor will show too.",
+      "page": 0
+    },
+    {
+      "code": "font.bitmap",
+      "element": 3,
+      "message": "Text of this frame has no font resource, so it prints in the SDK's built-in 8x8 bitmap face, but the editor showed it in \"DejaVu Sans\"; it gets the font bitmap-8x8, the face it prints in, which the editor will show too.",
+      "page": 0
+    }
+  ]
+}
