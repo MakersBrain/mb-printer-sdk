@@ -175,7 +175,7 @@ fn the_command_warns_while_the_converter_is_unfinished() {
     assert!(output.status.success());
     assert!(stderr(&output).starts_with(
         "convert-v5: warning: this converter is not finished: it does not convert text and \
-         fonts (E1-16), "
+         fonts (E1-16)"
     ));
 }
 

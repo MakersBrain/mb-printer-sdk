@@ -149,48 +149,26 @@ fn expected_unmapped(document: &serde_json::Value) -> Vec<(ErrorCode, String)> {
     expected
 }
 
-/// Checks a converted document against `model::validate` while E1-16 and
-/// E1-17 are not done.
+/// Checks a converted document against `model::validate` while E1-16 is
+/// not done.
 ///
-/// The document fails the schema only for its missing output profile (E1-17).
-/// With a placeholder profile, it fails the rules only for the references the
-/// later stories resolve (see [`expected_unmapped`]). With placeholders for
-/// those too (test data, never converter output: a story and the bitmap face
-/// for each frame), it passes the whole validation. Its resources (E1-15) are
-/// the converter's own. `input` is the v5 file.
+/// The document passes the schema, and fails the rules only for the
+/// references E1-16 resolves, exactly (see [`expected_unmapped`]). With
+/// placeholders for those (test data, never converter output: a story and the
+/// bitmap face for each frame), it passes the whole validation. Its resources
+/// (E1-15) and output profile (E1-17) are the converter's own. `input` is the
+/// v5 file.
 pub fn assert_valid_but_unmapped(bytes: &[u8], _input: &[u8]) {
     use serde_json::{Value, json};
     assert_eq!(
         convert_v5::UNMAPPED.len(),
-        2,
+        1,
         "update this check as stories map areas"
     );
     let limits = DocumentLimits::default();
-    let errors = validate(bytes, Container::Flat, &limits).unwrap_err();
-    let places: Vec<(ErrorCode, Option<&str>)> = errors
-        .iter()
-        .map(|error| (error.code, error.details.field.as_deref()))
-        .collect();
-    assert_eq!(
-        places,
-        [(ErrorCode::Schema, Some("/outputs"))],
-        "{errors:?}"
-    );
-
     let mut value: Value = serde_json::from_slice(bytes).unwrap();
-    value["outputs"] = json!([{
-        "id": "placeholder-profile",
-        "name": "Placeholder",
-        "kind": "thermal",
-        "colour": {"space": "mono"},
-        "dpi": 203
-    }]);
     let expected = expected_unmapped(&value);
-    match validate(
-        serde_json::to_vec(&value).unwrap(),
-        Container::Flat,
-        &limits,
-    ) {
+    match validate(bytes, Container::Flat, &limits) {
         Ok(_) => assert!(expected.is_empty(), "expected {expected:?}"),
         Err(errors) => {
             let mut found: Vec<(ErrorCode, String)> = errors

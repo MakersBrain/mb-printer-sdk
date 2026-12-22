@@ -2,7 +2,7 @@
 //! Story E1-12: the canonical read, rows H1 to H5, the report, and the
 //! corpus run.
 //!
-//! Until E1-15 to E1-17 land, `model::validate` refuses a converted document
+//! Until E1-15 and E1-16 land, `model::validate` refuses a converted document
 //! for exactly what they map; `support::assert_valid_but_unmapped` checks
 //! that, and that the document passes the whole validation once placeholders
 //! (test data, never converter output) fill those gaps.
@@ -394,11 +394,14 @@ fn the_header_is_format_version_6_without_display() {
     let bytes = conversion.document_json();
     let mut value: Value = serde_json::from_slice(&bytes).unwrap();
     // The page is E1-14's (tests/pages.rs), the resources E1-15's
-    // (tests/paints.rs).
+    // (tests/paints.rs), the profile and the data E1-17's (tests/output.rs).
     assert_eq!(value["pages"].as_array().unwrap().len(), 1);
     assert_eq!(value["resources"].as_array().unwrap().len(), 1);
-    value.as_object_mut().unwrap().remove("pages");
-    value.as_object_mut().unwrap().remove("resources");
+    assert_eq!(value["outputs"].as_array().unwrap().len(), 1);
+    assert!(value["data"].is_object());
+    for key in ["pages", "resources", "outputs", "data"] {
+        value.as_object_mut().unwrap().remove(key);
+    }
     let text = String::from_utf8(convert_v5::canonical::write(&value)).unwrap();
     // Exactly the header, in the canonical form; the title stays UTF-8.
     let id = serde_json::to_value(&conversion.document).unwrap()["id"].clone();
@@ -406,7 +409,7 @@ fn the_header_is_format_version_6_without_display() {
         text,
         format!(
             "{{\n  \"createdAt\": \"2026-12-21T12:00:00Z\",\n  \"format\": \"makersbrain.studio\",\n  \
-             \"id\": {id},\n  \"modifiedAt\": \"2026-12-21T12:00:00Z\",\n  \"outputs\": [],\n  \
+             \"id\": {id},\n  \"modifiedAt\": \"2026-12-21T12:00:00Z\",\n  \
              \"title\": \"étiquette-30-x-20 (1)\",\n  \"version\": 6\n}}\n"
         )
     );
@@ -436,7 +439,7 @@ fn the_report_is_written_in_the_canonical_form() {
                         2026-12-21T12:00:00Z."
         })
     );
-    let empty = converted(&corpus_file("template"), &Options::default());
+    let empty = converted(&corpus_file("elements"), &Options::default());
     assert_eq!(empty.report_json(), b"{\n  \"notices\": []\n}\n");
 }
 
@@ -446,9 +449,10 @@ fn the_report_is_written_in_the_canonical_form() {
 /// `--converted-at`, and the notices with it.
 fn expected_corpus(name: &str) -> (bool, Vec<NoticeCode>) {
     use NoticeCode::{
-        ColourUnparsed, ConstraintDropped, DocumentIdDerived, DocumentTimeAssumed,
-        DocumentTitleCut, ElementNameCut, GroupEmptyDropped, IdReplaced, ImageCropOutputChanges,
-        ImageDitherUnused, ResourceMerged, ResourceOriginDropped, ViewDropped,
+        ColourUnparsed, ConstraintDropped, DataLabelDropped, DocumentIdDerived,
+        DocumentTimeAssumed, DocumentTitleCut, ElementNameCut, GroupEmptyDropped, IdReplaced,
+        ImageCropOutputChanges, ImageDitherUnused, ResourceMerged, ResourceOriginDropped,
+        ViewDropped,
     };
     match name {
         // The two files without editor state.
@@ -484,6 +488,8 @@ fn expected_corpus(name: &str) -> (bool, Vec<NoticeCode>) {
         ),
         "resources" => (false, vec![ResourceOriginDropped, ResourceMerged]),
         "text" => (false, vec![ResourceMerged]),
+        // The derived column caption's own label, "Caption" (E1-17).
+        "template" => (false, vec![DataLabelDropped]),
         _ => (false, vec![]),
     }
 }
