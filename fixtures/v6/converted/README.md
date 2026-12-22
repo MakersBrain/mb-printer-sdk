@@ -67,8 +67,10 @@ other fixtures; the thermal records never change, because they record v5.
 E4 checks printing against the `editor` records: rendering
 `<name>.mbs.json` for its thermal output profile must give the `editor`
 raster, the same width, height, black dots and SHA-256. The records are of
-the unsubstituted design, with its `{{field}}` text as it is, since all four
-files have fields; they do not cover printing a record. Three things to know:
+the unsubstituted design, with its `{{field}}` text as it is: all four files
+have fields but no records, and a design printed with no record prints its
+text unsubstituted (rule 8 of `schema/studio-v6.md`). They do not cover
+printing a record. Three things to know:
 
 - `atelier-products` has a fitted QR code (`fitToBox`) that v5 printed
   through the editor's SVG drawing (`editorDrawings`). E4 draws it natively,
@@ -78,7 +80,7 @@ files have fields; they do not cover printing a record. Three things to know:
   converted profiles have `raster: {dither: auto, threshold: 128}`, so the
   `editor` record is the reference, not `saved`.
 - All the text prints in the bitmap face, which stays byte-identical
-  (finding P14 of the E1 stories, decided on 2026-12-21); only outline-font text is re-baselined in
-  E4, and none of these labels has any. The texts of `product-label` and
-  `sdk-v5-text` have no line height in the v5 file and get 1200, the line
-  height the editor sent to print.
+  (finding P14 of the E1 stories, decided on 2026-12-21); only outline-font
+  text is re-baselined in E4, and none of these labels has any. The texts of
+  `product-label` and `sdk-v5-text` have no line height in the v5 file and
+  get 1200, the line height the editor sent to print.

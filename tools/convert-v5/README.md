@@ -556,20 +556,26 @@ check is what is left. A v5 file reaches it in two ways:
 
 - A template expression that v6 rule 8 refuses, in a text, a barcode or QR
   code's data, or a derived column: an unclosed `{{`, or a transform one of
-  the two evaluators does not know (`{{price | bogus}}`). v5 kept such text
-  as typed. Without records the editor showed and printed a text or code as
-  typed; with records it could not print any of them
-  (`core/template/evaluate.ts` throws "unclosed expression" or "unknown
-  transform", and `resolveRecord` throws when it prints), and its previews
-  showed the error in place of a bad derived column. v6 has no way to write a literal `{{`, and dropping or
-  changing the text would change the label, so the file is refused: open it
-  in today's Studio, close or remove the braces, save, and convert it again.
+  the two evaluators does not know (`{{price | bogus}}`). v5 printed such a
+  text or code as typed only when the design had no records; with records it
+  could not print any of them (`core/template/evaluate.ts` throws "unclosed
+  expression" or "unknown transform", and `resolveRecord` throws when it
+  prints), and its previews showed the error in place of a bad derived
+  column. A v6 text that prints the braces with a record, such as
+  `{{|default:{{}}`, which prints `{{`, prints itself unsubstituted without
+  one, so no v6 text prints as v5 did both with and without records, and
+  dropping or changing the text would change the label. The file is
+  refused: open it in today's Studio, close or remove the braces, save, and
+  convert it again.
   `tests/output.rs` checks both cases on edited corpus files, and barcode and
   QR data, which E1-14 left unchecked, the same way.
 - A document larger than the 16 MiB a flat file may be
-  (`document.too_large`), which only large images can make. Such a file
-  needs the `.mbs` package, which E3 writes; the converter writes flat files
-  only.
+  (`document.too_large`), which only large images can make. `validate`
+  stops at that, so the document is checked again as a package's
+  `document.json`, without the resources' `dataBase64`, and every other
+  error is listed too. The message says that a flat `.mbs.json` may be at
+  most 16 MiB, that the converter writes flat files only, and that E3 writes
+  such a document as a `.mbs` package.
 
 `tests/support/mod.rs` (`assert_valid`) still checks every output of the
 tests from outside, on the bytes as written.
@@ -613,11 +619,18 @@ interprets something:
   `v5-9d6165846154cd0b54435510ad5ff43b`) and two `document.time_assumed`
   for `createdAt` and `modifiedAt`.
 
-Two changes have no notice, by the rows that decide them: the texts of
-`product-label` and `sdk-v5-text` get the line height 1200 the editor sent to
-direct printing, where cloud prints had the v4 layout (T6, question 3), and
-the fitted QR code of `atelier-products`, which v5 printed through the
-editor's SVG drawing, is a `qr-code` that E4 draws (P14).
+Four changes have no notice, by the rows that decide them:
+
+- T6 (question 3): the texts of `product-label` and `sdk-v5-text` get the
+  line height 1200 that the editor sent to direct printing, where cloud
+  prints had the v4 layout.
+- P14: the fitted QR code of `atelier-products`, which v5 printed through
+  the editor's SVG drawing, is a `qr-code` that E4 draws.
+- O4: `product-label` and `sdk-v5-text`, which have no dither setting, get
+  the `auto` dither the editor printed them with, where the SDK reading the
+  saved file alone used `Threshold(128)`.
+- M5: `orientation` and `coordinateSystem` are dropped from all four, as
+  nothing reads them: the elements are already where the editor drew them.
 
 ## The canonical form (H6)
 
