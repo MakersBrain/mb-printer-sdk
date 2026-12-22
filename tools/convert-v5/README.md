@@ -331,9 +331,10 @@ spacing, alignment and line height (40 frames, 16 runs).
   range, 100 to 10000, is refused. Cloud prints and local agents without
   document-v5 got the document downgraded to v4 without the field
   (`downgradeSdkDocument`, `sdk-document.ts:122-132`, `:160`), so they
-  printed the v4 stacked layout for text whose file has none. Of the
-  corpus, the five frames of `product-label` and `sdk-v5-text` have none;
-  they get 1200 and now print as direct printing printed them.
+  printed all text in the v4 stacked layout, because the downgrade drops
+  the field from every element. Of the corpus, the five frames of
+  `product-label` and `sdk-v5-text` have no line height in the file; they
+  get 1200 and now print as direct printing printed them.
 - T7: `overflow` and `verticalAlign` stay on the frame (written by `pages`).
 - T8: a text path naming a path of the page becomes the frame's `path`, with
   the path's v6 id and the offset from percent to permille, half away from

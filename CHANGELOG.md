@@ -21,10 +21,11 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
   always gets the line height the editor shows and sends to direct and v5
   local printing: the file's `lineHeightPermille`, else the editor state's
   `lineHeight`, else 1.2, in permille; one outside 100 to 10000 is refused.
-  Cloud prints and local agents without document-v5 printed the v4 stacked
-  layout for text without the field, so the five test-fixture frames
-  without it (`product-label`, `sdk-v5-text`) now print as direct printing
-  printed them. A text path on a path becomes the frame's `path`, in
+  Cloud prints and local agents without document-v5 printed all text in the
+  v4 stacked layout, because the downgrade drops the field from every
+  element; the five test-fixture frames without it in the file
+  (`product-label`, `sdk-v5-text`) now print as direct printing printed
+  them. A text path on a path becomes the frame's `path`, in
   permille, and any other is dropped with `text_path.dropped`; outlined text
   names its font. Converted documents now fail validation only for the
   missing output profile, the resources E1-15 writes and the line stroke
