@@ -33,7 +33,11 @@ integration:
   [`fixtures/package/`](fixtures/package/). The API that the Studio and
   printer WebAssembly modules will offer the editor, and what becomes of each
   function `mb-printer-wasm` exports today, is in
-  [`docs/engine-api.md`](docs/engine-api.md).
+  [`docs/engine-api.md`](docs/engine-api.md). The one-time converter of v5
+  label files to v6, [`tools/convert-v5`](tools/convert-v5/), is not
+  published either and is deleted once the team's files are converted; the
+  four known v5 labels it converted stay in
+  [`fixtures/v6/converted/`](fixtures/v6/converted/).
 
 `mb-printer-core` has no dependency on an async runtime or platform transport.
 Both native and WebAssembly adapters depend on the shared executor; the executor
