@@ -43,7 +43,7 @@ pub(super) fn describe(bytes: &[u8]) -> Option<Described> {
     } else {
         0
     };
-    match bytes.get(directory..directory + 4)? {
+    match bytes.get(directory..directory.checked_add(4)?)? {
         [0, 1, 0, 0] | b"OTTO" | b"true" => {}
         _ => return None,
     }
