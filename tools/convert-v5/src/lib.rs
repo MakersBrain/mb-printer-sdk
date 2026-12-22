@@ -37,7 +37,8 @@
 //! expression that v6 rule 8 refuses (an unclosed `{{`, or a transform one
 //! of the two evaluators does not know) in a text, a barcode or QR code's
 //! data or a derived column, or through a document larger than the 16 MiB
-//! a flat file may be, which E3 writes as a `.mbs` package; every other value v6 cannot hold is refused earlier, with
+//! a flat file may be, which E3 writes as a `.mbs` package; every other
+//! value v6 cannot hold is refused earlier, with
 //! [`Refusal::NotRepresentable`] and a reason.
 //!
 //! The crate also holds the v5 corpus it is tested on (`fixtures/v5`, written
