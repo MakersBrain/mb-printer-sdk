@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The canonical read: the v5 file as the SDK reads it today, with
 //! `mb_printer_core::Document::from_json` and `validate`, after a check that
-//! it is version 5 at all.
+//! it is version 5 at all. The file is then read again exactly (`json`), and
+//! its editor state decoded and the [`EditorView`] built from both.
 
 use std::fmt;
 
 use mb_printer_core::Document;
 use serde_json::Value;
 
-use crate::editor_state::EditorState;
+use crate::editor_state::{self, EditorState};
+use crate::editor_view::EditorView;
+use crate::json::{self, Json};
 use crate::report::cut;
 
 /// What [`convert`](crate::convert) reads from a v5 file.
@@ -18,8 +21,11 @@ pub(crate) struct Source<'a> {
     pub bytes: &'a [u8],
     /// The canonical part, as mb-printer-core reads and validates it.
     pub document: Document,
-    /// What the converter reads of `extensions["makersbrain.editor:state"]`.
+    /// `extensions["makersbrain.editor:state"]`, decoded as the editor
+    /// decodes it.
     pub editor: EditorState,
+    /// The file as the editor reads it.
+    pub view: EditorView,
 }
 
 /// The `version` a refused file holds.
@@ -138,10 +144,21 @@ pub(crate) fn read(bytes: &[u8]) -> Result<Source<'_>, Refusal> {
     document
         .validate()
         .map_err(|errors| Refusal::InvalidV5(errors.iter().map(ToString::to_string).collect()))?;
-    let editor = EditorState::decode(document.extensions.get(crate::editor_state::KEY));
+    // The exact read, for the editor state and every value the editor reads
+    // that mb-printer-core's types do not keep: numbers as `JSON.parse` reads
+    // them, key order, and fields mb-printer-core gives a default.
+    let json = json::parse(text).map_err(|error| Refusal::NotJson(error.to_string()))?;
+    let state = json
+        .as_object()
+        .and_then(|root| root.get("extensions"))
+        .and_then(Json::as_object)
+        .and_then(|extensions| extensions.get(editor_state::KEY));
+    let editor = EditorState::decode(state);
+    let view = EditorView::read(&document, &json, &editor);
     Ok(Source {
         bytes,
         document,
         editor,
+        view,
     })
 }

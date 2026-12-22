@@ -301,8 +301,18 @@ fn an_editor_id_outside_the_v6_pattern_is_derived() {
         let digest = format!("{:x}", Sha256::digest(&input));
         let document = serde_json::to_value(&conversion.document).unwrap();
         assert_eq!(document["id"], json!(format!("v5-{}", &digest[..32])));
-        assert_eq!(codes(&conversion), [NoticeCode::DocumentIdDerived]);
-        let message = &conversion.report.notices[0].message;
+        // A number is no id at all, as the editor reads it, and E1-13
+        // reports the field it ignores.
+        let expected: &[NoticeCode] = if bad.is_string() {
+            &[NoticeCode::DocumentIdDerived]
+        } else {
+            &[
+                NoticeCode::EditorStateFieldInvalid,
+                NoticeCode::DocumentIdDerived,
+            ]
+        };
+        assert_eq!(codes(&conversion), expected);
+        let message = &conversion.report.notices.last().unwrap().message;
         match bad.as_str() {
             Some(id) => assert!(
                 message.starts_with(&format!("The editor id {} does not match", json!(id))),

@@ -10,7 +10,9 @@ by the story the row names.
 ## Status
 
 E1-12 added the command, the canonical read, the document header (rows H1 to
-H5), the canonical form (H6) and the report. Pages and elements (E1-14),
+H5), the canonical form (H6) and the report. E1-13 added the editor state's
+decoder and `EditorView`, the file as the editor reads it (rows H7 and H8);
+it maps nothing to v6 yet. Pages and elements (E1-14),
 paints, resources and ids (E1-15), text (E1-16) and the output profile and
 data (E1-17) are not converted yet: `UNMAPPED` in `src/lib.rs` lists them, and
 the command prints a warning while it is not empty. Until then a converted
@@ -73,18 +75,83 @@ is refused with a message that names what it found: `version 4`, `version 6`
 mb-printer-core cannot read, or that its `validate` refuses is refused with
 its reason.
 
-The editor state, `extensions["makersbrain.editor:state"]`, is read as
-mb-studio's `decodeEditorMetadata` reads it: only a JSON object counts, and
-of it, for now, `id`, `createdAt` and `modifiedAt` when each is a string.
+Every number is also read exactly (see below), into an ordered JSON tree,
+`json::Json`, that the editor state and the extensions are read from.
+
+## The editor state and the view (H7, H8)
+
+The editor state, `extensions["makersbrain.editor:state"]`, is decoded by
+`src/editor_state.rs`, a port of mb-studio's `decodeEditorMetadata`
+(`packages/studio-editor/src/engine/editor-metadata.ts:267-480`, with the
+helpers in `core/document-settings.ts:52-98` and `core/resources.ts:41-45`).
+`EditorView::read` in `src/editor_view.rs` then ports `fromSdkDocument`
+(`engine/sdk-document.ts:414-608`): it gives the document the editor reads
+from the file, every number in millimetres as an `f64`, with the visibility
+and locking each element saves, a shape the SDK cannot draw restored from its
+saved `fallback`, and `makersbrain.render:images` and
+`makersbrain.render:dither` read into images and the print dither. A value
+the editor saved wins only while the file still prints it the same way
+(`lossless`, `sdk-document.ts:392-397`); a file changed by another program
+keeps its own value. `convert_v5::editor_view(bytes)` returns the view with
+the report.
+
+`EditorView` serialises with serde to the editor's own JSON, so
+`tests/editor_view.rs` compares it with each corpus file's `.editor.json`:
+for all 18 files they are the same, path values bit for bit and every other
+number within 1e-9 mm (all 2214 numbers are in fact exact). The id and times
+the editor invents for a file without them stay absent. The view also
+carries `print_dither`, the dither the editor prints with (`mergeDither` of
+the saved render dither and the images' preferred dither,
+`sdk-document.ts:223-229` and `635-638`, then read as the SDK's
+`options_for_document` reads it), which `tests/editor_view.rs` checks against
+`fixtures/expected/`, and `print_dither_extension`, the merged extension
+itself, for E1-15 and E1-17.
+
 A state that is not an object is ignored, as the editor ignores it, with the
-notice `editor_state.ignored`, a code Appendix C does not have yet:
+notice `editor_state.ignored` (row H7):
 
 > The editor state (extension makersbrain.editor:state) is a string, not an
 > object; it is ignored, as the editor ignores it.
 
 The message names the JSON type found (null, a boolean, a number, a string or
-an array), nothing of the value. E1-13 ports the rest of the decoder into
-`src/editor_state.rs` and reports a malformed state with the same code.
+an array), nothing of the value. In an object, a field the decoder refuses is
+dropped on its own, so the file reads exactly as without it, and a number out
+of range is clamped, each as the editor does, with one
+`editor_state.field_invalid` notice naming the field (row H8, which E1-13
+proposes for Appendix C), on the element the field belongs to:
+
+> The editor state's elements["cover"].fit is not valid; it is ignored, as
+> the editor ignores it.
+>
+> The editor state's elements["on-path"].opacity is out of range (0 to 1); it
+> is read as the nearest value in range, as the editor reads it.
+
+`tests/editor_state.rs` checks each case the editor's decoder handles. They
+were also read with the editor's own `fromSdkDocument`, bundled from
+mb-studio's source, which gave the same document except where the port keeps
+less, as the module documentation of `editor_state` lists: a key no editor
+type has is not kept, a saved `fallback` must be complete, and a field the
+editor accepts only through `String()`, such as a `lengthMode` of
+`["fixed"]`, is refused (an image's `fit` keeps the editor's reading). An
+editor id that is the empty string is read; the editor refuses to open such
+a file, and the converter derives an id for it (H1).
+
+Only what the editor goes on to use is reported. It decodes every entry of
+`elements`, `resourceNames` and `resourceOrigins` but reads an entry only
+for an element or resource of the file with that id, so an entry for any
+other id is not reported. It reads a `fallback` only for an SVG element: on
+any other element, a fallback the editor's own check refuses is reported as
+ignored, and nothing the port's stricter check finds is reported. A field of
+the file that is `null`, which mb-printer-core reads as no value, is still a
+field the file has, so the editor's saved value for it goes, as `lossless`
+decides (`null !== undefined`).
+
+The stricter check of `fallback` leaves one risk: files saved by older
+Studio versions may carry fallbacks that the editor opened but this check
+refuses, and such an element would convert as its SVG drawing rather than
+as an editable shape. Before E3 converts the team's files, run the converter
+over all of them and look for `editor_state.field_invalid` notices whose
+path ends in `.fallback` or names a field inside one.
 
 ## The header (H1 to H5)
 
@@ -131,30 +198,37 @@ units, so E3 sorts keys with a code point comparison.
 
 The report is written in the same form.
 
-### Reading path numbers: a known issue for E1-13 and E1-14
+### Reading numbers exactly
 
 `serde_json` reads decimals without its `float_roundtrip` feature, which the
 workspace leaves off (see the root `Cargo.toml`), and then reads some of
 them one unit in the last place away from the exact number, the number
 JavaScript reads: 21.9% of random fractions in [0, 1) whose shortest form
-has 17 digits (54,888 of 250,678), about one in ten over all random
-fractions in [0, 1). The corpus has them: 47 of the fractional numbers of
-`shapes-drawn.mbs.json` are misread, for example `0.44636330497794835` read
-as `0.4463633049779483`. Path values reach the converter through
-`Document::from_json` and through the editor state, which E1-13 decodes
-first into its `EditorView` and E1-14 maps; a misread value would be written
-with a different last digit than the file holds, and E3's writer, reading
-the same file in JavaScript, would write different bytes, so E1-18's goldens
-would not match it.
+has 17 digits, about one in ten over all random fractions in [0, 1). The
+corpus has them: 47 of the path values of `shapes-drawn.mbs.json`, for
+example `0.44636330497794835`, which `serde_json` reads as
+`0.4463633049779483`. Written back out, such a value would end in a
+different digit than the file holds, and E3's writer, reading the same file
+in JavaScript, would write different bytes.
 
-E1-13 and E1-14 should read each number's text exactly, with
-`str::parse::<f64>`, which is exact: for example through `serde_json`'s
-`raw_value` feature, which only adds `RawValue` and changes no existing
-parsing, so turning it on for the workspace is harmless. Turning on
-`float_roundtrip` instead would change how every crate built together with
-the converter parses numbers, and feature unification makes that differ
-between a workspace build, a `-p` build and the wasm32 build, so a crate's
-results would depend on what it was built with. E1-12 converts no path yet.
+So the converter reads the file a second time with its own parser,
+`src/json.rs`, which checks each number against the JSON grammar and reads
+its text with `str::parse::<f64>`, which is correctly rounded. `serde_json`
+only unescapes its strings. `tests/exact_read.rs` checks that `serde_json`
+misreads exactly those 47 numbers, each by one unit in the last place, and
+that the exact read gives each the value JavaScript reads, which writes
+back as the file's own digits.
+
+Neither `serde_json` feature is turned on. `float_roundtrip` would change how
+every crate built with the converter parses numbers, and feature unification
+makes that differ between a workspace build, a `-p` build and the wasm32
+build. `raw_value` is not harmless either: with it, `serde_json::Value`
+reads an object whose first key is `$serde_json::private::RawValue` as the
+JSON text in that key's string (`value/de.rs`, `visit_map`), so a v5
+extension holding that key would parse differently in mb-printer-core when
+built in the workspace. The converter's
+own parser needs no feature and no new dependency; `Cargo.lock` and the
+licence inventory are unchanged.
 
 ## The report
 
@@ -176,13 +250,14 @@ results would depend on what it was built with. E1-12 converts no path yet.
 ```
 
 `Report` and `Notice` in `src/report.rs` are the Rust type, with serde. Each
-notice has a stable `code` (`NoticeCode` lists all 17 of Appendix C, each
-with its row, and `editor_state.ignored`, see below), the index of the v6 `page` and of the `element` in the v5
-file's `elements` array, both left out for a notice about the whole document,
-and an English `message`. Notices are in document order: the document's
-first, then each page's own, then its elements' by index, and notices about
-the same place in the order the converter made them. A file with nothing to
-report has `{"notices": []}`.
+notice has a stable `code`, the index of the v6 `page` and of the `element`
+in the v5 file's `elements` array, both left out for a notice about the
+whole document, and an English `message`. Notices are in document order:
+the document's first, then each page's own, then its elements' by index, and
+notices about the same place in the order the converter made them. A file
+with nothing to report has `{"notices": []}`. `NoticeCode` lists the 18 codes
+of Appendix C, each with its row, `editor_state.ignored` (H7) among them,
+and `editor_state.field_invalid`, which E1-13 proposes as row H8.
 
 A message may quote a short value that the conversion changed or refused,
 such as an id or a time that does not fit v6, written as a JSON string and

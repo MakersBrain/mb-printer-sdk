@@ -63,11 +63,12 @@ pub(crate) fn quoted(text: &str) -> String {
     serde_json::to_string(&cut(text)).expect("a string always serialises")
 }
 
-/// The notice codes of Appendix C, each with its row, and
-/// `editor_state.ignored`, which E1-12 adds for an editor state the editor
-/// ignores and which Appendix C is to list too. A row's story adds the
-/// code's first use; every code of Appendix C is here already, so that the
-/// report's codes do not change shape from story to story.
+/// The notice codes of Appendix C, each with its row. A row's story adds
+/// the code's first use; every code of Appendix C is here already, so that
+/// the report's codes do not change shape from story to story. H7
+/// (`editor_state.ignored`, E1-12) and H8 (`editor_state.field_invalid`,
+/// E1-13, a row the plan does not have yet) are the rows of the editor
+/// state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[non_exhaustive]
 pub enum NoticeCode {
@@ -105,13 +106,16 @@ pub enum NoticeCode {
     TextPathDropped,
     /// O7: an image dither that never printed is dropped.
     ImageDitherUnused,
-    /// The editor state is not an object, so it is ignored as the editor
-    /// ignores it (E1-12; E1-13 reports a malformed state the same way).
+    /// H7: the editor state is not an object, so it is ignored as the
+    /// editor ignores it.
     EditorStateIgnored,
+    /// H8: a field of the editor state that the editor's decoder drops or
+    /// clamps is dropped or clamped the same way.
+    EditorStateFieldInvalid,
 }
 
 impl NoticeCode {
-    /// Every code, in the order of Appendix C, then `editor_state.ignored`.
+    /// Every code, in the order of Appendix C, with H7 and H8 last.
     pub const ALL: &'static [NoticeCode] = &[
         Self::DocumentIdDerived,
         Self::DocumentTitleCut,
@@ -131,6 +135,7 @@ impl NoticeCode {
         Self::TextPathDropped,
         Self::ImageDitherUnused,
         Self::EditorStateIgnored,
+        Self::EditorStateFieldInvalid,
     ];
 
     /// The code as Appendix C writes it.
@@ -154,11 +159,11 @@ impl NoticeCode {
             Self::TextPathDropped => "text_path.dropped",
             Self::ImageDitherUnused => "image.dither_unused",
             Self::EditorStateIgnored => "editor_state.ignored",
+            Self::EditorStateFieldInvalid => "editor_state.field_invalid",
         }
     }
 
-    /// The rows of Appendix C that report the code; for
-    /// `editor_state.ignored`, which has no row yet, the stories.
+    /// The rows of Appendix C that report the code.
     pub const fn rows(self) -> &'static str {
         match self {
             Self::DocumentIdDerived => "H1",
@@ -176,7 +181,8 @@ impl NoticeCode {
             Self::FontBitmap => "T4",
             Self::TextPathDropped => "T8",
             Self::ImageDitherUnused => "O7",
-            Self::EditorStateIgnored => "E1-12, E1-13",
+            Self::EditorStateIgnored => "H7",
+            Self::EditorStateFieldInvalid => "H8",
         }
     }
 }
@@ -288,7 +294,7 @@ mod tests {
     use super::{Notice, NoticeCode, Report, cut, quoted};
 
     #[test]
-    fn codes_are_those_of_appendix_c_and_editor_state_ignored() {
+    fn codes_are_those_of_appendix_c() {
         let codes: Vec<&str> = NoticeCode::ALL.iter().map(|code| code.as_str()).collect();
         assert_eq!(
             codes,
@@ -311,6 +317,7 @@ mod tests {
                 "text_path.dropped",
                 "image.dither_unused",
                 "editor_state.ignored",
+                "editor_state.field_invalid",
             ]
         );
         for code in NoticeCode::ALL {
