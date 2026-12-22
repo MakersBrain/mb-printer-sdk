@@ -14,7 +14,7 @@ mod support;
 mod catalogue;
 
 use convert_v5::editor_view::{Dither, DitherAlgorithm};
-use convert_v5::{Conversion, NoticeCode, Options, Refusal, UNMAPPED, convert};
+use convert_v5::{Conversion, NoticeCode, Options, Refusal, convert};
 use serde_json::{Value, json};
 use support::{assert_valid, corpus, corpus_file, fixtures};
 
@@ -84,14 +84,6 @@ fn refused(input: &[u8]) -> String {
         Err(Refusal::NotRepresentable(message)) => message,
         other => panic!("expected NotRepresentable, got {other:?}"),
     }
-}
-
-#[test]
-fn the_output_profile_and_data_are_mapped() {
-    assert!(
-        UNMAPPED.iter().all(|area| !area.contains("E1-17")),
-        "{UNMAPPED:?}"
-    );
 }
 
 // O1, O2 and O6: one thermal profile, mono, with the file's DPI and no
@@ -744,4 +736,123 @@ fn a_quantity_field_may_name_a_derived_column() {
         state(value)["template"]["quantityField"] = json!("caption");
     });
     assert_eq!(output(&input)["data"]["quantityField"], json!("caption"));
+}
+
+// E1-18: an output that `model::validate` refuses is not written. The v5
+// files reach it only through template expressions that v6 rule 8 refuses,
+// which the editor kept as typed: without records it showed and printed
+// them as typed, and with records it could not print any (an unclosed `{{`
+// throws "unclosed expression" in `core/template/evaluate.ts`, an unknown
+// transform "unknown transform", and `resolveRecord` throws when it prints),
+// while its previews showed the error in place of a bad derived column. v6
+// has no way to write a literal `{{`, so neither can be converted another way
+// without changing the text.
+
+/// The refusal for a file whose output fails `model::validate`.
+fn invalid(input: &[u8]) -> (Vec<convert_v5::InvalidV6>, String) {
+    match convert(input, &options()) {
+        Err(refusal @ Refusal::InvalidV6(_)) => {
+            let message = refusal.to_string();
+            let Refusal::InvalidV6(errors) = refusal else {
+                unreachable!()
+            };
+            (errors, message)
+        }
+        other => panic!("expected InvalidV6, got {other:?}"),
+    }
+}
+
+#[test]
+fn an_unparseable_derived_expression_is_refused_naming_its_path() {
+    let input = edited("template", |value| {
+        state(value)["template"]["derived"][0]["expression"] =
+            json!("{{name | secret-transform}} at {{price}}");
+    });
+    let (errors, message) = invalid(&input);
+    assert_eq!(errors.len(), 1);
+    assert_eq!(
+        errors[0].error.code,
+        mb_studio_render::model::ErrorCode::DataExpression
+    );
+    assert_eq!(errors[0].element, None);
+    assert_eq!(
+        message,
+        "the converted document is not a valid v6 document, so it is not written: \
+         document.data_expression at /data/derived/0/expression: A {{...}} expression does \
+         not parse."
+    );
+    assert!(!message.contains("secret"), "{message}");
+}
+
+#[test]
+fn an_unclosed_expression_in_a_text_is_refused_naming_the_v5_element() {
+    let input = edited("template", |value| {
+        value["elements"][1]["text"] = json!("{{price}} EUR {{secret");
+    });
+    let (errors, message) = invalid(&input);
+    assert_eq!(errors.len(), 1);
+    assert_eq!(errors[0].element, Some(1));
+    assert_eq!(
+        message,
+        "the converted document is not a valid v6 document, so it is not written: \
+         document.data_expression at /stories/1/text (v5 element 1): A {{...}} expression does \
+         not parse."
+    );
+    assert!(!message.contains("secret"), "{message}");
+}
+
+#[test]
+fn an_unclosed_expression_in_code_data_is_refused_naming_the_v5_element() {
+    let input = edited("template", |value| {
+        value["elements"][3]["data"] = json!("{{name}} {{secret");
+    });
+    let (errors, message) = invalid(&input);
+    assert_eq!(errors.len(), 1);
+    assert_eq!(errors[0].element, Some(3));
+    assert_eq!(
+        message,
+        "the converted document is not a valid v6 document, so it is not written: \
+         document.data_expression at /pages/0/elements/3/data (v5 element 3): A {{...}} \
+         expression does not parse."
+    );
+    assert!(!message.contains("secret"), "{message}");
+}
+
+#[test]
+fn an_unclosed_expression_in_barcode_data_is_refused_naming_the_v5_element() {
+    let input = edited("elements", |value| {
+        assert_eq!(value["elements"][10]["type"], "barcode");
+        value["elements"][10]["data"] = json!("MB-{{secret");
+    });
+    let (errors, message) = invalid(&input);
+    assert_eq!(errors.len(), 1);
+    assert_eq!(errors[0].element, Some(10));
+    let field = errors[0].error.details.field.as_deref().unwrap();
+    assert!(
+        field.starts_with("/pages/0/elements/") && field.ends_with("/data"),
+        "{field}"
+    );
+    assert!(!message.contains("secret"), "{message}");
+}
+
+#[test]
+fn every_failing_path_is_named() {
+    let input = edited("template", |value| {
+        value["elements"][1]["text"] = json!("{{price | nope}}");
+        value["elements"][3]["data"] = json!("{{");
+        state(value)["template"]["derived"][0]["expression"] = json!("{{name");
+    });
+    let (errors, _) = invalid(&input);
+    let places: Vec<(&str, Option<usize>)> = errors
+        .iter()
+        .map(|error| (error.error.details.field.as_deref().unwrap(), error.element))
+        .collect();
+    assert_eq!(
+        places,
+        [
+            ("/stories/1/text", Some(1)),
+            ("/pages/0/elements/3/data", Some(3)),
+            ("/data/derived/0/expression", None),
+        ]
+    );
 }

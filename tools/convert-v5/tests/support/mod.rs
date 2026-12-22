@@ -133,14 +133,9 @@ pub fn assert_canonical_text(json: &[u8]) {
 }
 
 /// Checks a converted document against the whole `model::validate`: the
-/// schema and the rules, with no placeholder. E1-18 makes the converter
-/// refuse an output that fails it; until then every test output is checked
-/// here.
+/// schema and the rules. `convert` refuses an output that fails it (E1-18),
+/// so this checks that check from outside, on the bytes as written.
 pub fn assert_valid(bytes: &[u8]) {
-    assert!(
-        convert_v5::UNMAPPED.is_empty(),
-        "every area of a v5 document is converted"
-    );
     validate(bytes, Container::Flat, &DocumentLimits::default())
         .unwrap_or_else(|errors| panic!("{errors:?}"));
 }
