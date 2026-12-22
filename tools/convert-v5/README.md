@@ -270,13 +270,16 @@ what it sent. The editor prints a shape one of two ways (`printsAsSvg`,
 - A drawn shape (any polygon, star or path, and a rectangle, ellipse,
   triangle or line with a pattern, a gradient of two or more stops, a dash,
   rounded corners or a cap other than butt) is printed as an SVG that resvg
-  rasterises with the editor's own CSS colours. Its paints keep their alpha
-  (W4), read by `js::sdk_colour_alpha`, `sdkColour` (`colour.ts:38-52`) with
-  the alpha kept: fill `fillColor`, black without one, none for `none`;
-  stroke `strokeColor`, black without one, none for `none` or a width of 0
-  without a colour. A colour resvg cannot read is black in a fill and leaves
-  a stroke out, as `usvg` does; a line, which v6 always strokes, gets a
-  transparent stroke instead. Each is `colour.unparsed`.
+  rasterises with the editor's own CSS colours. Its paints are read as resvg
+  read them, with svgtypes at the version resvg uses (0.15), and keep their
+  alpha (W4): fill `fillColor`, black without one, none for `none`; stroke
+  `strokeColor`, black without one, none for `none` or a width of 0 without
+  a colour. So `lightgray` or `hsl(0, 0%, 90%)`, which `sdkColour` does not
+  read, are the colours resvg printed. A colour svgtypes cannot read is
+  black in a fill, a gradient stop or a face, and leaves a stroke out, as
+  usvg 0.45 does (`parser/style.rs:127-150`, `parser/paint_server.rs:275-300`);
+  a line, which v6 always strokes, gets a transparent stroke instead. Each is
+  `colour.unparsed`.
 - A native shape is printed by the SDK from the fields `sdkColour` gives it,
   which drop the alpha, so its paints are opaque. A filled shape is filled
   with the colour, or black when `sdkColour` cannot read it (the SDK's
@@ -290,13 +293,20 @@ them, with the stop's opacity multiplied into its colour's alpha; a linear
 gradient keeps its angle in millidegrees, less whole turns. More than 32
 stops refuses the file (`Refusal::NotRepresentable`). A pattern keeps its
 kind, colours and scale (clamped to 0.5 to 20, as the drawing clamps it, in
-permille). Paint settings the print did not use (a gradient on an unfilled
-shape, or beside a pattern) are dropped without a notice. A stroke keeps the
-editor's dash, cap and join; for a native shape the SDK drew its outline its
-own way, which no v6 join reproduces. A 3D box keeps the face fills the box
-drew, `none` as transparent. Barcode and QR colours are the file's hex, in
-lower case (M20); v5 validation refuses any other colour there, so
-`colour.unparsed` cannot occur for them.
+permille). A gradient or pattern that never painted, on a shape that is not
+filled or a gradient beside the pattern that fills the shape, is dropped
+with `paint.unused_dropped`, which E1-15 proposes for row M11; settings no
+paint has (a gradient of fewer than two stops, a radial gradient's angle, an
+unfilled shape's `fillColor`) are dropped without one. A stroke keeps the
+editor's dash, cap and join, but a native rectangle's join is `miter`: the
+SDK outlines it as a band with square outer corners (`rect`,
+`render.rs:1370-1385`), so it prints the same. A native ellipse or triangle
+keeps the editor's join, which the SDK's outline did not follow either. A 3D
+box keeps the face fills the box drew, `none` as transparent, and a solid
+stroke, as the drawing stroked its faces without a dash
+(`thermal-svg.ts:51-55`); missing entries are unfilled faces. Barcode and QR
+colours are the file's hex, in lower case (M20); v5 validation refuses any
+other colour there, so `colour.unparsed` cannot occur for them.
 
 An image's crop is in permille of the source image, as the editor shows it
 (Q4); v5 printed it as pixels (`crop_source`, `render.rs:1278-1294`). When the
@@ -311,12 +321,19 @@ E1-17 keeps in the output profile: an image's own dither is kept as
 Resources are keyed by the SHA-256 of their bytes (W6), with the media type,
 length, name and origin the editor kept and the data as standard base64
 (M17). They are the file's resources the editor holds (not the drawings it
-printed shapes with, which are native again) and its state's fonts, from the
-bytes the state holds, which the editor prints with. Resources with the same
-bytes are one, with the name and origin of the first and
-`resource.merged`. An origin whose source v6 does not know, or whose key is
-longer than 512 characters, is dropped with `resource.origin_dropped`; a
-name is cut to 256 characters.
+printed shapes with, which are native again) and its state's fonts. A font
+of the state is the bytes the state holds, which the editor printed and
+saved (`sdk-document.ts:215` and `:597-599`), decoded as the SDK decodes a
+resource, or the file's bytes for that id when the state's do not decode;
+E1-16 names the font by the same hash. Its media type is the state's, or
+the file's when v6 cannot hold the state's. Resources with the same bytes
+are one, with the name and origin of the first and `resource.merged`. An
+origin key loses its account part first, as the editor saves it
+(`portableOrigin`, `core/resources.ts:13-20`); an origin whose source v6
+does not know, or whose key is still longer than 512 characters, is dropped
+with `resource.origin_dropped`. A name longer than 256 characters is cut to
+its first 256 code points with `resource.name_cut`, which E1-15 proposes for
+row M17.
 
 A v6 resource has no id, so no resource id needs replacing (M18); extension
 keys pass the same `namespace:name` pattern in v5 validation. Other programs'
@@ -450,11 +467,12 @@ spacing, alignment and line height (40 frames, 16 runs).
   > gets the font bitmap-8x8, the face it prints in, which the editor will
   > show too.
 
-  A font resource is a font whose `source.resource` is the SHA-256 the v5
-  file gives it, the key E1-15 writes `resources` by; a face only the editor
-  state's `fonts` holds, which the editor prints from the state's own bytes,
-  is named by the SHA-256 of those bytes, whatever the state's `sha256`
-  says. Its id is the
+  A font resource is a font whose `source.resource` is the SHA-256 of the
+  bytes the editor state's `fonts` holds for it, which the editor printed and
+  saved (`sdk-document.ts:215` and `:597-599`), whatever the state's `sha256`
+  or the file says; when the state has no bytes that decode, it is the
+  SHA-256 the v5 file gives it. E1-15 writes `resources` with the same
+  bytes. Its id is the
   resource's id (or one made as for ids outside the v6 pattern). Its family,
   weight and style are those of the editor state's `fonts` entry, or else
   those the font file gives: the `name` table's typographic family or
@@ -590,8 +608,10 @@ notices about the same place in the order the converter made them. A file
 with nothing to report has `{"notices": []}`. `NoticeCode` lists the 18 codes
 of Appendix C, each with its row, `editor_state.ignored` (H7) among them,
 `editor_state.field_invalid`, which E1-13 proposes as row H8,
-`qr.quiet_zone_clamped`, which E1-14 proposes for row M15, and
-`data.label_cut` and `data.label_dropped`, which E1-17 adds to row D1.
+`qr.quiet_zone_clamped`, which E1-14 proposes for row M15,
+`data.label_cut` and `data.label_dropped`, which E1-17 adds to row D1, and
+`paint.unused_dropped` and `resource.name_cut`, which E1-15 adds to rows M11
+and M17.
 
 A message may quote a short value that the conversion changed or refused,
 such as an id or a time that does not fit v6, written as a JSON string and
