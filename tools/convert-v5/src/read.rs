@@ -65,6 +65,10 @@ pub enum Refusal {
     /// The file has no valid time for these fields (row H3), and no
     /// `--converted-at` was given.
     NeedsConvertedAt(Vec<&'static str>),
+    /// The file holds a value that v6 cannot hold and that the converter
+    /// cannot change without changing what prints, such as a barcode whose
+    /// data is longer than v6 allows, with what and why.
+    NotRepresentable(String),
 }
 
 impl fmt::Display for Refusal {
@@ -102,6 +106,10 @@ impl fmt::Display for Refusal {
                 "the file has no RFC 3339 {} in its editor state, so the time must come from \
                  --converted-at, which was not given",
                 fields.join(" and ")
+            ),
+            Self::NotRepresentable(reason) => write!(
+                f,
+                "the file cannot be converted without changing what it prints: {reason}"
             ),
         }
     }
