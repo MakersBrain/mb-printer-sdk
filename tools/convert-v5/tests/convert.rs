@@ -248,7 +248,9 @@ fn an_editor_state_with_id_and_times_keeps_them() {
     );
     assert_eq!(document["createdAt"], json!("2026-12-21T09:00:00.000Z"));
     assert_eq!(document["modifiedAt"], json!("2026-12-21T10:30:00.000Z"));
-    assert!(conversion.report.is_empty());
+    // Nothing about the header; the text path the file names on a rectangle
+    // is E1-16's (tests/text.rs).
+    assert_eq!(codes(&conversion), [NoticeCode::TextPathDropped]);
     // --converted-at changes nothing when the file has its times.
     let with = converted(&corpus_file("text"), &at(CONVERTED_AT));
     assert_eq!(with.document_json(), conversion.document_json());
@@ -264,16 +266,24 @@ fn an_editor_id_outside_the_v6_pattern_is_derived() {
         assert_eq!(document["id"], json!(format!("v5-{}", &digest[..32])));
         // A number is no id at all, as the editor reads it, and E1-13
         // reports the field it ignores.
+        // The text path on a rectangle is E1-16's (tests/text.rs).
         let expected: &[NoticeCode] = if bad.is_string() {
-            &[NoticeCode::DocumentIdDerived]
+            &[NoticeCode::DocumentIdDerived, NoticeCode::TextPathDropped]
         } else {
             &[
                 NoticeCode::EditorStateFieldInvalid,
                 NoticeCode::DocumentIdDerived,
+                NoticeCode::TextPathDropped,
             ]
         };
         assert_eq!(codes(&conversion), expected);
-        let message = &conversion.report.notices.last().unwrap().message;
+        let message = &conversion
+            .report
+            .notices
+            .iter()
+            .find(|notice| notice.code == NoticeCode::DocumentIdDerived)
+            .unwrap()
+            .message;
         match bad.as_str() {
             Some(id) => assert!(
                 message.starts_with(&format!("The editor id {} does not match", json!(id))),
@@ -301,7 +311,10 @@ fn only_the_times_that_are_not_rfc_3339_are_assumed() {
     let document = serde_json::to_value(&conversion.document).unwrap();
     assert_eq!(document["createdAt"], json!("2026-12-21T09:00:00.000Z"));
     assert_eq!(document["modifiedAt"], json!("2026-12-22T08:00:00+01:00"));
-    assert_eq!(codes(&conversion), [NoticeCode::DocumentTimeAssumed]);
+    assert_eq!(
+        codes(&conversion),
+        [NoticeCode::DocumentTimeAssumed, NoticeCode::TextPathDropped]
+    );
     assert_eq!(
         conversion.report.notices[0].message,
         "The editor modifiedAt \"2026-12-21 10:30\" is not an RFC 3339 date-time; modifiedAt \
@@ -368,7 +381,13 @@ fn a_long_name_is_cut_to_256_characters() {
             document["title"].as_str().unwrap().chars().count(),
             256.min(name.chars().count())
         );
-        assert_eq!(!conversion.report.is_empty(), cut);
+        // The text path on a rectangle is E1-16's (tests/text.rs).
+        let header = conversion
+            .report
+            .notices
+            .iter()
+            .any(|notice| notice.page.is_none());
+        assert_eq!(header, cut);
         assert_valid_but_unmapped(&conversion.document_json(), &input);
     }
 }
@@ -378,9 +397,12 @@ fn the_header_is_format_version_6_without_display() {
     let conversion = converted(&corpus_file("product-label"), &at(CONVERTED_AT));
     let bytes = conversion.document_json();
     let mut value: Value = serde_json::from_slice(&bytes).unwrap();
-    // The page is E1-14's (tests/pages.rs).
+    // The page is E1-14's (tests/pages.rs), the stories and fonts E1-16's
+    // (tests/text.rs).
     assert_eq!(value["pages"].as_array().unwrap().len(), 1);
-    value.as_object_mut().unwrap().remove("pages");
+    for key in ["pages", "stories", "fonts"] {
+        value.as_object_mut().unwrap().remove(key);
+    }
     let text = String::from_utf8(convert_v5::canonical::write(&value)).unwrap();
     // Exactly the header, in the canonical form; the title stays UTF-8.
     let id = serde_json::to_value(&conversion.document).unwrap()["id"].clone();
@@ -418,7 +440,7 @@ fn the_report_is_written_in_the_canonical_form() {
                         2026-12-21T12:00:00Z."
         })
     );
-    let empty = converted(&corpus_file("text"), &Options::default());
+    let empty = converted(&corpus_file("elements"), &Options::default());
     assert_eq!(empty.report_json(), b"{\n  \"notices\": []\n}\n");
 }
 
@@ -429,7 +451,7 @@ fn the_report_is_written_in_the_canonical_form() {
 fn expected_corpus(name: &str) -> (bool, Vec<NoticeCode>) {
     use NoticeCode::{
         ConstraintDropped, DocumentIdDerived, DocumentTimeAssumed, DocumentTitleCut,
-        ElementNameCut, GroupEmptyDropped, IdReplaced, ViewDropped,
+        ElementNameCut, FontBitmap, GroupEmptyDropped, IdReplaced, TextPathDropped, ViewDropped,
     };
     match name {
         // The two files without editor state.
@@ -447,6 +469,12 @@ fn expected_corpus(name: &str) -> (bool, Vec<NoticeCode>) {
             (false, codes)
         }
         "groups" => (false, vec![GroupEmptyDropped]),
+        // The two Sheets templates: text the editor showed in DejaVu Sans
+        // prints in the bitmap face (T4), on three and four elements.
+        "atelier-products" => (false, vec![FontBitmap; 3]),
+        "example-label" => (false, vec![FontBitmap; 4]),
+        // The text path on a rectangle (T8).
+        "text" => (false, vec![TextPathDropped]),
         "media-rectangle" => (false, vec![ViewDropped]),
         _ => (false, vec![]),
     }

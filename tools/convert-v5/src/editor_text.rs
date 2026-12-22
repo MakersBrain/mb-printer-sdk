@@ -91,8 +91,9 @@ fn text_font_id(
         .map(|font| font.id.clone())
 }
 
-/// The element's own face.
-fn own_font(fonts: &[FontResource], element: &TextElement) -> Option<String> {
+/// The element's own face: the font resource the editor prints the element
+/// in (`textFontId`), `None` for the SDK's built-in face.
+pub(crate) fn own_font(fonts: &[FontResource], element: &TextElement) -> Option<String> {
     text_font_id(
         fonts,
         &element.font_family,
@@ -102,8 +103,12 @@ fn own_font(fonts: &[FontResource], element: &TextElement) -> Option<String> {
     )
 }
 
-/// The face a run prints in: `runFontId`.
-fn run_font_id(fonts: &[FontResource], element: &TextElement, run: &TextRun) -> Option<String> {
+/// The face a run prints in: `runFontId`, `None` for the SDK's built-in face.
+pub(crate) fn run_font_id(
+    fonts: &[FontResource],
+    element: &TextElement,
+    run: &TextRun,
+) -> Option<String> {
     match &run.font_family {
         None => {
             let style = run

@@ -140,8 +140,6 @@ fn expected_unmapped(document: &serde_json::Value) -> Vec<(ErrorCode, String)> {
         for (e, element) in page["elements"].as_array().unwrap().iter().enumerate() {
             let at = format!("/pages/{p}/elements/{e}");
             match element["type"].as_str().unwrap() {
-                // E1-16 creates the story each frame shows.
-                "text" => expected.push((ErrorCode::Reference, format!("{at}/story"))),
                 // E1-15 writes the resources.
                 "image" | "svg" => expected.push((ErrorCode::Reference, format!("{at}/resource"))),
                 // E1-15 maps the line's stroke paint.
@@ -151,6 +149,13 @@ fn expected_unmapped(document: &serde_json::Value) -> Vec<(ErrorCode, String)> {
                 )),
                 _ => {}
             }
+        }
+    }
+    // E1-15 writes the resources of embedded fonts too.
+    let fonts = document["fonts"].as_array().into_iter().flatten();
+    for (f, font) in fonts.enumerate() {
+        if font["source"].get("resource").is_some() {
+            expected.push((ErrorCode::Reference, format!("/fonts/{f}/source/resource")));
         }
     }
     expected.sort();
@@ -163,15 +168,15 @@ fn expected_unmapped(document: &serde_json::Value) -> Vec<(ErrorCode, String)> {
 /// The document fails the schema only for its missing output profile (E1-17).
 /// With a placeholder profile, it fails the rules only for the references the
 /// later stories resolve (see [`expected_unmapped`]). With placeholders for
-/// those too (test data, never converter output: a story and the bitmap face
-/// for each frame, the v5 file's own resource for each hash, a swatch for
+/// those too (test data, never converter output: the v5 file's own resource
+/// for each hash an image, an SVG or a font names, a swatch for
 /// `UNMAPPED_PAINT`), it passes the whole validation. `input` is the v5 file,
 /// whose resources the placeholders use.
 pub fn assert_valid_but_unmapped(bytes: &[u8], input: &[u8]) {
     use serde_json::{Value, json};
     assert_eq!(
         convert_v5::UNMAPPED.len(),
-        3,
+        2,
         "update this check as stories map areas"
     );
     let limits = DocumentLimits::default();
@@ -212,23 +217,15 @@ pub fn assert_valid_but_unmapped(bytes: &[u8], input: &[u8]) {
     }
 
     let source: Value = serde_json::from_slice(input).unwrap();
-    let mut stories = Vec::new();
-    let fonts = vec![json!({
-        "id": "placeholder-font",
-        "family": "Placeholder",
-        "weight": 400,
-        "style": "normal",
-        "source": {"builtin": "bitmap-8x8"}
-    })];
     let mut hashes = std::collections::BTreeSet::new();
+    for font in value["fonts"].as_array().into_iter().flatten() {
+        if let Some(hash) = font["source"].get("resource") {
+            hashes.insert(hash.as_str().unwrap().to_owned());
+        }
+    }
     let mut swatch = false;
     for element in value["pages"][0]["elements"].as_array().unwrap() {
         match element["type"].as_str().unwrap() {
-            "text" => stories.push(json!({
-                "id": element["story"],
-                "defaults": {"font": "placeholder-font", "size": 1000},
-                "text": ""
-            })),
             "image" | "svg" => {
                 hashes.insert(element["resource"].as_str().unwrap().to_owned());
             }
@@ -254,8 +251,6 @@ pub fn assert_valid_but_unmapped(bytes: &[u8], input: &[u8]) {
             })
         })
         .collect();
-    value["stories"] = Value::Array(stories);
-    value["fonts"] = Value::Array(fonts);
     value["resources"] = Value::Array(resources);
     if swatch {
         value["swatches"] = json!([{
