@@ -49,6 +49,19 @@ pub(crate) fn from_mm(value: f64) -> f64 {
     value / 1000.0
 }
 
+/// `ToUint32`, as `value >>> 0` applies it: the integer part, wrapped modulo
+/// 2^32; 0 for NaN and the infinities.
+pub(crate) fn to_uint32(value: f64) -> u32 {
+    if !value.is_finite() {
+        return 0;
+    }
+    let wrapped = value.trunc().rem_euclid(4_294_967_296.0);
+    // `rem_euclid` leaves a whole number in [0, 2^32).
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let wrapped = wrapped as u32;
+    wrapped
+}
+
 /// `Number.isSafeInteger`.
 pub(crate) fn is_safe_integer(value: f64) -> bool {
     value.is_finite() && value.fract() == 0.0 && value.abs() <= 9_007_199_254_740_991.0
@@ -277,8 +290,25 @@ pub(crate) fn from_sdk_colour(value: Option<&str>) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{from_sdk_colour, mm, parse_float, round, sdk_colour, string};
+    use super::{from_sdk_colour, mm, parse_float, round, sdk_colour, string, to_uint32};
     use crate::json::parse;
+
+    #[test]
+    fn to_uint32_is_unsigned_shift_by_zero() {
+        // What `value >>> 0` gives in JavaScript.
+        for (value, expected) in [
+            (7.6, 7),
+            (-1.0, 4_294_967_295),
+            (-7.6, 4_294_967_289),
+            (4_294_967_296.0, 0),
+            (4_294_967_297.5, 1),
+            (-0.0, 0),
+            (f64::NAN, 0),
+            (f64::INFINITY, 0),
+        ] {
+            assert_eq!(to_uint32(value), expected, "{value}");
+        }
+    }
 
     #[test]
     fn rounds_as_math_round() {

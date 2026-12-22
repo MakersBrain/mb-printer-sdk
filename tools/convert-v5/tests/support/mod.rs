@@ -149,10 +149,6 @@ fn expected_unmapped(document: &serde_json::Value) -> Vec<(ErrorCode, String)> {
                     ErrorCode::Reference,
                     format!("{at}/stroke/paint/color/swatch"),
                 )),
-                // E1-16 turns the font resource into a font.
-                "path" if element["outlinedText"]["font"].is_string() => {
-                    expected.push((ErrorCode::Reference, format!("{at}/outlinedText/font")));
-                }
                 _ => {}
             }
         }
@@ -169,8 +165,8 @@ fn expected_unmapped(document: &serde_json::Value) -> Vec<(ErrorCode, String)> {
 /// later stories resolve (see [`expected_unmapped`]). With placeholders for
 /// those too (test data, never converter output: a story and the bitmap face
 /// for each frame, the v5 file's own resource for each hash, a swatch for
-/// `UNMAPPED_PAINT` and a font for each outlined text), it passes the whole
-/// validation. `input` is the v5 file, whose resources the placeholders use.
+/// `UNMAPPED_PAINT`), it passes the whole validation. `input` is the v5 file,
+/// whose resources the placeholders use.
 pub fn assert_valid_but_unmapped(bytes: &[u8], input: &[u8]) {
     use serde_json::{Value, json};
     assert_eq!(
@@ -217,7 +213,7 @@ pub fn assert_valid_but_unmapped(bytes: &[u8], input: &[u8]) {
 
     let source: Value = serde_json::from_slice(input).unwrap();
     let mut stories = Vec::new();
-    let mut fonts = vec![json!({
+    let fonts = vec![json!({
         "id": "placeholder-font",
         "family": "Placeholder",
         "weight": 400,
@@ -237,17 +233,6 @@ pub fn assert_valid_but_unmapped(bytes: &[u8], input: &[u8]) {
                 hashes.insert(element["resource"].as_str().unwrap().to_owned());
             }
             "line" => swatch = true,
-            "path" => {
-                if let Some(font) = element["outlinedText"]["font"].as_str() {
-                    fonts.push(json!({
-                        "id": font,
-                        "family": "Placeholder",
-                        "weight": 400,
-                        "style": "normal",
-                        "source": {"builtin": "bitmap-8x8"}
-                    }));
-                }
-            }
             _ => {}
         }
     }

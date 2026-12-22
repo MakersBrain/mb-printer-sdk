@@ -580,13 +580,57 @@ fn a_zone_the_page_does_not_have_is_dropped() {
     let conversion = converted(&input);
     let document = output(&conversion);
     assert!(element(&document, "zone-own").get("constraints").is_none());
+    // The editor stops at the first zone named, `nowhere`, and places
+    // zone-own on the page at (32, 32) mm (`effectiveElementZone`, and the
+    // SDK's `effective_zone`). In v6 it takes the group's zone `left`, at
+    // (0, 30) mm (S8), so its position moves into that zone to stay there.
+    assert_eq!(
+        element(&document, "zone-own")["transform"],
+        json!({"x": 32000, "y": 2000, "width": 20000, "height": 4000, "rotation": 0})
+    );
+    // The group's box: zone-inherits at (2, 62) to (22, 66) mm on the page
+    // and zone-own at (32, 32) to (52, 36), in the zone `left`.
+    assert_eq!(
+        element(&document, "zoned")["transform"],
+        json!({"x": 2000, "y": 2000, "width": 50000, "height": 34000, "rotation": 0})
+    );
     assert_eq!(
         notices(&conversion, NoticeCode::ConstraintDropped),
         [(
             Some(0),
             Some(18),
             "The element's zone constraint names \"nowhere\", which is not a zone of the page; \
-             it is dropped, and the editor placed the element as if it had no zone."
+             it is dropped, and the element now takes the zone \"left\" from its group, and \
+             its position is moved into that zone so that it stays where the editor placed \
+             it, relative to the page."
+        )]
+    );
+
+    // Without a zone to take from a group, the element stays as it is.
+    let input = edited("groups", |value| {
+        state(value)["elements"]["zoned"]["constraints"] =
+            json!([{"kind": "zone", "value": "nowhere"}]);
+    });
+    let conversion = converted(&input);
+    let document = output(&conversion);
+    assert!(element(&document, "zoned").get("constraints").is_none());
+    // zone-inherits now sits on the page in both, as does the group;
+    // zone-own keeps its zone `right`.
+    assert_eq!(
+        element(&document, "zone-inherits")["transform"],
+        json!({"x": 2000, "y": 32000, "width": 20000, "height": 4000, "rotation": 0})
+    );
+    assert_eq!(
+        element(&document, "zone-own")["constraints"],
+        json!({"zone": "right"})
+    );
+    assert_eq!(
+        notices(&conversion, NoticeCode::ConstraintDropped),
+        [(
+            Some(0),
+            Some(19),
+            "The element's zone constraint names \"nowhere\", which is not a zone of the page; \
+             it is dropped, and it stays where the editor placed it, relative to the page."
         )]
     );
 }
@@ -676,11 +720,8 @@ fn paths_keep_their_fill_rule_outlined_text_and_generator() {
     let (_, document) = corpus_document("shapes-drawn");
     let outlined = element(&document, "outlined-text");
     assert_eq!(outlined["fillRule"], json!("evenodd"));
-    // The font is the font resource's id until E1-16 makes it a font.
-    assert_eq!(
-        outlined["outlinedText"],
-        json!({"text": "A", "font": "font-demo"})
-    );
+    // The font is E1-16's, from the font resource the placement records.
+    assert_eq!(outlined["outlinedText"], json!({"text": "A"}));
     assert_eq!(element(&document, "nonzero")["fillRule"], json!("nonzero"));
     let generators = [
         (
@@ -718,7 +759,9 @@ fn paths_keep_their_fill_rule_outlined_text_and_generator() {
 }
 
 #[test]
-fn shape_values_are_rounded_half_away_from_zero_and_clamped_to_the_schema() {
+fn generator_values_are_rounded_half_away_from_zero_and_clamped_to_the_schema() {
+    // A generator's drawing is its commands (W5), which are kept: its
+    // values only need to be ones v6 holds.
     let input = edited("shapes-drawn", |value| {
         let elements = &mut state(value)["elements"];
         let pen = &mut elements["dip-pen"]["fallback"]["generator"];
@@ -731,11 +774,6 @@ fn shape_values_are_rounded_half_away_from_zero_and_clamped_to_the_schema() {
         let box3d = &mut elements["box3d-two"]["fallback"]["generator"];
         box3d["vanishingX"] = json!(-1.5);
         box3d["depth"] = json!(0.01);
-        let star = &mut elements["star"]["fallback"];
-        star["sides"] = json!(100);
-        star["innerRadius"] = json!(1.5);
-        star["randomSeed"] = json!(-1);
-        elements["grid"]["fallback"]["sides"] = json!(2.5);
         elements["rounded"]["fallback"]["cornerRadius"] = json!(-1);
     });
     let conversion = converted(&input);
@@ -758,13 +796,6 @@ fn shape_values_are_rounded_half_away_from_zero_and_clamped_to_the_schema() {
         element(&document, "box3d-two")["generator"]["depth"],
         json!(50)
     );
-    let star = element(&document, "star");
-    assert_eq!(
-        [&star["points"], &star["innerRadius"], &star["randomSeed"]],
-        [&json!(64), &json!(1000), &json!(0)]
-    );
-    // 2.5 sides round to 3, in range: rounding is not clamping.
-    assert_eq!(element(&document, "grid")["sides"], json!(3));
     assert_eq!(element(&document, "rounded")["cornerRadius"], json!(0));
 
     let clamped = notices(&conversion, NoticeCode::GeneratorClamped);
@@ -774,12 +805,6 @@ fn shape_values_are_rounded_half_away_from_zero_and_clamped_to_the_schema() {
         [
             "The rectangle's cornerRadius, -1 in the editor, is -1000 in v6 units, outside the \
              v6 range 0 to 100000000; it is clamped to 0.",
-            "The star's points (sides), 100 in the editor, is 100 in v6 units, outside the v6 \
-             range 3 to 64; it is clamped to 64.",
-            "The star's innerRadius, 1.5 in the editor, is 1500 in v6 units, outside the v6 \
-             range 0 to 1000; it is clamped to 1000.",
-            "The star's randomSeed, -1 in the editor, is -1 in v6 units, outside the v6 range \
-             0 to 4294967295; it is clamped to 0.",
             "The spiral generator's turns, 2000 in the editor, is 2000000 in v6 units, outside \
              the v6 range 1 to 1000000; it is clamped to 1000000.",
             "The box3d generator's vanishingX, -1.5 in the editor, is -1500 in v6 units, \
@@ -802,6 +827,97 @@ fn shape_values_are_rounded_half_away_from_zero_and_clamped_to_the_schema() {
 }
 
 #[test]
+fn a_large_corner_radius_is_kept() {
+    // The editor draws at most half the shorter side; the value stays, as
+    // v6 holds it and draws it the same way.
+    let input = edited("shapes-drawn", |value| {
+        state(value)["elements"]["rounded"]["fallback"]["cornerRadius"] = json!(500);
+    });
+    let conversion = converted(&input);
+    let document = output(&conversion);
+    assert_eq!(
+        element(&document, "rounded")["cornerRadius"],
+        json!(500_000)
+    );
+    assert!(notices(&conversion, NoticeCode::GeneratorClamped).is_empty());
+}
+
+#[test]
+fn polygon_and_star_values_are_clamped_to_what_the_editor_draws() {
+    // shapeVertices (shape-geometry.ts:7-22), which the canvas and thermal
+    // printing both use, draws 3 to 24 sides, rounded and randomAmount at
+    // most 0.45, a star's innerRadius from 0.1 to 0.9, and the seed
+    // `(randomSeed ?? 1) >>> 0`.
+    let input = edited("shapes-drawn", |value| {
+        let elements = &mut state(value)["elements"];
+        let grid = &mut elements["grid"]["fallback"];
+        grid["sides"] = json!(30);
+        grid["rounded"] = json!(0.6);
+        grid["randomAmount"] = json!(0.7);
+        let star = &mut elements["star"]["fallback"];
+        star["innerRadius"] = json!(0.95);
+        star["randomSeed"] = json!(7.6);
+        star["sides"] = json!(2.4);
+    });
+    let conversion = converted(&input);
+    let document = output(&conversion);
+    let grid = element(&document, "grid");
+    assert_eq!(
+        [&grid["sides"], &grid["rounded"], &grid["randomAmount"]],
+        [&json!(24), &json!(450), &json!(450)]
+    );
+    let star = element(&document, "star");
+    assert_eq!(
+        [&star["points"], &star["innerRadius"], &star["randomSeed"]],
+        [&json!(3), &json!(900), &json!(7)]
+    );
+    let messages: Vec<&str> = notices(&conversion, NoticeCode::GeneratorClamped)
+        .iter()
+        .map(|(_, _, message)| *message)
+        .collect();
+    assert_eq!(
+        messages,
+        [
+            "The polygon's sides, 30 in the editor, is 30 in v6 units, outside the range the \
+             editor draws and prints, 3 to 24; it is clamped to 24, as the editor drew it.",
+            "The polygon's rounded, 0.6 in the editor, is 600 in v6 units, outside the range \
+             the editor draws and prints, 0 to 450; it is clamped to 450, as the editor drew it.",
+            "The polygon's randomAmount, 0.7 in the editor, is 700 in v6 units, outside the \
+             range the editor draws and prints, 0 to 450; it is clamped to 450, as the editor \
+             drew it.",
+            "The star's points (sides), 2.4 in the editor, is 2 in v6 units, outside the range \
+             the editor draws and prints, 3 to 24; it is clamped to 3, as the editor drew it.",
+            "The star's innerRadius, 0.95 in the editor, is 950 in v6 units, outside the range \
+             the editor draws and prints, 100 to 900; it is clamped to 900, as the editor drew \
+             it.",
+            "The star's randomSeed, 7.6 in the editor, is drawn with the seed 7, its ToUint32 \
+             value; it is written as 7.",
+        ]
+    );
+
+    // A negative seed wraps as `>>> 0` does.
+    let input = edited("shapes-drawn", |value| {
+        state(value)["elements"]["star"]["fallback"]["randomSeed"] = json!(-1);
+    });
+    let conversion = converted(&input);
+    let document = output(&conversion);
+    assert_eq!(
+        element(&document, "star")["randomSeed"],
+        json!(4_294_967_295_u32)
+    );
+    assert_eq!(
+        notices(&conversion, NoticeCode::GeneratorClamped)
+            .iter()
+            .map(|(_, _, message)| *message)
+            .collect::<Vec<_>>(),
+        [
+            "The star's randomSeed, -1 in the editor, is drawn with the seed 4294967295, its \
+          ToUint32 value; it is written as 4294967295."
+        ]
+    );
+}
+
+#[test]
 fn missing_shape_values_are_the_ones_the_editor_draws_with() {
     let input = edited("shapes-drawn", |value| {
         let elements = &mut state(value)["elements"];
@@ -815,10 +931,24 @@ fn missing_shape_values_are_the_ones_the_editor_draws_with() {
     let conversion = converted(&input);
     let document = output(&conversion);
     assert_eq!(element(&document, "grid")["sides"], json!(6));
-    assert!(element(&document, "grid").get("randomSeed").is_none());
+    // v6 has no default seed: the editor's, 1, is written.
+    assert_eq!(element(&document, "grid")["randomSeed"], json!(1));
     assert_eq!(element(&document, "star")["points"], json!(5));
     assert_eq!(element(&document, "star")["innerRadius"], json!(450));
     assert!(notices(&conversion, NoticeCode::GeneratorClamped).is_empty());
+}
+
+#[test]
+fn a_path_without_commands_is_refused() {
+    let input = edited("shapes-drawn", |value| {
+        state(value)["elements"]["nonzero"]["fallback"]["commands"] = json!([]);
+    });
+    assert_eq!(
+        convert(&input, &options()).unwrap_err(),
+        Refusal::NotRepresentable(
+            "the path \"nonzero\" has no commands, and a v6 path has at least one".into()
+        )
+    );
 }
 
 // M14 and M15: barcodes and QR codes.
@@ -879,12 +1009,49 @@ fn qr_codes_have_data_error_correction_quiet_zone_and_fit() {
         qr("qr-h-fitted"),
         (url("h"), json!("H"), json!(2), json!(true))
     );
-    // The SDK prints a quiet zone above 16 as 16 (render.rs:1985).
+    assert!(
+        notices(
+            &converted(&corpus_file("elements")),
+            NoticeCode::QrQuietZoneClamped
+        )
+        .is_empty()
+    );
+    // v6 holds at most 16. The SDK prints an unfitted code's quiet zone
+    // above 16 as 16 (render.rs:1985); the editor prints a fitted code
+    // itself, with the whole quiet zone (thermal-qr.ts:17).
     let input = edited("elements", |value| {
         v5_element(value, "qr-l")["quietZone"] = json!(40);
+        v5_element(value, "qr-q-fitted")["quietZone"] = json!(17);
     });
-    let document = output(&converted(&input));
+    let conversion = converted(&input);
+    let document = output(&conversion);
     assert_eq!(element(&document, "qr-l")["quietZone"], json!(16));
+    assert_eq!(element(&document, "qr-q-fitted")["quietZone"], json!(16));
+    let v5: Value = serde_json::from_slice(&input).unwrap();
+    let index = |id: &str| {
+        v5["elements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .position(|element| element["id"] == json!(id))
+    };
+    assert_eq!(
+        notices(&conversion, NoticeCode::QrQuietZoneClamped),
+        [
+            (
+                Some(0),
+                index("qr-l"),
+                "The QR code's quiet zone is 40 modules, more than the 16 v6 holds; it is 16, \
+                 which is what the SDK printed for it."
+            ),
+            (
+                Some(0),
+                index("qr-q-fitted"),
+                "The QR code's quiet zone is 17 modules, more than the 16 v6 holds; it is 16, so \
+                 the fitted code prints larger in its box than the editor printed it."
+            )
+        ]
+    );
 }
 
 #[test]

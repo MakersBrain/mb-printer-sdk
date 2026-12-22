@@ -17,24 +17,38 @@
 //!   or whose children are all dropped groups, is dropped
 //!   (`group.empty_dropped`). Group boxes are recomputed from the children as
 //!   `fitGroupsToChildren` does (`commands.ts:73-93`): v5 writes them at 0, 0
-//!   (`sdk-document.ts:90`). A group's own visibility, locking, opacity and
-//!   zone are copied as they are; S8 says in the schema that they apply to
-//!   its children, so nothing is pushed down.
+//!   (`sdk-document.ts:90`). The editor counts a child group without
+//!   children as a box of 0 by 0 at its stale position; such a group is
+//!   dropped here, and does not count. A group's own visibility, locking,
+//!   opacity and zone are copied as they are; S8 says in the schema that
+//!   they apply to its children, so nothing is pushed down.
 //! - Names come from the editor state, cut to 256 characters
 //!   (`element.name_cut`), and are left out for an element the editor state
-//!   has no entry for (the editor shows the type then, which the file does
-//!   not hold). Visibility and locking are the element's own values.
+//!   has no entry for: the editor shows its v5 type then
+//!   (`sdk-document.ts:444`), a default, not a name anyone gave it.
+//!   Visibility and locking are the element's own values.
 //! - Constraints: `aspect` becomes `preserveAspect`, the first `zone` the
 //!   zone; `min-size` and `inside-media` are dropped (W8), and so is a zone
-//!   the page does not have, which the editor places as if it had none
-//!   (`constraint.dropped`).
-//! - Shape fields in their v6 units, each rounded half away from zero, and a
-//!   value outside the schema's range clamped (`generator.clamped`, the code
-//!   of row M13, which also covers polygon, star and rectangle fields). A
-//!   polygon or star without `sides`, or a star without `innerRadius`, gets
-//!   the value the editor draws it with (`shape-geometry.ts:7-22`): 6 sides,
-//!   5 points, 0.45. A QR code's quiet zone above 16 is written as 16, the
-//!   quiet zone the SDK prints (`render.rs:1985`).
+//!   the page does not have (`constraint.dropped`). The editor places an
+//!   element with such a zone relative to the page, as it stops at the first
+//!   zone named (`zones.ts:16`); where v6 then gives the element a group's
+//!   zone (S8), its position is moved into that zone, so it stays in place.
+//! - Shape fields in their v6 units, each rounded half away from zero.
+//!   Polygon and star values are clamped to what the editor draws and
+//!   prints (`shapeVertices`, `shape-geometry.ts:7-22`): 3 to 24 sides,
+//!   `rounded` and `randomAmount` at most 0.45, a star's `innerRadius` 0.1
+//!   to 0.9, and the seed as `(randomSeed ?? 1) >>> 0`; without `sides` or
+//!   `innerRadius`, 6 sides, 5 points and 0.45. Generator values, whose
+//!   drawing is the path's commands (W5), and decorative lengths that the
+//!   drawing bounds anyway (a rectangle's `cornerRadius`, drawn at most half
+//!   the shorter side, and dip pen widths) are clamped to the schema's range.
+//!   Each clamp is reported with `generator.clamped`, the code of M13.
+//!   Positions, sizes and code data v6 cannot hold refuse the file instead
+//!   ([`Refusal::NotRepresentable`]), as does a path without commands.
+//! - A QR code's quiet zone above 16 is written as 16, the most v6 holds,
+//!   with `qr.quiet_zone_clamped`: the SDK printed an unfitted code with 16
+//!   (`render.rs:1985`), and the editor a fitted code with the whole quiet
+//!   zone (`thermal-qr.ts:17`), which then prints larger in its box.
 //!
 //! Ids that do not match the v6 pattern (row M18) are replaced here, for
 //! elements and zones, with every reference, because the generated types
@@ -53,8 +67,8 @@
 //! - A line's required `stroke` has the file's width, dash, cap and join,
 //!   and a paint that refers to the swatch [`UNMAPPED_PAINT`], which no
 //!   document has, until E1-15 maps the stroke (row M12).
-//! - A path made from text keeps `outlinedText.text`, and `font` names the
-//!   font resource's id, which E1-16 turns into a font.
+//! - A path made from text keeps `outlinedText.text`; its `font` is E1-16's,
+//!   from the font resource [`Placement`] records for the element.
 //! - Fills, strokes of other shapes, barcode and QR colours and a 3D box's
 //!   `faceFills` (rows M11, M12, M20) are left out for E1-15.
 
@@ -105,6 +119,10 @@ pub(crate) struct Placement {
     pub element_ids: BTreeMap<String, String>,
     /// The v6 id of each v5 zone id.
     pub zone_ids: BTreeMap<String, String>,
+    /// For each path made from text whose font resource the file names, by
+    /// the element's index in the v5 file: that resource's v5 id. E1-16
+    /// writes `outlinedText.font` from it.
+    pub outlined_fonts: BTreeMap<usize, String>,
 }
 
 /// Where one v5 element went.
@@ -250,6 +268,28 @@ impl Notices<'_> {
         }
         clamped
     }
+
+    /// A polygon or star value, already in its v6 unit, clamped to the range
+    /// the editor draws and prints (`shapeVertices`, `shape-geometry.ts:7-22`,
+    /// which the canvas and thermal printing both use), with a
+    /// `generator.clamped` notice when it is not inside.
+    fn drawn(&mut self, field: &str, editor: f64, value: f64, min: i64, max: i64) -> i64 {
+        let rounded = whole(value);
+        let clamped = rounded.clamp(min, max);
+        if clamped != rounded {
+            self.push(
+                NoticeCode::GeneratorClamped,
+                format!(
+                    "The {field}, {} in the editor, is {} in v6 units, outside the range the \
+                     editor draws and prints, {min} to {max}; it is clamped to {clamped}, as \
+                     the editor drew it.",
+                    ecmascript_number(editor),
+                    ecmascript_number(value),
+                ),
+            );
+        }
+        clamped
+    }
 }
 
 /// Maps the page and its elements of `source` into `document`, reporting to
@@ -385,7 +425,8 @@ pub(crate) fn map(
 
     // M7: groups without children left, then the group boxes.
     let kept = kept_elements(&view.elements, report);
-    let boxes = fitted_groups(&view.elements, zones, &kept);
+    let placing = Zoning::new(&view.elements, zones);
+    let boxes = fitted_groups(&view.elements, &placing.editor, &kept);
 
     // M6: paint order.
     let mut order: Vec<usize> = (0..view.elements.len())
@@ -413,6 +454,7 @@ pub(crate) fn map(
         named: &named,
         resources: &resources,
         kept: &kept,
+        inherited: &placing.inherited,
         index_of: view
             .elements
             .iter()
@@ -424,6 +466,19 @@ pub(crate) fn map(
         elements: vec![None; view.elements.len()],
         element_ids: element_ids.clone(),
         zone_ids: zone_ids.clone(),
+        outlined_fonts: view
+            .elements
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| kept[*index])
+            .filter_map(|(index, element)| match &element.kind {
+                ElementKind::Path(path) if path.source_text.is_some() => path
+                    .source_font_resource_id
+                    .clone()
+                    .map(|font| (index, font)),
+                _ => None,
+            })
+            .collect(),
     };
     let mut elements = Vec::with_capacity(order.len());
     for (position, index) in order.into_iter().enumerate() {
@@ -432,7 +487,15 @@ pub(crate) fn map(
             report,
             element: index,
         };
-        let transform = boxes.get(&index).copied().unwrap_or(element.transform);
+        let mut transform = boxes.get(&index).copied().unwrap_or(element.transform);
+        // Where the editor's zone and v6's differ (a zone the page does not
+        // have, dropped), the element keeps its place on the page.
+        let (ex, ey) = placing.editor[index];
+        let (vx, vy) = placing.v6[index];
+        if (ex, ey) != (vx, vy) {
+            transform.x += ex - vx;
+            transform.y += ey - vy;
+        }
         elements.push(context.element(element, &transform, &mut notices)?);
         placement.elements[index] = Some(Placed {
             page: 0,
@@ -509,14 +572,93 @@ fn kept_elements(elements: &[ViewElement], report: &mut Report) -> Vec<bool> {
     }
 }
 
+/// The zones that place each element, in the editor and in v6.
+struct Zoning {
+    /// The origin of the zone the editor places each element in
+    /// (`effectiveElementZone`, `zones.ts:16`, and the SDK's
+    /// `effective_zone`, `render.rs:484-503`): the first non-empty zone
+    /// constraint of the element and its groups, the page's origin when that
+    /// names a zone the page does not have.
+    editor: Vec<(f64, f64)>,
+    /// The origin of the zone v6 places it in: the first zone of the element
+    /// and its groups that is kept, as a zone the page does not have is
+    /// dropped (S8).
+    v6: Vec<(f64, f64)>,
+    /// The v6 id of the zone each element takes from its groups, if any.
+    inherited: Vec<Option<String>>,
+}
+
+impl Zoning {
+    fn new(elements: &[ViewElement], zones: &[Zone]) -> Self {
+        let index_of: BTreeMap<&str, usize> = elements
+            .iter()
+            .enumerate()
+            .map(|(index, element)| (element.id.as_str(), index))
+            .collect();
+        let origin = |id: &str| {
+            zones
+                .iter()
+                .find(|zone| zone.id == id)
+                .map(|zone| (zone.x, zone.y))
+        };
+        let mut editor = Vec::with_capacity(elements.len());
+        let mut v6 = Vec::with_capacity(elements.len());
+        let mut inherited = Vec::with_capacity(elements.len());
+        for index in 0..elements.len() {
+            let names: Vec<String> = ancestry(elements, &index_of, index)
+                .into_iter()
+                .map(|item| element_zone(&elements[item]))
+                .collect();
+            let first = names.iter().find(|zone| !zone.is_empty());
+            editor.push(first.and_then(|id| origin(id)).unwrap_or((0.0, 0.0)));
+            v6.push(names.iter().find_map(|id| origin(id)).unwrap_or((0.0, 0.0)));
+            inherited.push(names[1..].iter().find(|id| origin(id).is_some()).cloned());
+        }
+        Self {
+            editor,
+            v6,
+            inherited,
+        }
+    }
+}
+
+/// The element and its enclosing groups, as `elementAncestry` walks them.
+fn ancestry(
+    elements: &[ViewElement],
+    index_of: &BTreeMap<&str, usize>,
+    index: usize,
+) -> Vec<usize> {
+    let parent = |index: usize| {
+        elements[index]
+            .group_id
+            .as_deref()
+            .and_then(|id| index_of.get(id).copied())
+    };
+    let mut chain = vec![index];
+    let mut seen = BTreeSet::from([index]);
+    let mut current = parent(index);
+    while let Some(next) = current {
+        if !seen.insert(next) {
+            break;
+        }
+        chain.push(next);
+        current = parent(next);
+    }
+    chain
+}
+
 /// The boxes of the kept groups, recomputed from their kept children in
 /// millimetres as `fitGroupsToChildren` does (`commands.ts:60-94`): deepest
 /// groups first, each the union of its children's boxes on the page (the
-/// box plus the offset of the element's zone, or else its nearest enclosing
-/// group's), less the offset of the group's own zone. The rotation stays.
+/// box plus `offsets`, the origin of the zone the editor places it in), less
+/// the offset of the group's own zone. The rotation stays.
+///
+/// One difference: the editor counts a child group without children as a
+/// box of 0 by 0 at its stale position (0, 0 in a v5 file); such groups are
+/// dropped here (`group.empty_dropped`), so they do not count.
 fn fitted_groups(
     elements: &[ViewElement],
-    zones: &[Zone],
+    offsets: &[(f64, f64)],
     kept: &[bool],
 ) -> BTreeMap<usize, Transform> {
     let index_of: BTreeMap<&str, usize> = elements
@@ -524,46 +666,11 @@ fn fitted_groups(
         .enumerate()
         .map(|(index, element)| (element.id.as_str(), index))
         .collect();
-    let parent = |index: usize| {
-        elements[index]
-            .group_id
-            .as_deref()
-            .and_then(|id| index_of.get(id).copied())
-    };
-    // The element and its enclosing groups, as `elementAncestry` walks them.
-    let ancestry = |index: usize| {
-        let mut chain = vec![index];
-        let mut seen = BTreeSet::from([index]);
-        let mut current = parent(index);
-        while let Some(next) = current {
-            if !seen.insert(next) {
-                break;
-            }
-            chain.push(next);
-            current = parent(next);
-        }
-        chain
-    };
-    let zone_offset = |index: usize| {
-        // effectiveElementZone: the first non-empty `elementZone` of the
-        // element and its groups.
-        let id = ancestry(index)
-            .into_iter()
-            .map(|item| element_zone(&elements[item]))
-            .find(|zone| !zone.is_empty())
-            .unwrap_or_default();
-        zones
-            .iter()
-            .find(|zone| zone.id == id)
-            .map_or((0.0, 0.0), |zone| (zone.x, zone.y))
-    };
-    let offsets: Vec<(f64, f64)> = (0..elements.len()).map(zone_offset).collect();
-
     let mut groups: Vec<(usize, usize)> = elements
         .iter()
         .enumerate()
         .filter(|(index, element)| kept[*index] && matches!(element.kind, ElementKind::Group(_)))
-        .map(|(index, _)| (index, ancestry(index).len() - 1))
+        .map(|(index, _)| (index, ancestry(elements, &index_of, index).len() - 1))
         .collect();
     // Deepest first, document order within a depth (a stable sort).
     groups.sort_by_key(|(_, depth)| std::cmp::Reverse(*depth));
@@ -635,6 +742,7 @@ struct Context<'a> {
     named: &'a BTreeSet<&'a str>,
     resources: &'a BTreeMap<&'a str, &'a str>,
     kept: &'a [bool],
+    inherited: &'a [Option<String>],
     index_of: BTreeMap<&'a str, usize>,
 }
 
@@ -686,7 +794,13 @@ impl Context<'_> {
             .filter(|opacity| *opacity < 1.0)
             .map_or(1000, |opacity| whole(js::round(opacity.max(0.0) * 1000.0)));
         value.insert("opacity".into(), json!(opacity));
-        if let Some(constraints) = self.constraints(element.constraints.as_deref(), notices) {
+        let inherited = self
+            .index_of
+            .get(element.id.as_str())
+            .and_then(|index| self.inherited[*index].as_deref());
+        if let Some(constraints) =
+            self.constraints(element.constraints.as_deref(), inherited, notices)
+        {
             value.insert("constraints".into(), constraints);
         }
         self.kind(element, &mut value, notices)?;
@@ -697,6 +811,7 @@ impl Context<'_> {
     fn constraints(
         &self,
         constraints: Option<&[Constraint]>,
+        inherited: Option<&str>,
         notices: &mut Notices<'_>,
     ) -> Option<Value> {
         let constraints = constraints?;
@@ -742,12 +857,20 @@ impl Context<'_> {
             if self.zones.contains(zone.as_str()) {
                 value.insert("zone".into(), json!(self.zone_ids[&zone]));
             } else {
+                let placed = match inherited {
+                    None => "it stays where the editor placed it, relative to the page".to_owned(),
+                    Some(group) => format!(
+                        "the element now takes the zone {} from its group, and its position \
+                         is moved into that zone so that it stays where the editor placed it, \
+                         relative to the page",
+                        quoted(group)
+                    ),
+                };
                 notices.push(
                     NoticeCode::ConstraintDropped,
                     format!(
                         "The element's zone constraint names {}, which is not a zone of the \
-                         page; it is dropped, and the editor placed the element as if it had \
-                         no zone.",
+                         page; it is dropped, and {placed}.",
                         quoted(&zone)
                     ),
                 );
@@ -822,7 +945,7 @@ impl Context<'_> {
                 let sides = shape.sides.unwrap_or(6.0);
                 set(
                     "sides",
-                    json!(notices.bounded("polygon's sides", sides, scaled(sides, 1.0), 3, 64)),
+                    json!(notices.drawn("polygon's sides", sides, js::round(sides), 3, 24)),
                 );
                 randomness(shape, &mut set, notices, "polygon");
             }
@@ -831,29 +954,31 @@ impl Context<'_> {
                 let points = shape.sides.unwrap_or(5.0);
                 set(
                     "points",
-                    json!(notices.bounded(
-                        "star's points (sides)",
-                        points,
-                        scaled(points, 1.0),
-                        3,
-                        64
-                    )),
+                    json!(notices.drawn("star's points (sides)", points, js::round(points), 3, 24)),
                 );
                 let inner = shape.inner_radius.unwrap_or(0.45);
                 set(
                     "innerRadius",
-                    json!(notices.bounded(
+                    json!(notices.drawn(
                         "star's innerRadius",
                         inner,
                         scaled(inner, 1000.0),
-                        0,
-                        1000
+                        100,
+                        900
                     )),
                 );
                 randomness(shape, &mut set, notices, "star");
             }
             ElementKind::Path(path) => {
                 set("type", json!("path"));
+                if path.commands.is_empty() {
+                    // The editor never makes such a path, and v6 has no
+                    // path without commands.
+                    return Err(Refusal::NotRepresentable(format!(
+                        "the path {} has no commands, and a v6 path has at least one",
+                        quoted(&element.id)
+                    )));
+                }
                 path_fields(path, &mut set, notices);
             }
             ElementKind::Barcode(barcode) => {
@@ -883,10 +1008,32 @@ impl Context<'_> {
                         ErrorCorrection::H => "H",
                     }),
                 );
-                // Absent, mb-printer-core reads 4, v6's default; the SDK
-                // prints at most 16 (`render.rs:1985`).
-                set("quietZone", json!(qr.quiet_zone.unwrap_or(4).min(16)));
-                set("fitToBox", json!(qr.fit_to_box == Some(true)));
+                // Absent, mb-printer-core reads 4, v6's default. v6 holds at
+                // most 16 modules.
+                let fitted = qr.fit_to_box == Some(true);
+                let quiet = qr.quiet_zone.unwrap_or(4);
+                if quiet > 16 {
+                    notices.push(
+                        NoticeCode::QrQuietZoneClamped,
+                        if fitted {
+                            // The editor prints a fitted code itself, with
+                            // the whole quiet zone (`thermal-qr.ts:17`).
+                            format!(
+                                "The QR code's quiet zone is {quiet} modules, more than the 16 \
+                                 v6 holds; it is 16, so the fitted code prints larger in its \
+                                 box than the editor printed it."
+                            )
+                        } else {
+                            // The SDK prints at most 16 (`render.rs:1985`).
+                            format!(
+                                "The QR code's quiet zone is {quiet} modules, more than the 16 \
+                                 v6 holds; it is 16, which is what the SDK printed for it."
+                            )
+                        },
+                    );
+                }
+                set("quietZone", json!(quiet.min(16)));
+                set("fitToBox", json!(fitted));
             }
             ElementKind::Group(group) => {
                 set("type", json!("group"));
@@ -944,7 +1091,9 @@ fn unmapped_stroke(width: f64, shape: &Shape, notices: &mut Notices<'_>) -> Valu
     })
 }
 
-/// `rounded`, `randomAmount` and `randomSeed` of a polygon or star.
+/// `rounded`, `randomAmount` and `randomSeed` of a polygon or star, as the
+/// editor draws them: the fractions at most 0.45, and the seed as its
+/// `ToUint32` value, 1 when there is none (`(randomSeed ?? 1) >>> 0`).
 fn randomness(
     shape: &Shape,
     set: &mut impl FnMut(&str, Value),
@@ -954,37 +1103,39 @@ fn randomness(
     let rounded = shape.rounded.unwrap_or(0.0);
     set(
         "rounded",
-        json!(notices.bounded(
+        json!(notices.drawn(
             &format!("{kind}'s rounded"),
             rounded,
             scaled(rounded, 1000.0),
             0,
-            1000
+            450
         )),
     );
     let amount = shape.random_amount.unwrap_or(0.0);
     set(
         "randomAmount",
-        json!(notices.bounded(
+        json!(notices.drawn(
             &format!("{kind}'s randomAmount"),
             amount,
             scaled(amount, 1000.0),
             0,
-            1000
+            450
         )),
     );
-    if let Some(seed) = shape.random_seed {
-        set(
-            "randomSeed",
-            json!(notices.bounded(
-                &format!("{kind}'s randomSeed"),
-                seed,
-                scaled(seed, 1.0),
-                0,
-                i64::from(u32::MAX)
-            )),
+    // v6 has no default seed, so the editor's is written.
+    let seed = shape.random_seed.unwrap_or(1.0);
+    let drawn = js::to_uint32(seed);
+    if f64::from(drawn) != seed {
+        notices.push(
+            NoticeCode::GeneratorClamped,
+            format!(
+                "The {kind}'s randomSeed, {} in the editor, is drawn with the seed {drawn}, its \
+                 ToUint32 value; it is written as {drawn}.",
+                ecmascript_number(seed)
+            ),
         );
     }
+    set("randomSeed", json!(drawn));
 }
 
 /// M13 for a path: the commands unchanged (W5), the fill rule, the text it
@@ -1012,18 +1163,9 @@ fn path_fields(path: &PathElement, set: &mut impl FnMut(&str, Value), notices: &
             _ => "nonzero",
         }),
     );
+    // The font is E1-16's: `Placement::outlined_fonts` says which.
     if let Some(text) = &path.source_text {
-        let mut outlined = Map::new();
-        outlined.insert("text".into(), json!(text));
-        // E1-16 turns the font resource into a font with this id.
-        if let Some(font) = path
-            .source_font_resource_id
-            .as_deref()
-            .filter(|id| is_v6_id(id))
-        {
-            outlined.insert("font".into(), json!(font));
-        }
-        set("outlinedText", Value::Object(outlined));
+        set("outlinedText", json!({"text": text}));
     }
     if let Some(generator) = &path.generator {
         set("generator", generator_value(generator, notices));
@@ -1215,5 +1357,31 @@ mod tests {
         assert_eq!(map["ok"], "ok");
         assert_eq!(map["ok-2"], "ok-2");
         assert!(map["not ok"].starts_with("v5-"));
+    }
+
+    #[test]
+    fn the_placement_says_where_each_element_went_and_its_outlined_font() {
+        let bytes = include_bytes!("../fixtures/v5/shapes-drawn.mbs.json");
+        let source = crate::read::read(bytes).unwrap();
+        let mut report = crate::report::Report::default();
+        let mut document =
+            crate::header::map(&source, &crate::Options::default(), &mut report).unwrap();
+        let placement = super::map(&source, &mut document, &mut report).unwrap();
+        // Element 16, `outlined-text`, names the font resource `font-demo`;
+        // E1-16 makes `outlinedText.font` from it.
+        assert_eq!(
+            placement.outlined_fonts,
+            std::collections::BTreeMap::from([(16, "font-demo".to_owned())])
+        );
+        let placed = placement.elements[16].as_ref().unwrap();
+        assert_eq!((placed.page, placed.id.as_str()), (0, "outlined-text"));
+        let page = serde_json::to_value(&document.pages[0]).unwrap();
+        assert_eq!(page["elements"][placed.index]["id"], "outlined-text");
+        assert!(
+            page["elements"][placed.index]["outlinedText"]
+                .get("font")
+                .is_none()
+        );
+        assert!(placement.elements.iter().all(Option::is_some));
     }
 }
