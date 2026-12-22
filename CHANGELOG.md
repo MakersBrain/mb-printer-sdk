@@ -5,6 +5,27 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 
 ## Unreleased
 
+- The v5 to v6 converter in `tools/convert-v5` (unpublished) gives every
+  converted document its output profile and its data (story E1-17, rows O1 to
+  O6 and D1 to D4): one profile `thermal`, `kind: thermal`, mono, with the
+  file's DPI, its printable bounds when they differ from the page, the
+  continuous settings the editor prints with when the media are continuous,
+  registration marks as `generic`, no printer model or density, and as
+  `raster` the dither the editor prints with (`auto` and 128 for a file with
+  none). It is named `Thermal <width> × <height> mm, <dpi> dpi`, sizes written
+  as JavaScript writes the millimetres. `data` holds the editor's fields with
+  their labels, derived columns, quantity field, records and the record the
+  editor prints as `previewRecord`, the derived columns v5 flattened into the
+  fields and records taken out again. A field label longer than 256
+  characters is cut with the new notice `data.label_cut`, and a derived
+  column's own label, which v6 cannot hold, is dropped with the new notice
+  `data.label_dropped` (row D1). A DPI, continuous setting or other template
+  value v6 cannot hold refuses the file with `Refusal::NotRepresentable`. Converted documents now pass the schema and fail
+  `model::validate` only for the story, resource and line swatch references
+  of E1-15 and E1-16. No dependency, feature or lock entry changes, and
+  nothing in the label formats, the published crates or the npm package
+  changes.
+
 - The v5 to v6 converter in `tools/convert-v5` (unpublished) writes the page
   and the elements (story E1-14, rows M1 to M10, M13 to M15 and M19): one page
   with the media's size, round trim, bleed, safe area, background, paper

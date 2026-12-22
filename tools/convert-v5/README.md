@@ -13,15 +13,15 @@ E1-12 added the command, the canonical read, the document header (rows H1 to
 H5), the canonical form (H6) and the report. E1-13 added the editor state's
 decoder and `EditorView`, the file as the editor reads it (rows H7 and H8).
 E1-14 added the page, the elements and their geometry (rows M1 to M10, M13 to
-M15 and M19, and the element and zone ids of M18). Paints, resources and ids
-(E1-15), text (E1-16) and the output profile and data (E1-17) are not
-converted yet: `UNMAPPED` in `src/lib.rs` lists them, and the command prints a
-warning while it is not empty.
+M15 and M19, and the element and zone ids of M18). E1-17 added the thermal
+output profile and the data (rows O1 to O6 and D1 to D4). Paints, resources
+and ids (E1-15) and text (E1-16) are not converted yet: `UNMAPPED` in
+`src/lib.rs` lists them, and the command prints a warning while it is not
+empty.
 
 Until then a converted file does not validate, and nothing is invented to
-make it. `model::validate` refuses it first for its empty `outputs` (the
-schema's `minItems`, E1-17). With a placeholder output profile, it refuses it
-only for the references the later stories resolve:
+make it. It passes the schema, and `model::validate` refuses it only for the
+references the later stories resolve:
 
 - each text frame's `story`, which names the story E1-16 creates;
 - each image's and SVG's `resource`, the SHA-256 of a resource E1-15 writes;
@@ -34,8 +34,9 @@ An outlined text's `outlinedText.font` is left out until E1-16 writes it.
 every output of the tests, and that the file passes the whole validation once
 the test fills those references with placeholders: a story and a bitmap font
 per frame, the v5 file's own bytes for each resource, and a swatch.
-These are test data, never converter output. E1-15 to E1-17 shorten the list
-as they map each.
+These are test data, never converter output. E1-15 and E1-16 shorten the list
+as they map each. Over the corpus the references left are 40 stories, 24
+resources and 9 line swatches, and nothing else.
 
 ## Running it
 
@@ -270,6 +271,95 @@ an outlined text's `font` is E1-16's, from the font resource the converter's
 `tests/pages.rs` has an assertion for every row, on the corpus where it has
 the case and on an edited corpus file where it does not.
 
+## The output profile and data (O1 to O6, D1 to D4)
+
+`src/output.rs` gives every converted file one output profile and, when the
+editor has a template, its data, both read from the `EditorView`.
+
+- O1: one profile, id `thermal`, `kind: thermal`, `colour.space: mono`.
+  `defaultOutput` is left out, which means the first and only profile. The
+  generated types write `colour.spots` with its default, `process`.
+- O2: `dpi` is the v5 `media.dpi`. A DPI outside v6's 72 to 2,400 refuses the
+  file (`Refusal::NotRepresentable`). `media.printableBounds`, in
+  micrometres, is written only when it differs from the page (x and y 0 and
+  the page's size); in the corpus only `media-rectangle` has it.
+- O3: continuous media, which the page holds as a rectangle (M2), get
+  `media.continuous` from the settings the editor prints with: the editor
+  state's `continuousSettings`, or without them the editor's
+  `defaultContinuousSettings` (a fixed length of the media height, margins
+  of 2 mm, a length per record). `lengthMode`, `fixedLength`,
+  `leadingMargin`, `trailingMargin`, `minLength` and `maxLength` (from the
+  preferred minimum and maximum) and `batchLength`, lengths in micrometres
+  half away from zero, a positive length under half a micrometre written
+  as 1. A fixed length of 0 is left out in fit-content mode, where nothing
+  uses it; in fixed mode it refuses the file, as does a preferred minimum
+  above the maximum: the editor refuses to print both, and v6 cannot hold
+  them. Settings saved for media that are not continuous are not written.
+- O4: `raster` is the dither the editor prints with, `EditorView::print_dither`
+  (`mergeDither` of `makersbrain.render:dither` and the preferred image
+  dither, as the SDK reads it), with the algorithm and the threshold both
+  written. A file with neither gets `auto` and 128, as the editor prints it,
+  where the SDK alone would print `Threshold(128)` (`render.rs:42`):
+  `product-label` is such a file, and its `editor` thermal record says
+  `Auto`. `tests/output.rs` checks every corpus file's raster against its
+  `editor` thermal record. Image dithers are E1-15's (O7), which compares
+  them with the same `print_dither`.
+- O5: registration marks shown become `marks.registration: generic`. A
+  thermal output draws no marks (S5); only SVG export ever drew them.
+- O6: no `printer`, as the file holds no printer model or density, so
+  neither is guessed; the catalogue check of E1-08
+  (`unknown_catalogue_ids`) has nothing to report on any output.
+
+The profile's name is `Thermal <width> × <height> mm, <dpi> dpi`, for
+example `Thermal 50 × 30 mm, 203 dpi`, English copy (D7) and the only text
+the converter writes that users see. The width and height are the page's,
+in millimetres as JavaScript's `String(number)` writes them, so a size that
+is not whole millimetres keeps every digit it has: `Thermal 63.5 × 33.9 mm,
+203 dpi` for `sdk-v5-text`, `63.25` for 63,250 micrometres. That is how the
+editor writes a label size in its library, its source details and the Sheets
+review (`${media.width} × ${media.height} mm`); the status bar's one decimal
+is not used, as it gives different sizes the same name. For continuous media
+the height is the page's, the design height, whatever the length mode.
+
+The data come from the template as the editor reads it (`fromSdkDocument`):
+the file's `fields` and their labels over the saved template's, and the
+derived columns that v5 flattened into the fields and records taken out
+again, as `restoreTemplate` does.
+
+- D1: `data.fields`, in order, each with the editor's label when it has one.
+  A key listed twice is written once, where it first appears; labels and
+  record values are keyed by the key, so nothing is lost. A label longer
+  than v6's 256 characters (code points) keeps its first 256, with
+  `data.label_cut`: labels never print, and the editor shows them only in
+  its quantity review. The label of a derived column is not written, as v6
+  derived columns have no label; when it differs from the column's name,
+  which v5 writes as the label of a column without one, its loss is
+  reported with `data.label_dropped` (the `template` corpus file's
+  "Caption" for `caption`).
+- D2: `data.derived`, in order.
+- D3: `data.quantityField` and `data.records`, the records without the
+  derived values v5 flattened in.
+- D4: `data.previewRecord` is `currentRecord` as the editor's print path
+  reads it, at least 0 and at most the last record; the editor never saves
+  another value.
+
+A file without a template has no `data`. A template value v6 cannot hold
+refuses the file, with indices and lengths in the message and never the
+value: more than 512 fields, a key or derived name that is empty or longer
+than 128 characters, an empty expression or one longer than 4,096, a derived name used twice, a quantity field that names
+no field and no derived column (another program changed the fields), or a
+record value longer than 65,536 characters. None of these can be cut or
+dropped without changing the data the label prints.
+
+Derived expressions are not parse-checked yet, like E1-14's barcode and QR
+data: rule 8 of `studio-v6.md` needs both template evaluators to accept an
+expression, and a derived column whose expression either evaluator refuses
+makes the output fail `model::validate`. No corpus file has one. E1-18 makes
+the converter refuse an output that fails `model::validate`.
+
+`tests/output.rs` has an assertion for every row, on the corpus and on
+edited corpus files for the cases it does not have.
+
 ## The canonical form (H6)
 
 The document is serialised from the generated types into a
@@ -350,8 +440,9 @@ the document's first, then each page's own, then its elements' by index, and
 notices about the same place in the order the converter made them. A file
 with nothing to report has `{"notices": []}`. `NoticeCode` lists the 18 codes
 of Appendix C, each with its row, `editor_state.ignored` (H7) among them,
-`editor_state.field_invalid`, which E1-13 proposes as row H8, and
-`qr.quiet_zone_clamped`, which E1-14 proposes for row M15.
+`editor_state.field_invalid`, which E1-13 proposes as row H8,
+`qr.quiet_zone_clamped`, which E1-14 proposes for row M15, and
+`data.label_cut` and `data.label_dropped`, which E1-17 adds to row D1.
 
 A message may quote a short value that the conversion changed or refused,
 such as an id or a time that does not fit v6, written as a JSON string and
