@@ -20,7 +20,7 @@
 //! | --- | --- | --- |
 //! | `read` | the canonical read, version check | E1-12 |
 //! | [`json`] | the exact read of every number | E1-13 |
-//! | `editor_state` | the editor state: the header fields now, the rest in E1-13 | E1-12, E1-13 |
+//! | `editor_state`, [`mod@editor_view`] | the editor state and the file as the editor reads it ([`EditorView`]), H7, H8 | E1-12, E1-13 |
 //! | `header` | H1 to H5 | E1-12 |
 //! | `pages` | M1 to M10, M13 to M15, M19 | E1-14 |
 //! | `paints` | M11, M12, M16 to M18, M20, O7 | E1-15 |
@@ -40,7 +40,10 @@
 
 pub mod canonical;
 mod editor_state;
+mod editor_text;
+pub mod editor_view;
 mod header;
+mod js;
 pub mod json;
 mod output;
 mod pages;
@@ -54,6 +57,7 @@ use std::str::FromStr;
 
 use mb_studio_render::model::{StudioDocument, is_date_time};
 
+pub use editor_view::EditorView;
 pub use read::{Refusal, VersionFound};
 pub use report::{Notice, NoticeCode, Report};
 
@@ -146,7 +150,7 @@ impl Conversion {
 pub fn convert(input: &[u8], options: &Options) -> Result<Conversion, Refusal> {
     let source = read::read(input)?;
     let mut report = Report::default();
-    source.editor.report(&mut report);
+    report_editor_state(&source, &mut report);
     let mut document = header::map(&source, options, &mut report)?;
     pages::map(&source, &mut document, &mut report);
     paints::map(&source, &mut document, &mut report);
@@ -154,4 +158,33 @@ pub fn convert(input: &[u8], options: &Options) -> Result<Conversion, Refusal> {
     output::map(&source, &mut document, &mut report);
     report.sort();
     Ok(Conversion { document, report })
+}
+
+/// Reads the bytes of a v5 file as the editor reads it, with the notices
+/// about its editor state (`editor_state.ignored`,
+/// `editor_state.field_invalid`), as [`convert`] reports them.
+///
+/// # Errors
+///
+/// A [`Refusal`] when [`convert`] would refuse the file before it needs a
+/// time: when it is not JSON, not version 5, or not a v5 document that
+/// mb-printer-core reads and validates.
+pub fn editor_view(input: &[u8]) -> Result<(EditorView, Report), Refusal> {
+    let source = read::read(input)?;
+    let mut report = Report::default();
+    report_editor_state(&source, &mut report);
+    report.sort();
+    Ok((source.view, report))
+}
+
+/// The notices of the editor state, element notices placed on the v5
+/// element with the entry's id.
+fn report_editor_state(source: &read::Source<'_>, report: &mut Report) {
+    let ids: Vec<&str> = source
+        .view
+        .elements
+        .iter()
+        .map(|element| element.id.as_str())
+        .collect();
+    source.editor.report(&ids, report);
 }
