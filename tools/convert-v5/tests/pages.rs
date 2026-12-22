@@ -730,10 +730,12 @@ fn paths_keep_their_fill_rule_outlined_text_and_generator() {
                    "reverse": true}),
         ),
         (
-            // Both vanishing points, as the editor keeps both.
+            // Both vanishing points, as the editor keeps both. The face
+            // fills are E1-15's (tests/paints.rs).
             "box3d-one",
             json!({"kind": "box3d", "perspective": "one-point", "depth": 1000,
-                   "vanishing": [{"x": 500, "y": 50}, {"x": 1500, "y": 500}]}),
+                   "vanishing": [{"x": 500, "y": 50}, {"x": 1500, "y": 500}],
+                   "faceFills": ["#ffffff", "#e8e8e8", "#d0d0d0", "#b8b8b8"]}),
         ),
         (
             "box3d-two",
@@ -1209,7 +1211,7 @@ fn ids_v6_refuses_are_replaced_with_every_reference() {
 // What E1-15 and E1-16 complete.
 
 #[test]
-fn fields_of_later_stories_are_left_or_marked() {
+fn fields_of_later_stories_are_left_or_written_by_them() {
     let (_, document) = corpus_document("elements");
     // A frame shows the story with its own id, which E1-16 creates, and
     // keeps its overflow and vertical alignment (T7).
@@ -1233,26 +1235,8 @@ fn fields_of_later_stories_are_left_or_marked() {
     let image = element(&document, "image");
     assert_eq!(image["resource"], hash(&mut v5, "image"));
     assert_eq!(image["fit"], json!("contain"));
-    assert!(image.get("crop").is_none() && image.get("rasterHint").is_none());
     assert_eq!(element(&document, "svg")["resource"], hash(&mut v5, "svg"));
-    // A line is stroked with its own width and the marker paint.
-    assert_eq!(
-        element(&document, "line")["stroke"],
-        json!({"width": 500, "dash": "solid", "cap": "butt", "join": "miter",
-               "paint": {"type": "solid", "color": {"swatch": "convert-v5.unmapped-paint"}}})
-    );
-    // No fill, stroke or colour yet on other elements.
-    for element in elements(&document) {
-        if element["type"] != json!("line") {
-            assert!(element.get("stroke").is_none(), "{element}");
-        }
-        assert!(element.get("fill").is_none(), "{element}");
-        assert!(element.get("color").is_none(), "{element}");
-    }
-    let (_, drawn) = corpus_document("shapes-drawn");
-    assert!(
-        element(&drawn, "box3d-one")["generator"]
-            .get("faceFills")
-            .is_none()
-    );
+    // Paints, a line's required stroke among them, are E1-15's
+    // (tests/paints.rs).
+    assert_eq!(element(&document, "line")["stroke"]["width"], json!(500));
 }

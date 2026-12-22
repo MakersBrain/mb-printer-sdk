@@ -23,13 +23,16 @@ workspace = true
 
 # mb-printer-core reads and validates the v5 file (Document::from_json and
 # validate), mb-studio-render's model gives the v6 types the output is
-# serialised from, and sha2 derives the id of a file without editor state.
+# serialised from, sha2 derives the id of a file without editor state and
+# keys resources by hash, and base64, the SDK's own decoder at the SDK's
+# version, writes each resource's bytes as standard base64 (row M17).
 # The command line is parsed with std::env alone. The tests need nothing more:
 # they validate outputs with mb-studio-render, and tests/thermal_records.rs
 # renders the corpus with mb-printer-core and hashes each raster with sha2.
 [dependencies]
 mb-printer-core = { version = "=0.1.0", path = "../../crates/mb-printer-core" }
 mb-studio-render = { version = "=0.1.0", path = "../../crates/mb-studio-render", default-features = false, features = ["model"] }
+base64 = "0.22"
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

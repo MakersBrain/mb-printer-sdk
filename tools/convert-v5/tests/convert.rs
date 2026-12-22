@@ -29,8 +29,17 @@ fn converted(input: &[u8], options: &Options) -> Conversion {
     convert(input, options).unwrap_or_else(|refusal| panic!("refused: {refusal}"))
 }
 
+/// The codes of the report, but `resource.merged`: the corpus file `text`,
+/// which most of these tests edit, holds two font faces with the same bytes,
+/// which E1-15 merges with that notice (`tests/paints.rs`).
 fn codes(conversion: &Conversion) -> Vec<NoticeCode> {
-    conversion.report.notices.iter().map(|n| n.code).collect()
+    conversion
+        .report
+        .notices
+        .iter()
+        .map(|n| n.code)
+        .filter(|code| *code != NoticeCode::ResourceMerged)
+        .collect()
 }
 
 /// A corpus file with its JSON changed by `edit`.
@@ -248,7 +257,7 @@ fn an_editor_state_with_id_and_times_keeps_them() {
     );
     assert_eq!(document["createdAt"], json!("2026-12-21T09:00:00.000Z"));
     assert_eq!(document["modifiedAt"], json!("2026-12-21T10:30:00.000Z"));
-    assert!(conversion.report.is_empty());
+    assert!(codes(&conversion).is_empty());
     // --converted-at changes nothing when the file has its times.
     let with = converted(&corpus_file("text"), &at(CONVERTED_AT));
     assert_eq!(with.document_json(), conversion.document_json());
@@ -273,7 +282,13 @@ fn an_editor_id_outside_the_v6_pattern_is_derived() {
             ]
         };
         assert_eq!(codes(&conversion), expected);
-        let message = &conversion.report.notices.last().unwrap().message;
+        let message = &conversion
+            .report
+            .notices
+            .iter()
+            .rfind(|n| n.code == NoticeCode::DocumentIdDerived)
+            .unwrap()
+            .message;
         match bad.as_str() {
             Some(id) => assert!(
                 message.starts_with(&format!("The editor id {} does not match", json!(id))),
@@ -368,7 +383,7 @@ fn a_long_name_is_cut_to_256_characters() {
             document["title"].as_str().unwrap().chars().count(),
             256.min(name.chars().count())
         );
-        assert_eq!(!conversion.report.is_empty(), cut);
+        assert_eq!(!codes(&conversion).is_empty(), cut);
         assert_valid_but_unmapped(&conversion.document_json(), &input);
     }
 }
@@ -378,9 +393,12 @@ fn the_header_is_format_version_6_without_display() {
     let conversion = converted(&corpus_file("product-label"), &at(CONVERTED_AT));
     let bytes = conversion.document_json();
     let mut value: Value = serde_json::from_slice(&bytes).unwrap();
-    // The page is E1-14's (tests/pages.rs).
+    // The page is E1-14's (tests/pages.rs), the resources E1-15's
+    // (tests/paints.rs).
     assert_eq!(value["pages"].as_array().unwrap().len(), 1);
+    assert_eq!(value["resources"].as_array().unwrap().len(), 1);
     value.as_object_mut().unwrap().remove("pages");
+    value.as_object_mut().unwrap().remove("resources");
     let text = String::from_utf8(convert_v5::canonical::write(&value)).unwrap();
     // Exactly the header, in the canonical form; the title stays UTF-8.
     let id = serde_json::to_value(&conversion.document).unwrap()["id"].clone();
@@ -418,7 +436,7 @@ fn the_report_is_written_in_the_canonical_form() {
                         2026-12-21T12:00:00Z."
         })
     );
-    let empty = converted(&corpus_file("text"), &Options::default());
+    let empty = converted(&corpus_file("template"), &Options::default());
     assert_eq!(empty.report_json(), b"{\n  \"notices\": []\n}\n");
 }
 
@@ -428,8 +446,9 @@ fn the_report_is_written_in_the_canonical_form() {
 /// `--converted-at`, and the notices with it.
 fn expected_corpus(name: &str) -> (bool, Vec<NoticeCode>) {
     use NoticeCode::{
-        ConstraintDropped, DocumentIdDerived, DocumentTimeAssumed, DocumentTitleCut,
-        ElementNameCut, GroupEmptyDropped, IdReplaced, ViewDropped,
+        ColourUnparsed, ConstraintDropped, DocumentIdDerived, DocumentTimeAssumed,
+        DocumentTitleCut, ElementNameCut, GroupEmptyDropped, IdReplaced, ImageCropOutputChanges,
+        ImageDitherUnused, ResourceMerged, ResourceOriginDropped, ViewDropped,
     };
     match name {
         // The two files without editor state.
@@ -448,6 +467,23 @@ fn expected_corpus(name: &str) -> (bool, Vec<NoticeCode>) {
         }
         "groups" => (false, vec![GroupEmptyDropped]),
         "media-rectangle" => (false, vec![ViewDropped]),
+        // E1-15's, which tests/paints.rs checks one by one.
+        "colours" => (false, vec![ColourUnparsed; 5]),
+        "image-crop-small" => (false, vec![ImageCropOutputChanges]),
+        "images" => (
+            false,
+            vec![
+                ResourceMerged,
+                ImageDitherUnused,
+                ImageDitherUnused,
+                ImageCropOutputChanges,
+                ImageDitherUnused,
+                ImageCropOutputChanges,
+                ImageDitherUnused,
+            ],
+        ),
+        "resources" => (false, vec![ResourceOriginDropped, ResourceMerged]),
+        "text" => (false, vec![ResourceMerged]),
         _ => (false, vec![]),
     }
 }
@@ -467,7 +503,8 @@ fn every_corpus_file_converts_the_same_way_twice() {
         }
         let first = converted(&input, &at(CONVERTED_AT));
         let second = converted(&input, &at(CONVERTED_AT));
-        assert_eq!(codes(&first), notices, "{name}");
+        let all: Vec<NoticeCode> = first.report.notices.iter().map(|n| n.code).collect();
+        assert_eq!(all, notices, "{name}");
         let document = first.document_json();
         let report = first.report_json();
         assert_eq!(document, second.document_json(), "{name}");

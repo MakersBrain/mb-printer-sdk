@@ -139,17 +139,9 @@ fn expected_unmapped(document: &serde_json::Value) -> Vec<(ErrorCode, String)> {
     for (p, page) in document["pages"].as_array().unwrap().iter().enumerate() {
         for (e, element) in page["elements"].as_array().unwrap().iter().enumerate() {
             let at = format!("/pages/{p}/elements/{e}");
-            match element["type"].as_str().unwrap() {
-                // E1-16 creates the story each frame shows.
-                "text" => expected.push((ErrorCode::Reference, format!("{at}/story"))),
-                // E1-15 writes the resources.
-                "image" | "svg" => expected.push((ErrorCode::Reference, format!("{at}/resource"))),
-                // E1-15 maps the line's stroke paint.
-                "line" => expected.push((
-                    ErrorCode::Reference,
-                    format!("{at}/stroke/paint/color/swatch"),
-                )),
-                _ => {}
+            // E1-16 creates the story each frame shows.
+            if element["type"] == "text" {
+                expected.push((ErrorCode::Reference, format!("{at}/story")));
             }
         }
     }
@@ -157,21 +149,20 @@ fn expected_unmapped(document: &serde_json::Value) -> Vec<(ErrorCode, String)> {
     expected
 }
 
-/// Checks a converted document against `model::validate` while E1-15 to
+/// Checks a converted document against `model::validate` while E1-16 and
 /// E1-17 are not done.
 ///
 /// The document fails the schema only for its missing output profile (E1-17).
 /// With a placeholder profile, it fails the rules only for the references the
 /// later stories resolve (see [`expected_unmapped`]). With placeholders for
 /// those too (test data, never converter output: a story and the bitmap face
-/// for each frame, the v5 file's own resource for each hash, a swatch for
-/// `UNMAPPED_PAINT`), it passes the whole validation. `input` is the v5 file,
-/// whose resources the placeholders use.
-pub fn assert_valid_but_unmapped(bytes: &[u8], input: &[u8]) {
+/// for each frame), it passes the whole validation. Its resources (E1-15) are
+/// the converter's own. `input` is the v5 file.
+pub fn assert_valid_but_unmapped(bytes: &[u8], _input: &[u8]) {
     use serde_json::{Value, json};
     assert_eq!(
         convert_v5::UNMAPPED.len(),
-        3,
+        2,
         "update this check as stories map areas"
     );
     let limits = DocumentLimits::default();
@@ -211,7 +202,6 @@ pub fn assert_valid_but_unmapped(bytes: &[u8], input: &[u8]) {
         }
     }
 
-    let source: Value = serde_json::from_slice(input).unwrap();
     let mut stories = Vec::new();
     let fonts = vec![json!({
         "id": "placeholder-font",
@@ -220,60 +210,21 @@ pub fn assert_valid_but_unmapped(bytes: &[u8], input: &[u8]) {
         "style": "normal",
         "source": {"builtin": "bitmap-8x8"}
     })];
-    let mut hashes = std::collections::BTreeSet::new();
-    let mut swatch = false;
     for element in value["pages"][0]["elements"].as_array().unwrap() {
-        match element["type"].as_str().unwrap() {
-            "text" => stories.push(json!({
+        if element["type"] == json!("text") {
+            stories.push(json!({
                 "id": element["story"],
                 "defaults": {"font": "placeholder-font", "size": 1000},
                 "text": ""
-            })),
-            "image" | "svg" => {
-                hashes.insert(element["resource"].as_str().unwrap().to_owned());
-            }
-            "line" => swatch = true,
-            _ => {}
+            }));
         }
     }
-    let resources: Vec<Value> = hashes
-        .iter()
-        .map(|hash| {
-            let resource = source["resources"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .find(|resource| resource["sha256"] == json!(hash))
-                .expect("the v5 file has the resource");
-            let data = resource["dataBase64"].as_str().unwrap();
-            json!({
-                "sha256": hash,
-                "mediaType": resource["mediaType"],
-                "byteLength": base64_length(data),
-                "dataBase64": data
-            })
-        })
-        .collect();
     value["stories"] = Value::Array(stories);
     value["fonts"] = Value::Array(fonts);
-    value["resources"] = Value::Array(resources);
-    if swatch {
-        value["swatches"] = json!([{
-            "id": convert_v5::UNMAPPED_PAINT,
-            "name": "Placeholder",
-            "color": "#000000"
-        }]);
-    }
     validate(
         serde_json::to_vec(&value).unwrap(),
         Container::Flat,
         &limits,
     )
     .unwrap_or_else(|errors| panic!("{errors:?}"));
-}
-
-/// The number of bytes standard base64 text holds.
-fn base64_length(data: &str) -> usize {
-    let padding = data.bytes().rev().take_while(|byte| *byte == b'=').count();
-    data.len() / 4 * 3 - padding
 }
