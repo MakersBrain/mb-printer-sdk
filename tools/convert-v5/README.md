@@ -11,32 +11,31 @@ by the story the row names.
 
 E1-12 added the command, the canonical read, the document header (rows H1 to
 H5), the canonical form (H6) and the report. E1-13 added the editor state's
-decoder and `EditorView`, the file as the editor reads it (rows H7 and H8);
-it maps nothing to v6 yet. Pages and elements (E1-14),
-paints, resources and ids (E1-15), text (E1-16) and the output profile and
-data (E1-17) are not converted yet: `UNMAPPED` in `src/lib.rs` lists them, and
-the command prints a warning while it is not empty. Until then a converted
-file is the v6 header with empty `pages` and `outputs`:
+decoder and `EditorView`, the file as the editor reads it (rows H7 and H8).
+E1-14 added the page, the elements and their geometry (rows M1 to M10, M13 to
+M15 and M19, and the element and zone ids of M18). Paints, resources and ids
+(E1-15), text (E1-16) and the output profile and data (E1-17) are not
+converted yet: `UNMAPPED` in `src/lib.rs` lists them, and the command prints a
+warning while it is not empty.
 
-```json
-{
-  "createdAt": "2026-12-21T09:00:00.000Z",
-  "format": "makersbrain.studio",
-  "id": "9b0c2f0e-1111-4c6e-9a51-000000000004",
-  "modifiedAt": "2026-12-21T10:30:00.000Z",
-  "outputs": [],
-  "pages": [],
-  "title": "Text",
-  "version": 6
-}
-```
+Until then a converted file does not validate, and nothing is invented to
+make it. `model::validate` refuses it first for its empty `outputs` (the
+schema's `minItems`, E1-17). With a placeholder output profile, it refuses it
+only for the references the later stories resolve:
 
-It does not validate: v6 requires at least one page and one output profile,
-and nothing is invented to fill them. `tests/convert.rs` checks that
-`mb_studio_render::model::validate` refuses every converted corpus file for
-exactly those two `minItems` and nothing else, and that it accepts the file
-once the test puts a placeholder page and profile in. E1-14 and E1-17 change
-that check as they fill each.
+- each text frame's `story`, which names the story E1-16 creates;
+- each image's and SVG's `resource`, the SHA-256 of a resource E1-15 writes;
+- each line's `stroke/paint/color/swatch`, the marker swatch
+  `convert-v5.unmapped-paint` (`UNMAPPED_PAINT`) until E1-15 maps strokes.
+
+An outlined text's `outlinedText.font` is left out until E1-16 writes it.
+
+`tests/support/mod.rs` (`assert_valid_but_unmapped`) checks exactly that for
+every output of the tests, and that the file passes the whole validation once
+the test fills those references with placeholders: a story and a bitmap font
+per frame, the v5 file's own bytes for each resource, and a swatch.
+These are test data, never converter output. E1-15 to E1-17 shorten the list
+as they map each.
 
 ## Running it
 
@@ -177,6 +176,100 @@ path ends in `.fallback` or names a field inside one.
 - `format: makersbrain.studio` and `version: 6`; no `display`, which means
   millimetres, the unit the editor always shows.
 
+## Pages, geometry and groups (M1 to M10, M13 to M15, M19)
+
+`src/pages.rs` writes one page, `page-1`, from the `EditorView`, with the
+editor's own arithmetic: lengths from millimetres to micrometres half away
+from zero (the editor's `mm`), so a length the file holds comes back
+exactly; rotations to millidegrees and opacities to permille with
+`Math.round`.
+
+- M1 to M5, the page: `size` is the media's. A round label has
+  `trim: {shape: round}`; other media have no trim, and continuous media
+  settings are the output profile's (E1-17). `bleed`, `safeArea`,
+  `background` (a solid colour) and `paperColor` come from the editor's media
+  layout; a paper colour `sdkColour` cannot read is left out with
+  `colour.unparsed`. Zones keep their bounds and `cloneOf`; v6 zones have no
+  name. Orientation and the coordinate system have no v6 field, and nothing
+  is lost: the editor's elements are already where it draws them. A cut line
+  shown (`showCutLine`) is view state, dropped with `view.dropped`; hidden is
+  the editor's default, and nothing is reported.
+- M6, paint order: `pages[0].elements` is flat, in a stable sort by `zIndex`,
+  as the SDK and the editor paint. A group's children keep their place in
+  paint order, wherever they are.
+- M7, groups: `childIds` become `children`. A group without children is
+  dropped with `group.empty_dropped`, and so is a group whose children are
+  all dropped groups. Group boxes are computed from the children as the
+  editor's `fitGroupsToChildren` does, deepest first and relative to the
+  group's zone; v5 writes every group at 0, 0. One difference: the editor
+  counts a child group without children as a box of 0 by 0 at its stale
+  position (0, 0 in a v5 file), and such a group is dropped here, so it does
+  not count. A group's opacity, visibility, locking and zone stay on the
+  group: the schema says they apply to its children (S8).
+- M8 and M9: `transform` in micrometres and millidegrees, and `opacity` in
+  permille, 1000 when the file has none. v5 lengths have no limit; a
+  position, size or bleed outside the schema's 100 m refuses the file
+  (`Refusal::NotRepresentable`), as no other value prints the same.
+- M10, constraints: `aspect` becomes `preserveAspect: true` and the first
+  zone `zone`. `min-size` and `inside-media` are dropped (W8), one
+  `constraint.dropped` per element naming both, and so is a zone the page
+  does not have. The editor stops at the first zone named, even a missing
+  one, and places the element relative to the page; when v6 then gives it a
+  group's zone (S8), its position is moved into that zone, so it prints
+  where it did.
+- M13, shapes, paths and generators: polygon `sides`, star `points` and
+  `innerRadius`, `rounded`, `randomAmount` and `randomSeed`, a rectangle's
+  `cornerRadius`, a path's `commands` exactly as the editor holds them (each
+  value bit for bit), `fillRule`, `outlinedText` and the spiral, 3D box and
+  dip pen generators, in their v6 units. Each value is rounded half away from
+  zero. Polygon and star values are clamped to what the editor draws and
+  prints (`shapeVertices`, used by the canvas and by thermal printing): 3 to
+  24 sides or points, `rounded` and `randomAmount` 0 to 450 permille, a
+  star's `innerRadius` 100 to 900; the seed is written as `>>> 0` makes it
+  (whole, wrapped modulo 2^32), 1 when there is none, as v6 has no default.
+  Generator values, whose drawing is the path's commands (W5), are clamped
+  to the schema's range. Each change is reported with `generator.clamped`,
+  the code of M13. A polygon or star without `sides`, or a star without
+  `innerRadius`, gets what the editor draws it with: 6 sides, 5 points,
+  0.45. A one-point 3D box keeps both vanishing points, as the editor does.
+  A path without commands, which the editor never makes, refuses the file.
+- Decorative lengths that the drawing bounds anyway, a rectangle's
+  `cornerRadius` (drawn at most half the shorter side, and kept as it is
+  inside the schema) and dip pen widths, are clamped to the schema's range;
+  positions, sizes and code data that v6 cannot hold refuse the file.
+- M14 and M15: barcodes keep `data` and their symbology (`upc-a` for UPC-A)
+  and always write `humanReadable`, whose v5 default differs; QR codes keep
+  `data`, `errorCorrection`, `fitToBox` and `quietZone`. v6 holds a quiet
+  zone of at most 16 modules: above, it is 16 with `qr.quiet_zone_clamped`.
+  The SDK printed an unfitted code with 16 anyway; the editor printed a
+  fitted code with the whole quiet zone, so it now prints larger in its
+  box. The editor's inspector and imports never set more than 16. Data
+  longer than the schema's 4096 characters refuses the file
+  (`Refusal::NotRepresentable`): a shorter code prints something else.
+- M19: `name` is the editor's, cut to 256 characters with
+  `element.name_cut`, and left out for an element without an editor entry,
+  for which the editor shows its v5 type, a default rather than a name
+  anyone gave it. `visible` and `locked` are the
+  element's own, not the values with its groups' applied that v5 writes.
+
+An element or zone id that does not match the v6 id pattern is replaced here,
+in every reference to it, with `id.replaced`: `v5-` and the first 32
+hexadecimal digits of the SHA-256 of the id, then `-2`, `-3` if that is
+taken. This is the id part of M18 (E1-15), done here because the generated
+v6 types cannot hold such an id.
+
+Fields of later stories are left to them, and where the schema requires
+one, the element gets the least that invents nothing: a text frame shows the
+story with its own id (E1-16) and keeps `overflow` and `verticalAlign` (T7);
+an image or SVG names its resource by the file's SHA-256 (M16, E1-15) and an
+image keeps its `fit`; a line's stroke has its width, dash, cap and join and
+the marker paint (M12, E1-15). Fills, other strokes, barcode and QR colours,
+a 3D box's `faceFills`, and an image's `crop` and `rasterHint` are E1-15's;
+an outlined text's `font` is E1-16's, from the font resource the converter's
+`Placement` records for the element.
+`tests/pages.rs` has an assertion for every row, on the corpus where it has
+the case and on an edited corpus file where it does not.
+
 ## The canonical form (H6)
 
 The document is serialised from the generated types into a
@@ -257,7 +350,8 @@ the document's first, then each page's own, then its elements' by index, and
 notices about the same place in the order the converter made them. A file
 with nothing to report has `{"notices": []}`. `NoticeCode` lists the 18 codes
 of Appendix C, each with its row, `editor_state.ignored` (H7) among them,
-and `editor_state.field_invalid`, which E1-13 proposes as row H8.
+`editor_state.field_invalid`, which E1-13 proposes as row H8, and
+`qr.quiet_zone_clamped`, which E1-14 proposes for row M15.
 
 A message may quote a short value that the conversion changed or refused,
 such as an id or a time that does not fit v6, written as a JSON string and

@@ -2,21 +2,20 @@
 //! Story E1-12: the canonical read, rows H1 to H5, the report, and the
 //! corpus run.
 //!
-//! Until E1-14 and E1-17 map pages and the output profile, a converted
-//! document has neither, so `model::validate` refuses it for exactly those
-//! two `minItems`; [`assert_valid_but_unmapped`] checks that, and that
-//! everything E1-12 writes passes the whole validation once a placeholder
-//! page and profile (test data, never converter output) fill the gap.
+//! Until E1-15 to E1-17 land, `model::validate` refuses a converted document
+//! for exactly what they map; `support::assert_valid_but_unmapped` checks
+//! that, and that the document passes the whole validation once placeholders
+//! (test data, never converter output) fill those gaps.
 
 mod support;
 
-use convert_v5::{
-    Conversion, ConvertedAt, NoticeCode, Options, Refusal, UNMAPPED, VersionFound, convert,
-};
-use mb_studio_render::model::{Container, DocumentLimits, ErrorCode, validate};
+use convert_v5::{Conversion, ConvertedAt, NoticeCode, Options, Refusal, VersionFound, convert};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use support::{assert_canonical_text, assert_keys_sorted, corpus, corpus_file, repository};
+use support::{
+    assert_canonical_text, assert_keys_sorted, assert_valid_but_unmapped, corpus, corpus_file,
+    repository,
+};
 
 const CONVERTED_AT: &str = "2026-12-21T12:00:00Z";
 
@@ -43,44 +42,6 @@ fn edited(name: &str, edit: impl FnOnce(&mut Value)) -> Vec<u8> {
 
 fn editor_state(value: &mut Value) -> &mut Value {
     &mut value["extensions"]["makersbrain.editor:state"]
-}
-
-/// The output fails `model::validate` only for its missing pages and output
-/// profile, and passes it whole once a placeholder fills each.
-fn assert_valid_but_unmapped(bytes: &[u8]) {
-    assert_eq!(UNMAPPED.len(), 4, "update this check as stories map areas");
-    let errors = validate(bytes, Container::Flat, &DocumentLimits::default()).unwrap_err();
-    let places: Vec<(ErrorCode, Option<&str>)> = errors
-        .iter()
-        .map(|error| (error.code, error.details.field.as_deref()))
-        .collect();
-    assert_eq!(
-        places,
-        [
-            (ErrorCode::Schema, Some("/outputs")),
-            (ErrorCode::Schema, Some("/pages"))
-        ],
-        "{errors:?}"
-    );
-    let mut value: Value = serde_json::from_slice(bytes).unwrap();
-    value["pages"] = json!([{
-        "id": "placeholder-page",
-        "size": {"width": 50000, "height": 30000},
-        "elements": []
-    }]);
-    value["outputs"] = json!([{
-        "id": "placeholder-profile",
-        "name": "Placeholder",
-        "kind": "thermal",
-        "colour": {"space": "mono"},
-        "dpi": 203
-    }]);
-    validate(
-        serde_json::to_vec(&value).unwrap(),
-        Container::Flat,
-        &DocumentLimits::default(),
-    )
-    .unwrap_or_else(|errors| panic!("{errors:?}"));
 }
 
 // The canonical read: anything but a v5 file is refused, naming what it is.
@@ -231,7 +192,7 @@ fn a_file_without_editor_state_gets_a_derived_id_and_the_converted_at_times() {
         "The file has no editor modifiedAt; modifiedAt is the --converted-at time, \
          2026-12-21T12:00:00Z."
     );
-    assert_valid_but_unmapped(&conversion.document_json());
+    assert_valid_but_unmapped(&conversion.document_json(), &input);
 }
 
 #[test]
@@ -378,7 +339,15 @@ fn a_long_name_is_cut_to_256_characters() {
     let document = serde_json::to_value(&conversion.document).unwrap();
     let title = document["title"].as_str().unwrap();
     assert_eq!(title, name.chars().take(256).collect::<String>());
-    assert_eq!(codes(&conversion), [NoticeCode::DocumentTitleCut]);
+    // The document's own notices; its elements' are E1-14's (tests/pages.rs).
+    let header: Vec<NoticeCode> = conversion
+        .report
+        .notices
+        .iter()
+        .filter(|notice| notice.page.is_none())
+        .map(|notice| notice.code)
+        .collect();
+    assert_eq!(header, [NoticeCode::DocumentTitleCut]);
     assert_eq!(
         conversion.report.notices[0].message,
         format!(
@@ -400,7 +369,7 @@ fn a_long_name_is_cut_to_256_characters() {
             256.min(name.chars().count())
         );
         assert_eq!(!conversion.report.is_empty(), cut);
-        assert_valid_but_unmapped(&conversion.document_json());
+        assert_valid_but_unmapped(&conversion.document_json(), &input);
     }
 }
 
@@ -408,7 +377,11 @@ fn a_long_name_is_cut_to_256_characters() {
 fn the_header_is_format_version_6_without_display() {
     let conversion = converted(&corpus_file("product-label"), &at(CONVERTED_AT));
     let bytes = conversion.document_json();
-    let text = String::from_utf8(bytes.clone()).unwrap();
+    let mut value: Value = serde_json::from_slice(&bytes).unwrap();
+    // The page is E1-14's (tests/pages.rs).
+    assert_eq!(value["pages"].as_array().unwrap().len(), 1);
+    value.as_object_mut().unwrap().remove("pages");
+    let text = String::from_utf8(convert_v5::canonical::write(&value)).unwrap();
     // Exactly the header, in the canonical form; the title stays UTF-8.
     let id = serde_json::to_value(&conversion.document).unwrap()["id"].clone();
     assert_eq!(
@@ -416,8 +389,13 @@ fn the_header_is_format_version_6_without_display() {
         format!(
             "{{\n  \"createdAt\": \"2026-12-21T12:00:00Z\",\n  \"format\": \"makersbrain.studio\",\n  \
              \"id\": {id},\n  \"modifiedAt\": \"2026-12-21T12:00:00Z\",\n  \"outputs\": [],\n  \
-             \"pages\": [],\n  \"title\": \"étiquette-30-x-20 (1)\",\n  \"version\": 6\n}}\n"
+             \"title\": \"étiquette-30-x-20 (1)\",\n  \"version\": 6\n}}\n"
         )
+    );
+    assert!(
+        String::from_utf8(bytes)
+            .unwrap()
+            .contains("\n  \"pages\": [\n    {\n")
     );
 }
 
@@ -449,14 +427,27 @@ fn the_report_is_written_in_the_canonical_form() {
 /// What converting each corpus file gives: refused without
 /// `--converted-at`, and the notices with it.
 fn expected_corpus(name: &str) -> (bool, Vec<NoticeCode>) {
-    use NoticeCode::{DocumentIdDerived, DocumentTimeAssumed, DocumentTitleCut};
+    use NoticeCode::{
+        ConstraintDropped, DocumentIdDerived, DocumentTimeAssumed, DocumentTitleCut,
+        ElementNameCut, GroupEmptyDropped, IdReplaced, ViewDropped,
+    };
     match name {
         // The two files without editor state.
         "product-label" | "sdk-v5-text" => (
             true,
             vec![DocumentIdDerived, DocumentTimeAssumed, DocumentTimeAssumed],
         ),
-        "common" => (false, vec![DocumentTitleCut]),
+        // Elements 0 to 21 but 18 and 20 (the two groups' children, which
+        // have no constraints) each drop min-size or inside-media; element 23
+        // has an id v6 refuses and a long name, and 24 drops both kinds.
+        "common" => {
+            let mut codes = vec![DocumentTitleCut];
+            codes.extend(std::iter::repeat_n(ConstraintDropped, 20));
+            codes.extend([IdReplaced, ElementNameCut, ConstraintDropped]);
+            (false, codes)
+        }
+        "groups" => (false, vec![GroupEmptyDropped]),
+        "media-rectangle" => (false, vec![ViewDropped]),
         _ => (false, vec![]),
     }
 }
@@ -485,6 +476,6 @@ fn every_corpus_file_converts_the_same_way_twice() {
             assert_canonical_text(bytes);
             assert_keys_sorted(bytes);
         }
-        assert_valid_but_unmapped(&document);
+        assert_valid_but_unmapped(&document, &input);
     }
 }
