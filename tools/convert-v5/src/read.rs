@@ -7,7 +7,7 @@
 use std::fmt;
 
 use mb_printer_core::Document;
-use mb_studio_render::model::ModelError;
+use mb_studio_render::model::{ErrorCode, MAX_DOCUMENT_BYTES, ModelError};
 use serde_json::Value;
 
 use crate::editor_state::{self, EditorState};
@@ -74,7 +74,9 @@ pub enum Refusal {
     /// (story E1-05), as a flat file with the default limits, so it is not
     /// written: a template expression that v6 rule 8 refuses, such as an
     /// unclosed `{{` in a text or a transform neither evaluator knows, or a
-    /// document larger than a flat file may be. Each error names its code and
+    /// document larger than the 16 MiB a flat file may be, which is then
+    /// checked as a package's `document.json` too, so every other error is
+    /// listed with it. Each error names its code and
     /// its place, never a value of the file.
     InvalidV6(Vec<InvalidV6>),
 }
@@ -93,6 +95,15 @@ pub struct InvalidV6 {
 
 impl fmt::Display for InvalidV6 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.error.code == ErrorCode::TooLarge {
+            return write!(
+                f,
+                "{}: the document is larger than the {} MiB a flat .mbs.json may be; the \
+                 converter writes flat files only; E3 writes it as a .mbs package",
+                self.error.code,
+                MAX_DOCUMENT_BYTES / (1024 * 1024)
+            );
+        }
         write!(f, "{}", self.error.code)?;
         if let Some(field) = &self.error.details.field {
             write!(f, " at {field}")?;

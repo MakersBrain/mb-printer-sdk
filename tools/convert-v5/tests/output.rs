@@ -739,14 +739,15 @@ fn a_quantity_field_may_name_a_derived_column() {
 }
 
 // E1-18: an output that `model::validate` refuses is not written. The v5
-// files reach it only through template expressions that v6 rule 8 refuses,
-// which the editor kept as typed: without records it showed and printed
-// them as typed, and with records it could not print any (an unclosed `{{`
-// throws "unclosed expression" in `core/template/evaluate.ts`, an unknown
-// transform "unknown transform", and `resolveRecord` throws when it prints),
-// while its previews showed the error in place of a bad derived column. v6
-// has no way to write a literal `{{`, so neither can be converted another way
-// without changing the text.
+// files reach it through template expressions that v6 rule 8 refuses, or a
+// document larger than a flat file may be. v5 printed such an expression as
+// typed only when the design had no records; with records it could not
+// print any (an unclosed `{{` throws "unclosed expression" in
+// `core/template/evaluate.ts`, an unknown transform "unknown transform", and
+// `resolveRecord` throws when it prints), while its previews showed the
+// error in place of a bad derived column. A v6 text that prints the braces
+// with a record (`{{|default:{{}}`) prints itself unsubstituted without one,
+// so no v6 text prints as v5 did both with and without records.
 
 /// The refusal for a file whose output fails `model::validate`.
 fn invalid(input: &[u8]) -> (Vec<convert_v5::InvalidV6>, String) {
@@ -833,6 +834,55 @@ fn an_unclosed_expression_in_barcode_data_is_refused_naming_the_v5_element() {
         "{field}"
     );
     assert!(!message.contains("secret"), "{message}");
+}
+
+/// A v5 file whose resources make its v6 output larger than the 16 MiB a
+/// flat file may be: `product-label` with three more PNG resources of 4.5
+/// MiB each (6 MiB of base64, under v5's 8 MiB per resource), whose bytes
+/// differ so they are not merged, and an unclosed `{{` in its text 2.
+fn too_large() -> Vec<u8> {
+    use base64::Engine;
+    use sha2::{Digest, Sha256};
+    edited("product-label", |value| {
+        let mut state: u64 = 0x2545_f491_4f6c_dd1d;
+        for index in 0..3 {
+            let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();
+            while bytes.len() < 4_500_000 {
+                // A xorshift sequence: bytes that differ in every resource.
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                bytes.extend_from_slice(&state.to_le_bytes());
+            }
+            value["resources"].as_array_mut().unwrap().push(json!({
+                "id": format!("large-{index}"),
+                "mediaType": "image/png",
+                "sha256": format!("{:x}", Sha256::digest(&bytes)),
+                "dataBase64": base64::engine::general_purpose::STANDARD.encode(&bytes),
+            }));
+        }
+        value["elements"][2]["text"] = json!("{{ref");
+    })
+}
+
+#[test]
+fn a_document_too_large_for_a_flat_file_is_refused_with_its_other_errors() {
+    let input = too_large();
+    let (errors, message) = invalid(&input);
+    let codes: Vec<&str> = errors
+        .iter()
+        .map(|error| error.error.code.as_str())
+        .collect();
+    assert_eq!(codes, ["document.too_large", "document.data_expression"]);
+    assert_eq!(errors[1].element, Some(2));
+    assert_eq!(
+        message,
+        "the converted document is not a valid v6 document, so it is not written: \
+         document.too_large: the document is larger than the 16 MiB a flat .mbs.json may be; \
+         the converter writes flat files only; E3 writes it as a .mbs package; \
+         document.data_expression at /stories/1/text (v5 element 2): A {{...}} expression \
+         does not parse."
+    );
 }
 
 #[test]

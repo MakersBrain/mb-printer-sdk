@@ -36,8 +36,8 @@
 //! is ever written. A v5 file reaches that refusal only through a template
 //! expression that v6 rule 8 refuses (an unclosed `{{`, or a transform one
 //! of the two evaluators does not know) in a text, a barcode or QR code's
-//! data or a derived column, or through a document larger than a flat file
-//! may be; every other value v6 cannot hold is refused earlier, with
+//! data or a derived column, or through a document larger than the 16 MiB
+//! a flat file may be, which E3 writes as a `.mbs` package; every other value v6 cannot hold is refused earlier, with
 //! [`Refusal::NotRepresentable`] and a reason.
 //!
 //! The crate also holds the v5 corpus it is tested on (`fixtures/v5`, written
@@ -65,8 +65,9 @@ use std::fmt;
 use std::str::FromStr;
 
 use mb_studio_render::model::{
-    Container, DocumentLimits, Element, StudioDocument, is_date_time, validate,
+    Container, DocumentLimits, Element, ErrorCode, StudioDocument, is_date_time, validate,
 };
+use serde_json::Value;
 
 pub use editor_view::EditorView;
 pub use read::{InvalidV6, Refusal, VersionFound};
@@ -168,11 +169,28 @@ pub fn convert(input: &[u8], options: &Options) -> Result<Conversion, Refusal> {
 
 /// Refuses a converted document that `model::validate` refuses, as the
 /// flat file [`Conversion::document_json`] writes, with the default limits.
+///
+/// A document larger than a flat file may be is refused before anything
+/// else is checked, so it is checked again as a package's `document.json`,
+/// without the resources' `dataBase64`, and every other error is reported
+/// with `document.too_large`.
 fn check_valid(document: &StudioDocument, placement: &pages::Placement) -> Result<(), Refusal> {
     let bytes = canonical::to_bytes(document);
-    let Err(errors) = validate(&bytes, Container::Flat, &DocumentLimits::default()) else {
+    let limits = DocumentLimits::default();
+    let Err(mut errors) = validate(&bytes, Container::Flat, &limits) else {
         return Ok(());
     };
+    if errors.iter().any(|error| error.code == ErrorCode::TooLarge) {
+        let mut value = canonical::to_value(document);
+        if let Some(resources) = value.get_mut("resources").and_then(Value::as_array_mut) {
+            for resource in resources.iter_mut().filter_map(Value::as_object_mut) {
+                resource.remove("dataBase64");
+            }
+        }
+        if let Err(more) = validate(canonical::write(&value), Container::Package, &limits) {
+            errors.extend(more);
+        }
+    }
     let errors = errors
         .into_iter()
         .map(|error| {
@@ -205,19 +223,8 @@ fn v5_element(
             (page, parts.next()?.parse().ok()?)
         }
         "stories" => {
-            let story = &document
-                .stories
-                .get(parts.next()?.parse::<usize>().ok()?)?
-                .id;
-            document
-                .pages
-                .iter()
-                .enumerate()
-                .find_map(|(page, content)| {
-                    content.elements.iter().position(|element| {
-                    matches!(element, Element::Text { story: shown, .. } if shown == story)
-                }).map(|index| (page, index))
-                })?
+            let story = document.stories.get(parts.next()?.parse::<usize>().ok()?)?;
+            frame_of(&story.id, document)?
         }
         _ => return None,
     };
@@ -226,6 +233,19 @@ fn v5_element(
             .as_ref()
             .is_some_and(|placed| placed.page == page && placed.index == index)
     })
+}
+
+/// The page and index of the text frame that shows the story `story`.
+fn frame_of(story: &str, document: &StudioDocument) -> Option<(usize, usize)> {
+    let shows = |element: &Element| match element {
+        Element::Text { story: shown, .. } => shown.as_str() == story,
+        _ => false,
+    };
+    document
+        .pages
+        .iter()
+        .enumerate()
+        .find_map(|(page, content)| Some((page, content.elements.iter().position(shows)?)))
 }
 
 /// Reads the bytes of a v5 file as the editor reads it, with the notices
