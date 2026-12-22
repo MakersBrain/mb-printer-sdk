@@ -31,9 +31,9 @@
 //! [`UNMAPPED`] lists the areas that are not converted yet. While it is not
 //! empty, a converted document does not pass
 //! `mb_studio_render::model::validate`, and the command line says so on every
-//! run: it has no output profile (E1-17), its text frames show stories it does
-//! not have (E1-16), its images and SVGs name resources it does not have, and
-//! its lines are stroked with [`UNMAPPED_PAINT`] (E1-15).
+//! run: its text frames show stories it does not have (E1-16), its images and
+//! SVGs name resources it does not have, and its lines are stroked with
+//! [`UNMAPPED_PAINT`] (E1-15).
 //!
 //! The crate also holds the v5 corpus it is tested on (`fixtures/v5`, written
 //! by mb-studio's `tools/convert-v5-corpus`) and the thermal output users get
@@ -70,7 +70,6 @@ pub use report::{Notice, NoticeCode, Report};
 pub const UNMAPPED: &[&str] = &[
     "paints, resources and ids (E1-15)",
     "text and fonts (E1-16)",
-    "the output profile and data (E1-17)",
 ];
 
 /// The time given for the times a file does not hold (row H3): an RFC 3339
@@ -159,7 +158,7 @@ pub fn convert(input: &[u8], options: &Options) -> Result<Conversion, Refusal> {
     let _placement = pages::map(&source, &mut document, &mut report)?;
     paints::map(&source, &mut document, &mut report);
     text::map(&source, &mut document, &mut report);
-    output::map(&source, &mut document, &mut report);
+    output::map(&source, &mut document)?;
     report.sort();
     Ok(Conversion { document, report })
 }
