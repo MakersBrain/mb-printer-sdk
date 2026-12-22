@@ -52,6 +52,13 @@ minor version until epic E3 switches the editor to it (see `VERSIONING.md`).
 - [fixtures/v6/invalid-semantic/](../fixtures/v6/invalid-semantic/):
   documents that pass the schema and break one of the rules below. Each one
   is the marked document with one change, named after the rule it breaks.
+- [fixtures/v6/converted/](../fixtures/v6/converted/): the four known v5
+  labels converted by `tools/convert-v5` (story E1-18), each with the
+  converter's report and the thermal record of what it printed in v5, which
+  E4 checks printing against. Its README says where they come from; they
+  stay after the converter is deleted.
+  `crates/mb-studio-render/tests/converted.rs` checks them against the schema
+  and `model::validate`.
 
 `crates/mb-studio-render/tests/schema.rs` checks on every CI run, with the
 Rust `jsonschema` crate 0.33, that the schema passes the 2020-12 metaschema,
