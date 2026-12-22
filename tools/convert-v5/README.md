@@ -189,7 +189,9 @@ exactly; rotations to millidegrees and opacities to permille with
   locking and zone stay on the group: the schema says they apply to its
   children (S8).
 - M8 and M9: `transform` in micrometres and millidegrees, and `opacity` in
-  permille, 1000 when the file has none.
+  permille, 1000 when the file has none. v5 lengths have no limit; a
+  position, size or bleed outside the schema's 100 m refuses the file
+  (`Refusal::NotRepresentable`), as no other value prints the same.
 - M10, constraints: `aspect` becomes `preserveAspect: true` and the first
   zone `zone`. `min-size` and `inside-media` are dropped (W8), one
   `constraint.dropped` per element naming both, and so is a zone the page
