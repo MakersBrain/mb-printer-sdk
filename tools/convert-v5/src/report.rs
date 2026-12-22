@@ -70,7 +70,8 @@ pub(crate) fn quoted(text: &str) -> String {
 /// E1-13, a row the plan does not have yet) are the rows of the editor
 /// state. `qr.quiet_zone_clamped` (M15) is E1-14's proposal: Appendix C
 /// gives M15 no notice yet. `data.label_cut` and `data.label_dropped` (D1)
-/// are E1-17's, which Appendix C adds to row D1.
+/// are E1-17's, which Appendix C adds to row D1, and `paint.unused_dropped`
+/// (M11) and `resource.name_cut` (M17) E1-15's, which it adds to those rows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[non_exhaustive]
 pub enum NoticeCode {
@@ -116,6 +117,12 @@ pub enum NoticeCode {
     /// D1: the label of a derived column, which v6 has no field for, is
     /// dropped when it differs from the column's name.
     DataLabelDropped,
+    /// M11: a gradient or pattern that never painted (on a shape that is not
+    /// filled, or a gradient beside a pattern) is dropped. Proposed by E1-15.
+    PaintUnusedDropped,
+    /// M17: a resource name longer than 256 characters is cut. Proposed by
+    /// E1-15.
+    ResourceNameCut,
     /// H7: the editor state is not an object, so it is ignored as the
     /// editor ignores it.
     EditorStateIgnored,
@@ -147,6 +154,8 @@ impl NoticeCode {
         Self::ImageDitherUnused,
         Self::DataLabelCut,
         Self::DataLabelDropped,
+        Self::PaintUnusedDropped,
+        Self::ResourceNameCut,
         Self::EditorStateIgnored,
         Self::EditorStateFieldInvalid,
     ];
@@ -174,6 +183,8 @@ impl NoticeCode {
             Self::ImageDitherUnused => "image.dither_unused",
             Self::DataLabelCut => "data.label_cut",
             Self::DataLabelDropped => "data.label_dropped",
+            Self::PaintUnusedDropped => "paint.unused_dropped",
+            Self::ResourceNameCut => "resource.name_cut",
             Self::EditorStateIgnored => "editor_state.ignored",
             Self::EditorStateFieldInvalid => "editor_state.field_invalid",
         }
@@ -199,6 +210,8 @@ impl NoticeCode {
             Self::TextPathDropped => "T8",
             Self::ImageDitherUnused => "O7",
             Self::DataLabelCut | Self::DataLabelDropped => "D1",
+            Self::PaintUnusedDropped => "M11",
+            Self::ResourceNameCut => "M17",
             Self::EditorStateIgnored => "H7",
             Self::EditorStateFieldInvalid => "H8",
         }
@@ -337,6 +350,8 @@ mod tests {
                 "image.dither_unused",
                 "data.label_cut",
                 "data.label_dropped",
+                "paint.unused_dropped",
+                "resource.name_cut",
                 "editor_state.ignored",
                 "editor_state.field_invalid",
             ]

@@ -62,15 +62,13 @@
 //!   because a frame cannot be written without `overflow`.
 //! - An image or SVG names its resource by the SHA-256 the file gives it
 //!   (row M16); E1-15 writes `resources`. An image's `fit` is copied here,
-//!   because the schema default would otherwise be written in its place;
-//!   `crop` and `rasterHint` are E1-15's.
-//! - A line's required `stroke` has the file's width, dash, cap and join,
-//!   and a paint that refers to the swatch [`UNMAPPED_PAINT`], which no
-//!   document has, until E1-15 maps the stroke (row M12).
+//!   because the schema default would otherwise be written in its place.
 //! - A path made from text keeps `outlinedText.text`; its `font` is E1-16's,
 //!   from the font resource [`Placement`] records for the element.
-//! - Fills, strokes of other shapes, barcode and QR colours and a 3D box's
-//!   `faceFills` (rows M11, M12, M20) are left out for E1-15.
+//! - Fills and strokes, a line's required stroke among them, barcode and QR
+//!   colours, a 3D box's `faceFills`, and an image's `crop` and `rasterHint`
+//!   (rows M11, M12, M16, M20, O7) are E1-15's: `paints::element` adds them
+//!   to each element before the page is read into the v6 types.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -82,8 +80,7 @@ use crate::canonical::ecmascript_number;
 use crate::editor_view::{
     Bounds, Constraint, ConstraintKind, ConstraintValue, Element as ViewElement, ElementKind,
     ErrorCorrection, FillRule, Generator, ImageFit, LabelShape, Overflow, PathCommandKind,
-    PathElement, Perspective, Shape, StrokeCap, StrokeDash, StrokeJoin, Symbology, Transform,
-    VerticalAlign, Zone,
+    PathElement, Perspective, Shape, Symbology, Transform, VerticalAlign, Zone,
 };
 use crate::header::is_v6_id;
 use crate::js::{self, number_string, sdk_colour};
@@ -92,12 +89,6 @@ use crate::report::{Notice, NoticeCode, Report, quoted};
 
 /// The id of the one page a v5 file becomes.
 pub(crate) const PAGE_ID: &str = "page-1";
-
-/// The swatch a line's stroke paint refers to until story E1-15 maps strokes
-/// (row M12): a line must have a stroke, and its colour is E1-15's. No
-/// document has this swatch, so `model::validate` refuses the reference
-/// rather than accept a colour the file does not hold. E1-15 removes it.
-pub const UNMAPPED_PAINT: &str = "convert-v5.unmapped-paint";
 
 /// The longest element name v6 allows, in characters (code points).
 const NAME_CHARACTERS: usize = 256;
@@ -201,7 +192,7 @@ fn bounds(what: &str, value: &Bounds) -> Result<Value, Refusal> {
 /// first 32 hex digits, lower case, of the SHA-256 of its UTF-8 bytes, as
 /// the document id of row H1 is derived, then `-2`, `-3` and so on while
 /// that is taken. 35 characters or a few more, inside the pattern.
-fn replacement_id(old: &str, taken: &BTreeSet<String>) -> String {
+pub(crate) fn replacement_id(old: &str, taken: &BTreeSet<String>) -> String {
     let digest = Sha256::digest(old.as_bytes());
     let mut base = String::from("v5-");
     for byte in &digest[..16] {
@@ -298,7 +289,8 @@ impl Notices<'_> {
 /// # Errors
 ///
 /// [`Refusal::NotRepresentable`] for a barcode or QR code whose data is
-/// longer than v6 allows: shortening it would print another code.
+/// longer than v6 allows: shortening it would print another code; and as
+/// `paints::element` refuses an element.
 pub(crate) fn map(
     source: &Source<'_>,
     document: &mut StudioDocument,
@@ -496,7 +488,9 @@ pub(crate) fn map(
             transform.x += ex - vx;
             transform.y += ey - vy;
         }
-        elements.push(context.element(element, &transform, &mut notices)?);
+        let mut value = context.element(element, &transform, &mut notices)?;
+        crate::paints::element(source, element, index, &mut value, report)?;
+        elements.push(value);
         placement.elements[index] = Some(Placed {
             page: 0,
             index: position,
@@ -917,13 +911,8 @@ impl Context<'_> {
                 set("type", json!("svg"));
                 set("resource", json!(self.resources[svg.resource_id.as_str()]));
             }
-            ElementKind::Line(shape) => {
-                set("type", json!("line"));
-                set(
-                    "stroke",
-                    unmapped_stroke(shape.stroke_width, shape, notices),
-                );
-            }
+            // Its stroke is E1-15's (`paints`).
+            ElementKind::Line(_) => set("type", json!("line")),
             ElementKind::Rectangle(shape) => {
                 set("type", json!("rectangle"));
                 let radius = shape.corner_radius.unwrap_or(0.0);
@@ -1065,30 +1054,6 @@ fn data<'a>(text: &'a str, what: &str, id: &str) -> Result<&'a str, Refusal> {
         )));
     }
     Ok(text)
-}
-
-/// A line's stroke: its width, dash, cap and join, and the paint E1-15 maps
-/// (row M12), meanwhile [`UNMAPPED_PAINT`].
-fn unmapped_stroke(width: f64, shape: &Shape, notices: &mut Notices<'_>) -> Value {
-    json!({
-        "width": notices.bounded("line's strokeWidth", width, scaled(width, 1000.0), 0, MAX_UM),
-        "paint": {"type": "solid", "color": {"swatch": UNMAPPED_PAINT}},
-        "dash": match shape.stroke_dash.unwrap_or(StrokeDash::Solid) {
-            StrokeDash::Solid => "solid",
-            StrokeDash::Dashed => "dashed",
-            StrokeDash::Dotted => "dotted",
-        },
-        "cap": match shape.stroke_cap.unwrap_or(StrokeCap::Butt) {
-            StrokeCap::Butt => "butt",
-            StrokeCap::Round => "round",
-            StrokeCap::Square => "square",
-        },
-        "join": match shape.stroke_join.unwrap_or(StrokeJoin::Miter) {
-            StrokeJoin::Miter => "miter",
-            StrokeJoin::Round => "round",
-            StrokeJoin::Bevel => "bevel",
-        },
-    })
 }
 
 /// `rounded`, `randomAmount` and `randomSeed` of a polygon or star, as the

@@ -5,6 +5,58 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 
 ## Unreleased
 
+- The v5 to v6 converter in `tools/convert-v5` (unpublished) writes the
+  paints, resources and extensions (story E1-15, rows M11, M12, M16 to M18,
+  M20 and O7), as v5 printed them: fills, strokes, gradients, patterns and a
+  3D box's face fills keep their alpha where the editor printed the shape as
+  a drawing, read as resvg read them, and are opaque where the SDK printed it
+  natively; a native rectangle's stroke has a mitre join, the SDK's square
+  corners, and a 3D box with face fills a solid stroke; barcode and QR
+  colours; an image's crop in permille of the source, its inversion, and its
+  dither where the label printed with it; resources keyed by the SHA-256 of
+  their bytes, a font of the editor state by the state's bytes, with the
+  editor's names and portable origins and standard base64; other programs'
+  extensions. It reports `colour.unparsed`, `image.crop_output_changes`,
+  `image.dither_unused`, `resource.merged`, `resource.origin_dropped`,
+  `extension.dropped`, and the new `paint.unused_dropped` and
+  `resource.name_cut`, proposed for rows M11 and M17, and refuses a gradient
+  of more than 32 stops. With E1-16 and E1-17, every area is mapped:
+  `UNMAPPED` is empty, the command no longer warns, the marker swatch
+  `convert-v5.unmapped-paint` is gone, and every converted document of the
+  tests passes the whole `model::validate` with no placeholder. The
+  converter depends on base64 0.22 and svgtypes 0.15, both already in the
+  lock file for the SDK; the licence inventory does not change. Nothing in
+  the label formats, the published crates or the npm package changes.
+
+- The v5 to v6 converter in `tools/convert-v5` (unpublished) writes text
+  (story E1-16, rows T1 to T9): each text frame shows a story of its own with
+  the editor's normalised runs, and the document has a font for each face the
+  text prints in, as the editor's print path sends it to the SDK, which a
+  test checks for every text element of the corpus. Text without a font
+  resource gets the font `bitmap-8x8` (`builtin: bitmap-8x8`), reported with
+  `font.bitmap` when the editor showed it in another family than
+  `sans-serif`; an embedded face is a font naming its resource by the
+  SHA-256 the v5 file gives it (for a face only the editor state holds, the
+  SHA-256 of the state's bytes), with the editor state's family, weight and
+  style, or those of the font's `name`, `OS/2` and `head` tables. No font
+  file is added: the four known files print in the bitmap face alone. Text
+  colours are opaque, as the editor's print path sends them. Converted text
+  always gets the line height the editor shows and sends to direct and v5
+  local printing: the file's `lineHeightPermille`, else the editor state's
+  `lineHeight`, else 1.2, in permille; one outside 100 to 10000 is refused.
+  Cloud prints and local agents without document-v5 printed all text in the
+  v4 stacked layout, because the downgrade drops the field from every
+  element; the five test-fixture frames without it in the file
+  (`product-label`, `sdk-v5-text`) now print as direct printing printed
+  them. A text path on a path becomes the frame's `path`, in
+  permille, and any other is dropped with `text_path.dropped`; outlined text
+  names its font. Converted documents now fail validation only for the
+  missing output profile, the resources E1-15 writes and the line stroke
+  marker. The converter depends on `wuff` at the version mb-printer-core
+  already uses, to read the names of WOFF and WOFF2 faces; the licence
+  inventory does not change, and nothing in the label formats, the published
+  crates or the npm package changes.
+
 - The v5 to v6 converter in `tools/convert-v5` (unpublished) gives every
   converted document its output profile and its data (story E1-17, rows O1 to
   O6 and D1 to D4): one profile `thermal`, `kind: thermal`, mono, with the

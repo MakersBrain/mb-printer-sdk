@@ -533,11 +533,14 @@ dependencies = [
 name = "convert-v5"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "mb-printer-core",
  "mb-studio-render",
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "svgtypes",
+ "wuff",
 ]
 
 [[package]]

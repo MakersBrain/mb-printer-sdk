@@ -28,12 +28,11 @@
 //! | `output` | O1 to O6, D1 to D4 | E1-17 |
 //! | [`canonical`] | H6 | E1-12 |
 //!
-//! [`UNMAPPED`] lists the areas that are not converted yet. While it is not
-//! empty, a converted document does not pass
-//! `mb_studio_render::model::validate`, and the command line says so on every
-//! run: its text frames show stories it does not have (E1-16), its images and
-//! SVGs name resources it does not have, and its lines are stroked with
-//! [`UNMAPPED_PAINT`] (E1-15).
+//! Every area of a v5 document is mapped now: [`UNMAPPED`], which listed the
+//! areas not converted yet while the stories landed, is empty, and the
+//! command line no longer warns. A converted document passes
+//! `mb_studio_render::model::validate`, which the tests check for every
+//! output; E1-18 makes the converter refuse an output that fails it.
 //!
 //! The crate also holds the v5 corpus it is tested on (`fixtures/v5`, written
 //! by mb-studio's `tools/convert-v5-corpus`) and the thermal output users get
@@ -60,17 +59,14 @@ use std::str::FromStr;
 use mb_studio_render::model::{StudioDocument, is_date_time};
 
 pub use editor_view::EditorView;
-pub use pages::UNMAPPED_PAINT;
 pub use read::{Refusal, VersionFound};
 pub use report::{Notice, NoticeCode, Report};
+pub use text::BITMAP_FONT;
 
 /// The areas of a v5 document that this version of the converter does not
-/// convert yet, each with the story that adds it. Each story removes its
-/// entry; the command line warns while any is left.
-pub const UNMAPPED: &[&str] = &[
-    "paints, resources and ids (E1-15)",
-    "text and fonts (E1-16)",
-];
+/// convert yet, each with the story that adds it. Each story removed its
+/// entry, and none is left; the command line warns while any is.
+pub const UNMAPPED: &[&str] = &[];
 
 /// The time given for the times a file does not hold (row H3): an RFC 3339
 /// date-time, as the v6 schema's `format: date-time` reads it.
@@ -154,10 +150,10 @@ pub fn convert(input: &[u8], options: &Options) -> Result<Conversion, Refusal> {
     let mut report = Report::default();
     report_editor_state(&source, &mut report);
     let mut document = header::map(&source, options, &mut report)?;
-    // Where each v5 element went, for E1-15 and E1-16 to find it.
-    let _placement = pages::map(&source, &mut document, &mut report)?;
-    paints::map(&source, &mut document, &mut report);
-    text::map(&source, &mut document, &mut report);
+    // Where each v5 element went, for E1-16 to find it.
+    let placement = pages::map(&source, &mut document, &mut report)?;
+    paints::map(&source, &mut document, &mut report)?;
+    text::map(&source, &placement, &mut document, &mut report)?;
     output::map(&source, &mut document, &mut report)?;
     report.sort();
     Ok(Conversion { document, report })

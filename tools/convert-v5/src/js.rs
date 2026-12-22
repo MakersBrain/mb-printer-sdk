@@ -149,7 +149,7 @@ const NAMED: &[(&str, &str)] = &[
     ("orange", "#ffa500"),
 ];
 
-/// The editor's `sdkColour` (`core/colour.ts:38-53`): `#rrggbb` for a CSS hex,
+/// The editor's `sdkColour` (`core/colour.ts:38-52`): `#rrggbb` for a CSS hex,
 /// `rgb()`/`rgba()` or a named colour, the alpha dropped; `None` for
 /// anything else. A channel that `parseFloat` cannot read is written `NaN`,
 /// as the editor writes it.
