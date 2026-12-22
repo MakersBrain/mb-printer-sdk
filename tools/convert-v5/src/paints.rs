@@ -11,16 +11,15 @@
 //!   cannot draw (a gradient or pattern fill, a dash, a rounded corner, a line
 //!   cap) went to the printer as an SVG drawing that resvg rendered
 //!   (`printsAsSvg` and `thermalSvgResource`, `engine/thermal-svg.ts:13-72`),
-//!   with the editor's CSS colours. Their colours keep their alpha (W4),
-//!   through [`sdk_colour_alpha`], the editor's `sdkColour`
-//!   (`core/colour.ts:38-52`) keeping the alpha. The fill is the pattern, else
-//!   the gradient, else `fillColor`, black when there is none; the stroke is
-//!   `strokeColor`, black when there is none, and is drawn whenever its width
-//!   is not 0. A colour the port cannot read is reported with
-//!   `colour.unparsed` and is what resvg made of it: black for a fill, a stop
-//!   or a face (`usvg` `convert_paint` and `convert_stops`), no stroke for a
-//!   stroke. `none` is no paint, and `transparent` is `#00000000`, as resvg
-//!   reads them.
+//!   with the editor's CSS colours. Their colours are read as resvg read
+//!   them, with svgtypes at resvg's version, and keep their alpha (W4). The
+//!   fill is the pattern, else the gradient, else `fillColor`, black when
+//!   there is none; the stroke is `strokeColor`, black when there is none,
+//!   and is drawn whenever its width is not 0. A colour svgtypes cannot read
+//!   is reported with `colour.unparsed` and is what resvg made of it: black
+//!   for a fill, a stop or a face, no stroke for a stroke (usvg 0.45
+//!   `parser/style.rs:127-150` and `parser/paint_server.rs:275-300`). `none`
+//!   is no paint and `transparent` is `#00000000`, as resvg reads them.
 //! - **Native**: other rectangles, ellipses, triangles and lines went to the
 //!   SDK as v5 fields (`sdk-document.ts:267-284`), their colours through
 //!   `sdkColour`, which drops the alpha, and the SDK printed them opaque. So
@@ -31,8 +30,9 @@
 //!   filled shape only when it names a stroke colour (`render.rs:928-935`,
 //!   while the canvas strokes it in black). Each is reported with
 //!   `colour.unparsed`. Their dash is solid and their cap butt, or they would
-//!   have been drawn; their join is the editor's, which the SDK's own outline
-//!   did not follow.
+//!   have been drawn. A rectangle's join is `miter`: the SDK outlines it as a
+//!   band with square outer corners (`rect`, `render.rs:1370-1385`), whatever
+//!   join the editor showed. An ellipse's or triangle's join is the editor's.
 //!
 //! In both, a stroke whose width is 0 and that has no colour is no stroke
 //! (M12), and so is a stroke the print did not draw; a line always has one,
@@ -40,8 +40,11 @@
 //! colours (M20) are the file's own `#rrggbb`, which v5 already required.
 //! Gradient stops (M11) are in permille, made non-decreasing as SVG reads
 //! them, with their opacity in the colour's alpha; pattern scales are in
-//! permille. A 3D box's `faceFills` go to its generator, as the drawing
-//! fills each face.
+//! permille. A gradient or pattern that never painted, on a shape that is
+//! not filled or a gradient beside a pattern, is dropped with
+//! `paint.unused_dropped`. A 3D box's `faceFills` go to its generator, as
+//! the drawing fills each face, and its stroke is solid, as the drawing
+//! stroked the faces without a dash.
 //!
 //! Images (M16, O7): `crop` in permille of the source (question 4), with
 //! `image.crop_output_changes` when that prints other pixels than v5's
@@ -55,6 +58,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use std::str::FromStr as _;
+
 use base64::Engine as _;
 use mb_printer_core::limits::ProcessingLimits;
 use mb_printer_core::resources::normalize_with_limits;
@@ -65,10 +70,10 @@ use sha2::{Digest, Sha256};
 use crate::editor_state;
 use crate::editor_view::{
     Bounds, Dither, DitherAlgorithm, Element as ViewElement, ElementKind, FillGradient,
-    FillPattern, Generator, GradientKind, ImageElement, PathCommandKind, PathElement, PatternKind,
-    Shape, StrokeCap, StrokeDash, StrokeJoin,
+    FillPattern, FontResource, Generator, GradientKind, ImageElement, PathCommandKind, PathElement,
+    PatternKind, Shape, StrokeCap, StrokeDash, StrokeJoin,
 };
-use crate::js::{self, sdk_colour, sdk_colour_alpha, with_opacity};
+use crate::js::{self, sdk_colour};
 use crate::read::{Refusal, Source};
 use crate::report::{Notice, NoticeCode, Report, quoted};
 
@@ -119,16 +124,83 @@ impl Notices<'_> {
             .push(Notice::element(code, 0, self.element, message));
     }
 
-    /// `colour.unparsed` for the colour `value` of `field`, with what it is
-    /// now.
-    fn unparsed(&mut self, field: &str, value: &str, outcome: &str) {
+    /// `colour.unparsed` for the colour `value` of `field`, which `reader`
+    /// (`sdkColour` for a shape the SDK printed, resvg for a drawing) could
+    /// not read, with what it is now.
+    fn unparsed(&mut self, field: &str, value: &str, reader: &str, outcome: &str) {
         self.push(
             NoticeCode::ColourUnparsed,
             format!(
-                "The {field} {} is not a colour sdkColour reads; {outcome}.",
+                "The {field} {} is not a colour {reader} reads; {outcome}.",
                 quoted(value)
             ),
         );
+    }
+}
+
+/// Who read a drawing's colours.
+const RESVG: &str = "resvg";
+
+/// Who read the colours of a shape the SDK printed.
+const SDK_COLOUR: &str = "sdkColour";
+
+/// Whether a drawing's paint fills or strokes, which decides what resvg
+/// does with a paint it cannot read or one that inherits.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Use {
+    Fill,
+    Stroke,
+}
+
+/// A drawing's paint as resvg read it.
+enum SvgPaint {
+    /// A colour, `#rrggbb` or `#rrggbbaa`.
+    Colour(String),
+    /// No paint.
+    Nothing,
+    /// A value svgtypes cannot read: black for a fill, nothing for a stroke.
+    Unparsed,
+}
+
+/// A paint of the drawing as usvg reads its `fill` or `stroke` attribute
+/// (`convert_paint`, `parser/style.rs:127-150`): a colour with its alpha;
+/// `none`, a context paint, or an `inherit` the drawing's root does not set
+/// for a stroke, as nothing; `currentColor`, with no `color` in the
+/// drawing, or an `inherit` for a fill, as black; a `url()`, which names
+/// nothing in the drawing, as its fallback.
+fn svg_paint(text: &str, usage: Use) -> SvgPaint {
+    match svgtypes::Paint::from_str(text) {
+        Ok(svgtypes::Paint::Color(colour)) => SvgPaint::Colour(svg_colour(colour, 1.0)),
+        Ok(svgtypes::Paint::CurrentColor) => SvgPaint::Colour(BLACK.to_owned()),
+        Ok(svgtypes::Paint::Inherit) => match usage {
+            Use::Fill => SvgPaint::Colour(BLACK.to_owned()),
+            Use::Stroke => SvgPaint::Nothing,
+        },
+        Ok(svgtypes::Paint::FuncIRI(_, fallback)) => match fallback {
+            Some(svgtypes::PaintFallback::Color(colour)) => {
+                SvgPaint::Colour(svg_colour(colour, 1.0))
+            }
+            Some(svgtypes::PaintFallback::CurrentColor) => SvgPaint::Colour(BLACK.to_owned()),
+            Some(svgtypes::PaintFallback::None) | None => SvgPaint::Nothing,
+        },
+        Ok(
+            svgtypes::Paint::None | svgtypes::Paint::ContextFill | svgtypes::Paint::ContextStroke,
+        ) => SvgPaint::Nothing,
+        Err(_) => SvgPaint::Unparsed,
+    }
+}
+
+/// An svgtypes colour as v6 writes it, its alpha times `opacity`: `#rrggbb`
+/// when opaque, `#rrggbbaa` otherwise.
+fn svg_colour(colour: svgtypes::Color, opacity: f64) -> String {
+    // 0 to 255 after the clamp.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let alpha = (f64::from(colour.alpha) * opacity.clamp(0.0, 1.0)).round() as u8;
+    let rgb = format!("#{:02x}{:02x}{:02x}", colour.red, colour.green, colour.blue);
+    if alpha == 255 {
+        rgb
+    } else {
+        format!("{rgb}{alpha:02x}")
     }
 }
 
@@ -137,11 +209,6 @@ fn is_hex(text: &str) -> bool {
     text.len() == 7
         && text.starts_with('#')
         && text[1..].bytes().all(|byte| byte.is_ascii_hexdigit())
-}
-
-/// Whether a CSS paint is `none`, which SVG reads as no paint.
-fn is_none(text: &str) -> bool {
-    text.trim().eq_ignore_ascii_case("none")
 }
 
 /// A whole number as an `i64`, saturating far outside every v6 range.
@@ -247,29 +314,34 @@ pub(crate) fn element(
     match &element.kind {
         ElementKind::Line(shape) => {
             let painted = Painted::shape(shape);
+            unused_paint(&painted, &mut notices);
             let stroke = if drawn {
                 drawn_stroke(&painted, true, &mut notices)
             } else {
-                native_stroke(&painted, true, &mut notices)
+                native_stroke(&painted, Outline::Line, &mut notices)
             };
             value.insert("stroke".into(), stroke.expect("a line always has a stroke"));
         }
-        ElementKind::Rectangle(shape)
-        | ElementKind::Ellipse(shape)
+        ElementKind::Rectangle(shape) => shape_paint(
+            &Painted::shape(shape),
+            (!drawn).then_some(Outline::Rectangle),
+            &element.id,
+            value,
+            &mut notices,
+        )?,
+        ElementKind::Ellipse(shape)
         | ElementKind::Triangle(shape)
         | ElementKind::Polygon(shape)
-        | ElementKind::Star(shape) => {
-            shape_paint(
-                &Painted::shape(shape),
-                drawn,
-                &element.id,
-                value,
-                &mut notices,
-            )?;
-        }
+        | ElementKind::Star(shape) => shape_paint(
+            &Painted::shape(shape),
+            (!drawn).then_some(Outline::Shape),
+            &element.id,
+            value,
+            &mut notices,
+        )?,
         ElementKind::Path(path) => {
             let painted = Painted::path(path);
-            shape_paint(&painted, true, &element.id, value, &mut notices)?;
+            shape_paint(&painted, None, &element.id, value, &mut notices)?;
             face_fills(path, &element.id, value, &mut notices)?;
         }
         ElementKind::Barcode(barcode) => code_colour(barcode.color.as_deref(), value, &mut notices),
@@ -287,27 +359,70 @@ pub(crate) fn element(
     Ok(())
 }
 
-/// `fill` and `stroke` of a shape or path.
+/// How the SDK outlined a shape it printed.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Outline {
+    /// A line, always stroked.
+    Line,
+    /// A rectangle, outlined as a band with square outer corners.
+    Rectangle,
+    /// An ellipse or triangle.
+    Shape,
+}
+
+/// `paint.unused_dropped` for a gradient or pattern that never painted: on
+/// a shape that is not filled, or a gradient beside the pattern that fills
+/// the shape (`thermalSvgResource`, `thermal-svg.ts:27-33`). A gradient of
+/// fewer than two stops paints nothing anywhere and is dropped silently, as
+/// are settings no paint has (a radial gradient's angle, an unfilled
+/// shape's `fillColor`).
+fn unused_paint(painted: &Painted<'_>, notices: &mut Notices<'_>) {
+    let gradient = painted.gradient().is_some();
+    let pattern = painted.pattern.is_some();
+    if !painted.filled {
+        for (unused, what) in [(pattern, "pattern"), (gradient, "gradient")] {
+            if unused {
+                notices.push(
+                    NoticeCode::PaintUnusedDropped,
+                    format!(
+                        "The fill {what} never printed, as the shape is not filled; it is \
+                         dropped."
+                    ),
+                );
+            }
+        }
+    } else if pattern && gradient {
+        notices.push(
+            NoticeCode::PaintUnusedDropped,
+            "The fill gradient never printed, as the shape's pattern fills it; it is dropped."
+                .to_owned(),
+        );
+    }
+}
+
+/// `fill` and `stroke` of a shape or path: native, as the SDK outlined it,
+/// or drawn when `native` is `None`.
 fn shape_paint(
     painted: &Painted<'_>,
-    drawn: bool,
+    native: Option<Outline>,
     id: &str,
     value: &mut Map<String, Value>,
     notices: &mut Notices<'_>,
 ) -> Result<(), Refusal> {
-    let fill = if drawn {
-        drawn_fill(painted, id, notices)?
-    } else {
-        native_fill(painted, notices)
+    unused_paint(painted, notices);
+    let (fill, stroke) = match native {
+        Some(outline) => (
+            native_fill(painted, notices),
+            native_stroke(painted, outline, notices),
+        ),
+        None => (
+            drawn_fill(painted, id, notices)?,
+            drawn_stroke(painted, false, notices),
+        ),
     };
     if let Some(fill) = fill {
         value.insert("fill".into(), fill);
     }
-    let stroke = if drawn {
-        drawn_stroke(painted, false, notices)
-    } else {
-        native_stroke(painted, false, notices)
-    };
     if let Some(stroke) = stroke {
         value.insert("stroke".into(), stroke);
     }
@@ -333,6 +448,7 @@ fn native_fill(painted: &Painted<'_>, notices: &mut Notices<'_>) -> Option<Value
                 notices.unparsed(
                     "fill colour",
                     text,
+                    SDK_COLOUR,
                     "the shape is filled in black, as v5 printed it",
                 );
                 BLACK.to_owned()
@@ -341,8 +457,27 @@ fn native_fill(painted: &Painted<'_>, notices: &mut Notices<'_>) -> Option<Value
     Some(solid(&colour))
 }
 
+/// A colour of the drawing used as a fill: what resvg filled with, black
+/// for a value it cannot read (reported for `field`), transparent for no
+/// paint.
+fn drawn_fill_colour(text: &str, field: &str, notices: &mut Notices<'_>) -> String {
+    match svg_paint(text, Use::Fill) {
+        SvgPaint::Colour(colour) => colour,
+        SvgPaint::Nothing => TRANSPARENT.to_owned(),
+        SvgPaint::Unparsed => {
+            notices.unparsed(
+                field,
+                text,
+                RESVG,
+                "it is black, as the printed drawing filled it",
+            );
+            BLACK.to_owned()
+        }
+    }
+}
+
 /// The fill of a shape the editor drew: the pattern, else the gradient,
-/// else `fillColor` with its alpha, black when there is none.
+/// else `fillColor` (`fillColor ?? 'black'`) as resvg read it.
 fn drawn_fill(
     painted: &Painted<'_>,
     id: &str,
@@ -357,23 +492,27 @@ fn drawn_fill(
     if let Some(gradient) = painted.gradient() {
         return gradient_paint(gradient, id, notices).map(Some);
     }
-    Ok(match painted.fill_color {
-        None => Some(solid(BLACK)),
-        Some(text) if is_none(text) => None,
-        Some(text) => Some(solid(&sdk_colour_alpha(text).unwrap_or_else(|| {
+    let text = painted.fill_color.unwrap_or("black");
+    Ok(match svg_paint(text, Use::Fill) {
+        SvgPaint::Colour(colour) => Some(solid(&colour)),
+        SvgPaint::Nothing => None,
+        SvgPaint::Unparsed => {
             notices.unparsed(
                 "fill colour",
                 text,
+                RESVG,
                 "the shape is filled in black, as the printed drawing filled it",
             );
-            BLACK.to_owned()
-        }))),
+            Some(solid(BLACK))
+        }
     })
 }
 
-/// A gradient: stops in permille, non-decreasing as SVG reads them, the
-/// opacity in the colour's alpha; a linear gradient's angle in
-/// millidegrees, as the drawing rotates it (`thermal-svg.ts:62-67`).
+/// A gradient: stops in permille, non-decreasing as SVG reads them, each
+/// colour as usvg reads `stop-color` (`convert_stops`,
+/// `parser/paint_server.rs:275-300`) with the stop's opacity in its alpha;
+/// a linear gradient's angle in millidegrees, as the drawing rotates it
+/// (`thermal-svg.ts:62-67`).
 fn gradient_paint(
     gradient: &FillGradient,
     id: &str,
@@ -394,17 +533,23 @@ fn gradient_paint(
         .map(|(number, stop)| {
             let offset = whole(js::mm(stop.offset.clamp(0.0, 1.0))).max(previous);
             previous = offset;
-            let colour = sdk_colour_alpha(&stop.color).unwrap_or_else(|| {
-                notices.unparsed(
-                    &format!("colour of gradient stop {number}"),
-                    &stop.color,
-                    "the stop is black, as the printed drawing made it",
-                );
-                BLACK.to_owned()
-            });
+            // `currentColor`, with no `color` in the drawing, is black.
+            let colour = if stop.color == "currentColor" {
+                svgtypes::Color::black()
+            } else {
+                svgtypes::Color::from_str(&stop.color).unwrap_or_else(|_| {
+                    notices.unparsed(
+                        &format!("colour of gradient stop {number}"),
+                        &stop.color,
+                        RESVG,
+                        "the stop is black, as the printed drawing made it",
+                    );
+                    svgtypes::Color::black()
+                })
+            };
             json!({
                 "offset": offset,
-                "color": with_opacity(&colour, stop.opacity.unwrap_or(1.0)),
+                "color": svg_colour(colour, stop.opacity.unwrap_or(1.0)),
             })
         })
         .collect();
@@ -418,30 +563,31 @@ fn gradient_paint(
     })
 }
 
-/// A pattern: its colours with their alpha, the scale in permille of the
+/// A pattern: its colours as resvg read them, the scale in permille of the
 /// pattern's size, clamped from 0.5 to 20 as the drawing clamps it
-/// (`thermal-svg.ts:121-133`).
+/// (`thermal-svg.ts:121-133`). The background and the dots are filled; the
+/// lines of a diagonal or grid pattern are stroked with the foreground, so a
+/// foreground resvg cannot read leaves them out.
 fn pattern_paint(pattern: &FillPattern, notices: &mut Notices<'_>) -> Value {
-    let background = sdk_colour_alpha(&pattern.background).unwrap_or_else(|| {
-        notices.unparsed(
-            "pattern background",
-            &pattern.background,
-            "it is black, as the printed drawing filled it",
-        );
-        BLACK.to_owned()
-    });
-    // The dots are filled with the foreground, the lines stroked with it.
-    let (foreground_default, outcome) = match pattern.kind {
-        PatternKind::Dots => (BLACK, "it is black, as the printed drawing filled the dots"),
-        PatternKind::Diagonal | PatternKind::Grid => (
-            TRANSPARENT,
-            "it is transparent, as the printed drawing left the lines out",
-        ),
+    let background = drawn_fill_colour(&pattern.background, "pattern background", notices);
+    let foreground = match pattern.kind {
+        PatternKind::Dots => drawn_fill_colour(&pattern.foreground, "pattern foreground", notices),
+        PatternKind::Diagonal | PatternKind::Grid => {
+            match svg_paint(&pattern.foreground, Use::Stroke) {
+                SvgPaint::Colour(colour) => colour,
+                SvgPaint::Nothing => TRANSPARENT.to_owned(),
+                SvgPaint::Unparsed => {
+                    notices.unparsed(
+                        "pattern foreground",
+                        &pattern.foreground,
+                        RESVG,
+                        "it is transparent, as the printed drawing left the lines out",
+                    );
+                    TRANSPARENT.to_owned()
+                }
+            }
+        }
     };
-    let foreground = sdk_colour_alpha(&pattern.foreground).unwrap_or_else(|| {
-        notices.unparsed("pattern foreground", &pattern.foreground, outcome);
-        foreground_default.to_owned()
-    });
     json!({
         "type": "pattern",
         "pattern": match pattern.kind {
@@ -497,8 +643,14 @@ fn stroke_value(painted: &Painted<'_>, width: i64, colour: &str) -> Value {
 /// The stroke of a shape the SDK printed (`render.rs:928-939`): a line's
 /// always; another shape's when its width is not 0 or it names a colour,
 /// and, when it is filled, only when it names a colour v5 reads, as the SDK
-/// outlines a filled shape only then.
-fn native_stroke(painted: &Painted<'_>, line: bool, notices: &mut Notices<'_>) -> Option<Value> {
+/// outlines a filled shape only then. A rectangle's join is `miter`, the
+/// square corners of the SDK's band (`rect`, `render.rs:1370-1385`).
+fn native_stroke(
+    painted: &Painted<'_>,
+    outline: Outline,
+    notices: &mut Notices<'_>,
+) -> Option<Value> {
+    let line = outline == Outline::Line;
     let width = stroke_width(painted, notices);
     let colour = painted
         .stroke_color
@@ -510,7 +662,7 @@ fn native_stroke(painted: &Painted<'_>, line: bool, notices: &mut Notices<'_>) -
         } else {
             "the shape is filled, so v5 printed it without an outline, and it has no stroke"
         };
-        notices.unparsed("stroke colour", text, outcome);
+        notices.unparsed("stroke colour", text, SDK_COLOUR, outcome);
     }
     if !line && ((painted.filled && !named) || (width == 0 && !named)) {
         return None;
@@ -519,31 +671,34 @@ fn native_stroke(painted: &Painted<'_>, line: bool, notices: &mut Notices<'_>) -
         Some((_, Some(hex))) => hex,
         _ => BLACK.to_owned(),
     };
-    Some(stroke_value(painted, width, &colour))
+    let mut stroke = stroke_value(painted, width, &colour);
+    if outline == Outline::Rectangle {
+        stroke["join"] = json!("miter");
+    }
+    Some(stroke)
 }
 
-/// The stroke of a shape the editor drew: `strokeColor` with its alpha,
-/// black when there is none, drawn when its width is not 0 or it names a
-/// colour. A line keeps a transparent stroke where the drawing had none.
+/// The stroke of a shape the editor drew: `strokeColor ?? 'black'` as resvg
+/// read it, drawn when its width is not 0 or it names a colour. A line
+/// keeps a transparent stroke where the drawing had none.
 fn drawn_stroke(painted: &Painted<'_>, line: bool, notices: &mut Notices<'_>) -> Option<Value> {
     let width = stroke_width(painted, notices);
-    let colour = match painted.stroke_color {
-        None => Some(BLACK.to_owned()),
-        Some(text) if is_none(text) => None,
-        Some(text) => {
-            let colour = sdk_colour_alpha(text);
-            if colour.is_none() {
-                notices.unparsed(
-                    "stroke colour",
-                    text,
-                    if line {
-                        "the line is transparent, as the printed drawing left it out"
-                    } else {
-                        "it has no stroke, as the printed drawing had none"
-                    },
-                );
-            }
-            colour
+    let text = painted.stroke_color.unwrap_or("black");
+    let colour = match svg_paint(text, Use::Stroke) {
+        SvgPaint::Colour(colour) => Some(colour),
+        SvgPaint::Nothing => None,
+        SvgPaint::Unparsed => {
+            notices.unparsed(
+                "stroke colour",
+                text,
+                RESVG,
+                if line {
+                    "the line is transparent, as the printed drawing left it out"
+                } else {
+                    "it has no stroke, as the printed drawing had none"
+                },
+            );
+            None
         }
     };
     match colour {
@@ -555,10 +710,11 @@ fn drawn_stroke(painted: &Painted<'_>, line: bool, notices: &mut Notices<'_>) ->
 }
 
 /// A 3D box's `faceFills`, which the drawing fills each subpath with
-/// (`thermal-svg.ts:37-57`): each colour with its alpha, `none` as
+/// (`thermal-svg.ts:37-57`): each colour as resvg read it, `none` as
 /// transparent. Entries past the path's subpaths never printed; past the
 /// six v6 holds, they are left out when the path has no more than six
-/// subpaths, and the file is refused otherwise.
+/// subpaths, and the file is refused otherwise. The drawing stroked the
+/// faces without a dash, so the stroke is solid.
 fn face_fills(
     path: &PathElement,
     id: &str,
@@ -594,21 +750,18 @@ fn face_fills(
         .iter()
         .enumerate()
         .map(|(number, text)| {
-            if is_none(text) {
-                return json!(TRANSPARENT);
-            }
-            json!(sdk_colour_alpha(text).unwrap_or_else(|| {
-                notices.unparsed(
-                    &format!("fill of face {number}"),
-                    text,
-                    "the face is black, as the printed drawing filled it",
-                );
-                BLACK.to_owned()
-            }))
+            json!(drawn_fill_colour(
+                text,
+                &format!("fill of face {number}"),
+                notices
+            ))
         })
         .collect();
     if let Some(Value::Object(generator)) = value.get_mut("generator") {
         generator.insert("faceFills".into(), Value::Array(colours));
+    }
+    if let Some(Value::Object(stroke)) = value.get_mut("stroke") {
+        stroke.insert("dash".into(), json!("solid"));
     }
     Ok(())
 }
@@ -625,7 +778,12 @@ fn code_colour(colour: Option<&str>, value: &mut Map<String, Value>, notices: &m
     } else {
         // v5's `validate` refuses such a colour, so no file the converter
         // reads has one.
-        notices.unparsed("colour", colour, "it is left out, so the code prints black");
+        notices.unparsed(
+            "colour",
+            colour,
+            SDK_COLOUR,
+            "it is left out, so the code prints black",
+        );
     }
 }
 
@@ -748,9 +906,24 @@ struct Held<'a> {
     /// Its v5 id.
     id: &'a str,
     name: &'a str,
-    media_type: &'a str,
+    /// The media types it may be written with, the first that v6 can hold.
+    media_types: Vec<&'a str>,
     origin: Option<(&'a str, &'a str)>,
     bytes: Vec<u8>,
+}
+
+/// The bytes the editor prints a font of its state with: its `data`, as the
+/// SDK decodes a resource (`Resource::decoded_bytes`); `None` when they do
+/// not decode or are empty. `text` names the font by their SHA-256.
+pub(crate) fn state_font_bytes(font: &FontResource) -> Option<Vec<u8>> {
+    mb_printer_core::document::Resource {
+        id: font.id.clone(),
+        media_type: font.mime_type.clone(),
+        sha256: String::new(),
+        data_base64: font.data.clone(),
+    }
+    .decoded_bytes()
+    .filter(|bytes| !bytes.is_empty())
 }
 
 /// Maps the document's `resources` (M17) and `extensions` (M18) from
@@ -774,9 +947,12 @@ pub(crate) fn map(
 /// The resources, keyed by the SHA-256 of their bytes (W6): every resource
 /// the editor holds, in the order it writes them (`sdk-document.ts:213-217`),
 /// its resources then its fonts, and every other resource of the file that
-/// an element or a font names by hash. Resources with the same bytes are one,
-/// with the name, media type and origin of the first (`resource.merged`);
-/// an origin v6 cannot hold is dropped (`resource.origin_dropped`).
+/// an element names. A font of the editor state is the bytes the state
+/// holds, which the editor printed and saved (`sdk-document.ts:215` and
+/// `:597-599`), or the file's when those do not decode. Resources with the
+/// same bytes are one, with the name, media type and origin of the first
+/// (`resource.merged`); an origin v6 cannot hold is dropped
+/// (`resource.origin_dropped`).
 fn resources(source: &Source<'_>, report: &mut Report) -> Result<Vec<V6Resource>, Refusal> {
     let view = &source.view;
     let file: BTreeMap<&str, &mb_printer_core::document::Resource> = source
@@ -792,7 +968,7 @@ fn resources(source: &Source<'_>, report: &mut Report) -> Result<Vec<V6Resource>
             held.push(Held {
                 id: &resource.id,
                 name: &resource.name,
-                media_type: &resource.mime_type,
+                media_types: vec![&resource.mime_type],
                 origin: resource
                     .origin
                     .as_ref()
@@ -806,23 +982,17 @@ fn resources(source: &Source<'_>, report: &mut Report) -> Result<Vec<V6Resource>
             .origin
             .as_ref()
             .map(|origin| (origin.key.as_str(), origin.source.as_str()));
-        // The editor prints and saves the bytes its state holds; the file's
-        // own resource of that id, should another program have changed it,
-        // is kept too, as E1-16 names a font's resource by the file's hash.
-        let state = base64::engine::general_purpose::STANDARD
-            .decode(
-                font.data
-                    .strip_prefix("data:")
-                    .map_or(font.data.as_str(), |data| {
-                        data.split_once(',').map_or(data, |(_, payload)| payload)
-                    }),
-            )
-            .ok();
-        for bytes in [state, decoded(&font.id)].into_iter().flatten() {
+        // The state's media type, or the file's when v6 cannot hold it.
+        let mut media_types = vec![font.mime_type.as_str()];
+        media_types.extend(
+            file.get(font.id.as_str())
+                .map(|item| item.media_type.as_str()),
+        );
+        if let Some(bytes) = state_font_bytes(font).or_else(|| decoded(&font.id)) {
             held.push(Held {
                 id: &font.id,
                 name: &font.name,
-                media_type: &font.mime_type,
+                media_types,
                 origin,
                 bytes,
             });
@@ -843,7 +1013,7 @@ fn resources(source: &Source<'_>, report: &mut Report) -> Result<Vec<V6Resource>
             held.push(Held {
                 id: &resource.id,
                 name: &resource.id,
-                media_type: &resource.media_type,
+                media_types: vec![&resource.media_type],
                 origin: None,
                 bytes,
             });
@@ -888,21 +1058,39 @@ fn resource(item: &Held<'_>, sha256: String, report: &mut Report) -> Result<V6Re
             item.bytes.len()
         )));
     }
-    let media_type = item.media_type.to_ascii_lowercase();
-    if !is_media_type(&media_type) {
+    let Some(media_type) = item
+        .media_types
+        .iter()
+        .map(|media_type| media_type.to_ascii_lowercase())
+        .find(|media_type| is_media_type(media_type))
+    else {
         return Err(Refusal::NotRepresentable(format!(
             "the resource {} has the media type {}, which v6 cannot hold",
             quoted(item.id),
-            quoted(item.media_type)
+            quoted(item.media_types[0])
         )));
-    }
+    };
     let mut value = Map::new();
     value.insert("sha256".into(), json!(sha256));
     value.insert("mediaType".into(), json!(media_type));
     value.insert("byteLength".into(), json!(item.bytes.len()));
+    // Characters are code points, as the schema's maxLength counts them.
+    let characters = item.name.chars().count();
+    if characters > NAME_CHARACTERS {
+        report.push(Notice::document(
+            NoticeCode::ResourceNameCut,
+            format!(
+                "The name of the resource {} has {characters} characters; the first \
+                 {NAME_CHARACTERS} are kept.",
+                quoted(item.id)
+            ),
+        ));
+    }
     let name: String = item.name.chars().take(NAME_CHARACTERS).collect();
     value.insert("name".into(), json!(name));
     if let Some((key, source)) = item.origin {
+        let key = portable_key(key);
+        let key = key.as_str();
         let reason = if !ORIGIN_SOURCES.contains(&source) {
             Some(format!(
                 "its source {} is not one v6 knows (browser, drive, library, external or team)",
@@ -935,6 +1123,19 @@ fn resource(item: &Held<'_>, sha256: String, report: &mut Report) -> Result<V6Re
     );
     Ok(serde_json::from_value(Value::Object(value))
         .expect("the converter writes a resource the generated types read"))
+}
+
+/// An origin key as the editor saves it (`portableOrigin`,
+/// `core/resources.ts:13-20`): the account part of `source:account:item`
+/// left empty, so a key that names an account reads `source::item`.
+fn portable_key(key: &str) -> String {
+    if let Some(first) = key.find(':')
+        && let Some(second) = key[first + 1..].find(':').map(|at| first + 1 + at)
+        && second != first + 1
+    {
+        return format!("{}{}", &key[..=first], &key[second..]);
+    }
+    key.to_owned()
 }
 
 /// Whether `text` matches the schema's media type pattern
@@ -989,7 +1190,7 @@ fn extensions(source: &Source<'_>, report: &mut Report) -> Map<String, Value> {
 
 #[cfg(test)]
 mod tests {
-    use super::{axis_changes, is_media_type};
+    use super::{axis_changes, is_media_type, portable_key};
 
     #[test]
     fn a_crop_axis_changes_unless_the_same_pixels_show() {
@@ -1005,6 +1206,15 @@ mod tests {
         assert!(axis_changes(0, 500, 0, 500, 64));
         // Past the image, v5 refused to print it.
         assert!(axis_changes(250, 500, 250, 500, 64));
+    }
+
+    #[test]
+    fn origin_keys_leave_the_account_out() {
+        assert_eq!(portable_key("drive:me@example.org:file-1"), "drive::file-1");
+        assert_eq!(portable_key("drive::file-1"), "drive::file-1");
+        assert_eq!(portable_key("library:item"), "library:item");
+        assert_eq!(portable_key("plain"), "plain");
+        assert_eq!(portable_key("a:b:c:d"), "a::c:d");
     }
 
     #[test]

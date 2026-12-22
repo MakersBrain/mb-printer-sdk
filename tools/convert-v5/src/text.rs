@@ -28,9 +28,10 @@
 //!   editor showed, with `font.bitmap` when that family was not
 //!   `sans-serif`, the editor's own name for the built-in face
 //!   (`sdk-document.ts:197`); a font resource a font whose `source.resource`
-//!   is the SHA-256 the v5 file gives that resource (E1-15 writes
-//!   `resources`), or, for a face only the editor state's `fonts` holds,
-//!   the SHA-256 of that entry's bytes, with the family, weight and style
+//!   is the SHA-256 of the bytes the editor state's `fonts` holds for it,
+//!   which the editor printed and saved, or, when the state has none that
+//!   decode, the SHA-256 the v5 file gives that resource (E1-15 writes
+//!   `resources` with the same bytes), with the family, weight and style
 //!   of the editor state's `fonts` entry for it, or else those its own `name`, `OS/2` and `head`
 //!   tables give (`sfnt`), with the resource's name without its extension,
 //!   as the editor names a font file it imports (`formats/imports.ts:343`),
@@ -515,8 +516,9 @@ impl<'a> Fonts<'a> {
         id
     }
 
-    /// The font of a v5 font resource: its SHA-256 in the file (or, for a
-    /// font only the editor state holds, the state's), and its description.
+    /// The font of a v5 font resource: the SHA-256 of the bytes the editor
+    /// state holds for it, which the editor printed and saved, else its
+    /// SHA-256 in the file, and its description.
     fn resource_font(&mut self, resource: &str) -> Option<String> {
         let view = &self.source.view;
         // A font resource of the file: text faces always are (the SDK's
@@ -529,23 +531,16 @@ impl<'a> Fonts<'a> {
             .iter()
             .find(|item| item.id == resource && item.media_type.starts_with("font/"));
         let in_state = view.fonts.iter().find(|font| font.id == resource);
-        let sha256 = match (in_file, in_state) {
-            (Some(item), _) => item.sha256.clone(),
-            // The editor prints such a face from the state's own bytes
-            // (`sdkDocument` adds `fonts` to the resources): named by their
-            // SHA-256, whatever the state's `sha256` says.
-            (None, Some(font)) => {
-                let bytes = mb_printer_core::document::Resource {
-                    id: font.id.clone(),
-                    media_type: font.mime_type.clone(),
-                    sha256: String::new(),
-                    data_base64: font.data.clone(),
-                }
-                .decoded_bytes()
-                .filter(|bytes| !bytes.is_empty())?;
-                format!("{:x}", Sha256::digest(&bytes))
-            }
-            _ => return None,
+        // The editor prints and saves a face of its state from the state's
+        // own bytes (`sdkDocument` adds `fonts` to the resources,
+        // `sdk-document.ts:215` and `:597-599`): named by their SHA-256,
+        // whatever the state's `sha256` or the file says. E1-15 writes the
+        // same bytes, or the file's when the state's do not decode.
+        let state_bytes = in_state.and_then(crate::paints::state_font_bytes);
+        let sha256 = match (&state_bytes, in_file) {
+            (Some(bytes), _) => format!("{:x}", Sha256::digest(bytes)),
+            (None, Some(item)) => item.sha256.clone(),
+            (None, None) => return None,
         };
         let (family, weight, style) = match in_state.filter(|font| !font.family.trim().is_empty()) {
             Some(font) => (
@@ -557,8 +552,11 @@ impl<'a> Fonts<'a> {
                 },
             ),
             None => {
-                let described = in_file
-                    .and_then(mb_printer_core::document::Resource::decoded_bytes)
+                let described = state_bytes
+                    .clone()
+                    .or_else(|| {
+                        in_file.and_then(mb_printer_core::document::Resource::decoded_bytes)
+                    })
                     .and_then(|bytes| sfnt::describe(&bytes));
                 // The resource's name without its extension, the family the
                 // editor gives a font file it knows nothing else about

@@ -5,10 +5,10 @@
 //!
 //! Each row has an assertion on a corpus file, and each lossy row asserts
 //! its notice code. Where no corpus file has the case (colours a drawn shape
-//! cannot read, out-of-range crops, a font only the editor state holds,
-//! reserved extensions, resource ids v6 refuses), the test edits a corpus
-//! file. Every output also passes `support::assert_valid`,
-//! whose resources are the converter's own.
+//! cannot read, paints that never painted, out-of-range crops, state fonts
+//! whose bytes differ from the file's, long names and origin keys, reserved
+//! extensions, resource ids v6 refuses), the test edits a corpus file. Every
+//! output also passes the whole `model::validate` (`support::assert_valid`).
 
 mod support;
 
@@ -272,26 +272,43 @@ fn drawn_fills_keep_their_alpha() {
         fallback(value, "star")["fillColor"] = json!("rgba(200, 0, 0, 0.5)");
         fallback(value, "outlined-text")["fillColor"] = json!("transparent");
         fallback(value, "nonzero")["fillColor"] = json!("none");
-        fallback(value, "dip-pen")["fillColor"] = json!("hsl(0, 100%, 50%)");
+        fallback(value, "dip-pen")["fillColor"] = json!("rgb(1, 2)");
+        fallback(value, "dip-pen-plain")["fillColor"] = json!("lightgray");
+        fallback(value, "spiral")["filled"] = json!(true);
+        fallback(value, "spiral")["fillColor"] = json!("hsl(0, 0%, 90%)");
+        fallback(value, "spiral-forward")["filled"] = json!(true);
+        fallback(value, "spiral-forward")["fillColor"] = json!("rgb(300, 1.5.5, 0)");
     });
     let conversion = converted(&input);
     let document = output(&conversion);
     assert_eq!(element(&document, "star")["fill"], solid("#c8000080"));
+    // Colours sdkColour does not read, which resvg printed.
+    assert_eq!(
+        element(&document, "dip-pen-plain")["fill"],
+        solid("#d3d3d3")
+    );
+    assert_eq!(element(&document, "spiral")["fill"], solid("#e6e6e6"));
+    // svgtypes reads this as rgb(300, 1.5, .5, 0): red clamped, alpha 0, so
+    // the drawing left the fill out (sdkColour reads #ff0200).
+    assert_eq!(
+        element(&document, "spiral-forward")["fill"],
+        solid("#ff020100")
+    );
     assert_eq!(
         element(&document, "outlined-text")["fill"],
         solid("#00000000")
     );
     // `none` is no fill, as SVG reads it.
     assert!(element(&document, "nonzero").get("fill").is_none());
-    // A colour the port cannot read is black, as resvg fills it.
+    // A colour svgtypes cannot read is black, as resvg fills it.
     assert_eq!(element(&document, "dip-pen")["fill"], solid("#000000"));
     assert_eq!(
         notices(&conversion, NoticeCode::ColourUnparsed),
         [(
             Some(0),
             Some(15),
-            "The fill colour \"hsl(0, 100%, 50%)\" is not a colour sdkColour reads; the shape is \
-             filled in black, as the printed drawing filled it."
+            "The fill colour \"rgb(1, 2)\" is not a colour resvg reads; the shape is filled in \
+             black, as the printed drawing filled it."
         )]
     );
 }
@@ -323,7 +340,9 @@ fn gradients_have_permille_stops_with_their_opacity_in_the_alpha() {
             "stops": [
                 {"offset": 0.6, "color": "rgba(0, 0, 255, 0.5)", "opacity": 0.5},
                 {"offset": 0.2, "color": "bogus"},
-                {"offset": 0.8115, "color": "#abc"}
+                {"offset": 0.8115, "color": "#abc"},
+                {"offset": 0.9, "color": "hsl(0, 0%, 90%)", "opacity": 0.25},
+                {"offset": 1, "color": "lightgray"}
             ]
         });
         fallback(value, "radial-gradient")["filled"] = json!(false);
@@ -338,7 +357,9 @@ fn gradients_have_permille_stops_with_their_opacity_in_the_alpha() {
         json!({"type": "linear", "angle": 45000, "stops": [
             {"offset": 600, "color": "#0000ff40"},
             {"offset": 600, "color": "#000000"},
-            {"offset": 812, "color": "#aabbcc"}
+            {"offset": 812, "color": "#aabbcc"},
+            {"offset": 900, "color": "#e6e6e640"},
+            {"offset": 1000, "color": "#d3d3d3"}
         ]})
     );
     assert_eq!(
@@ -346,12 +367,20 @@ fn gradients_have_permille_stops_with_their_opacity_in_the_alpha() {
         [(
             Some(0),
             Some(0),
-            "The colour of gradient stop 1 \"bogus\" is not a colour sdkColour reads; the stop is \
+            "The colour of gradient stop 1 \"bogus\" is not a colour resvg reads; the stop is \
              black, as the printed drawing made it."
         )]
     );
-    // Not filled, not drawn: no fill.
+    // Not filled: no fill, and the gradient that never printed is reported.
     assert!(element(&document, "radial-gradient").get("fill").is_none());
+    assert_eq!(
+        notices(&conversion, NoticeCode::PaintUnusedDropped),
+        [(
+            Some(0),
+            Some(1),
+            "The fill gradient never printed, as the shape is not filled; it is dropped."
+        )]
+    );
 
     // More stops than v6 holds would print differently with fewer.
     let input = edited("shapes-drawn", |value| {
@@ -416,21 +445,82 @@ fn patterns_have_their_colours_and_a_permille_scale() {
         [
             (
                 Some(2),
-                "The pattern background \"bogus\" is not a colour sdkColour reads; it is black, as \
+                "The pattern background \"bogus\" is not a colour resvg reads; it is black, as \
                  the printed drawing filled it."
             ),
             (
                 Some(2),
-                "The pattern foreground \"bogus\" is not a colour sdkColour reads; it is black, as \
-                 the printed drawing filled the dots."
+                "The pattern foreground \"bogus\" is not a colour resvg reads; it is black, as \
+                 the printed drawing filled it."
             ),
             (
                 Some(3),
-                "The pattern foreground \"bogus\" is not a colour sdkColour reads; it is \
+                "The pattern foreground \"bogus\" is not a colour resvg reads; it is \
                  transparent, as the printed drawing left the lines out."
             ),
         ]
     );
+}
+
+#[test]
+fn a_gradient_or_pattern_that_never_painted_is_dropped_with_a_notice() {
+    let gradient = json!({"type": "linear", "angle": 30, "stops": [
+        {"offset": 0, "color": "#000000"}, {"offset": 1, "color": "#ffffff"}
+    ]});
+    let input = edited("shapes-drawn", |value| {
+        // Not filled: neither the pattern nor the gradient painted.
+        fallback(value, "dots")["filled"] = json!(false);
+        fallback(value, "dots")["fillGradient"] = gradient.clone();
+        // Filled with a pattern: the gradient beside it never painted.
+        fallback(value, "diagonal")["fillGradient"] = gradient.clone();
+        // Nothing to report: a gradient of one stop paints nothing anywhere,
+        // a radial gradient's angle and an unfilled shape's colour are no
+        // paint.
+        fallback(value, "spiral")["fillGradient"] =
+            json!({"type": "linear", "angle": 0, "stops": [{"offset": 0, "color": "#000000"}]});
+        fallback(value, "spiral")["fillColor"] = json!("#123456");
+        fallback(value, "radial-gradient")["fillGradient"]["angle"] = json!(90);
+    });
+    let conversion = converted(&input);
+    let document = output(&conversion);
+    assert!(element(&document, "dots").get("fill").is_none());
+    assert_eq!(
+        element(&document, "diagonal")["fill"]["type"],
+        json!("pattern")
+    );
+    assert!(element(&document, "spiral").get("fill").is_none());
+    assert_eq!(
+        element(&document, "radial-gradient")["fill"]["type"],
+        json!("radial")
+    );
+    assert_eq!(
+        notices(&conversion, NoticeCode::PaintUnusedDropped),
+        [
+            (
+                Some(0),
+                Some(2),
+                "The fill pattern never printed, as the shape is not filled; it is dropped."
+            ),
+            (
+                Some(0),
+                Some(2),
+                "The fill gradient never printed, as the shape is not filled; it is dropped."
+            ),
+            (
+                Some(0),
+                Some(3),
+                "The fill gradient never printed, as the shape's pattern fills it; it is dropped."
+            ),
+        ]
+    );
+    // The corpus has none.
+    for name in corpus() {
+        let (conversion, _) = corpus_document(&name);
+        assert!(
+            notices(&conversion, NoticeCode::PaintUnusedDropped).is_empty(),
+            "{name}"
+        );
+    }
 }
 
 // M12: strokes.
@@ -495,11 +585,22 @@ fn native_strokes_are_the_outlines_the_sdk_printed() {
     let (_, elements_document) = corpus_document("elements");
     assert_eq!(
         element(&elements_document, "rectangle")["stroke"],
-        stroke(400, "#000000", "solid", "butt", "bevel")
+        // The editor's bevel: the SDK outlined the rectangle with square
+        // corners, a mitre.
+        plain(400, "#000000")
     );
     assert_eq!(
         element(&elements_document, "line")["stroke"],
         plain(500, "#222222")
+    );
+    // A triangle's or an ellipse's join is the editor's.
+    let input = edited("elements", |value| {
+        state(value)["elements"]["triangle"]["paint"]["strokeJoin"] = json!("round");
+    });
+    let document = output(&converted(&input));
+    assert_eq!(
+        element(&document, "triangle")["stroke"],
+        stroke(400, "#111111", "solid", "butt", "round")
     );
 }
 
@@ -565,13 +666,13 @@ fn drawn_strokes_keep_their_dash_cap_join_and_alpha() {
             (
                 Some(0),
                 Some(5),
-                "The stroke colour \"bogus\" is not a colour sdkColour reads; the line is \
+                "The stroke colour \"bogus\" is not a colour resvg reads; the line is \
                  transparent, as the printed drawing left it out."
             ),
             (
                 Some(0),
                 Some(17),
-                "The stroke colour \"bogus\" is not a colour sdkColour reads; it has no stroke, as \
+                "The stroke colour \"bogus\" is not a colour resvg reads; it has no stroke, as \
                  the printed drawing had none."
             ),
         ]
@@ -602,9 +703,21 @@ fn a_3d_box_keeps_its_face_fills() {
             "#abc"
         ]);
         fallback(value, "box3d-two")["generator"]["faceFills"] = json!([]);
+        fallback(value, "box3d-one")["strokeDash"] = json!("dashed");
+        fallback(value, "box3d-two")["strokeDash"] = json!("dashed");
     });
     let conversion = converted(&input);
     let document = output(&conversion);
+    // The drawing stroked the faces without a dash (`thermal-svg.ts:51-55`);
+    // a box without face fills is one path, stroked with its dash.
+    assert_eq!(
+        element(&document, "box3d-one")["stroke"]["dash"],
+        json!("solid")
+    );
+    assert_eq!(
+        element(&document, "box3d-two")["stroke"]["dash"],
+        json!("dashed")
+    );
     // The box has fewer than seven faces: the seventh fill never printed.
     assert_eq!(
         element(&document, "box3d-one")["generator"]["faceFills"],
@@ -627,7 +740,7 @@ fn a_3d_box_keeps_its_face_fills() {
         [(
             Some(0),
             Some(13),
-            "The fill of face 2 \"bogus\" is not a colour sdkColour reads; the face is black, as \
+            "The fill of face 2 \"bogus\" is not a colour resvg reads; it is black, as \
              the printed drawing filled it."
         )]
     );
@@ -1002,12 +1115,128 @@ fn a_font_only_the_editor_state_holds_is_written_from_its_bytes() {
 }
 
 #[test]
+fn a_font_of_the_editor_state_is_the_bytes_the_state_holds() {
+    // Another program changed the file's bytes of a font; the editor printed
+    // and saved the bytes its state holds.
+    let mut state_bytes = v5_resources("text")[0].3.clone();
+    state_bytes.push(0);
+    let state_hash = sha256(&state_bytes);
+    let file_hash = hash_of("text", "font-demo");
+    let input = edited("text", |value| {
+        let fonts = state(value)["fonts"].as_array_mut().unwrap();
+        fonts[0]["data"] = json!(base64::engine::general_purpose::STANDARD.encode(&state_bytes));
+    });
+    let conversion = converted(&input);
+    let document = output(&conversion);
+    let hashes: Vec<&Value> = document["resources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|resource| &resource["sha256"])
+        .collect();
+    // The state's bytes for font-demo; the italic face's state bytes are
+    // still the file's.
+    assert_eq!(hashes, [&json!(state_hash), &json!(file_hash)]);
+    let font = document["fonts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|font| font["id"] == json!("font-demo"))
+        .unwrap();
+    assert_eq!(font["source"]["resource"], json!(state_hash));
+    // The two faces no longer hold the same bytes.
+    assert!(notices(&conversion, NoticeCode::ResourceMerged).is_empty());
+
+    // State bytes that do not decode: the file's bytes, which the SDK
+    // printed instead.
+    let input = edited("text", |value| {
+        for font in state(value)["fonts"].as_array_mut().unwrap() {
+            font["data"] = json!("not base64!");
+        }
+    });
+    let document = output(&converted(&input));
+    assert_eq!(
+        document["resources"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|resource| &resource["sha256"])
+            .collect::<Vec<_>>(),
+        [&json!(file_hash)]
+    );
+}
+
+#[test]
+fn a_state_font_media_type_v6_refuses_falls_back_to_the_files() {
+    let input = edited("text", |value| {
+        for font in state(value)["fonts"].as_array_mut().unwrap() {
+            font["mimeType"] = json!("font ttf");
+        }
+    });
+    let document = output(&converted(&input));
+    assert_eq!(document["resources"][0]["mediaType"], json!("font/ttf"));
+    // Neither: refused.
+    let input = edited("text", |value| {
+        for font in state(value)["fonts"].as_array_mut().unwrap() {
+            font["mimeType"] = json!("font ttf");
+        }
+        for resource in value["resources"].as_array_mut().unwrap() {
+            if resource["id"] == json!("font-demo") {
+                // v5 reads any font/ type.
+                resource["mediaType"] = json!("font/ttf bad");
+            }
+        }
+    });
+    assert_eq!(
+        convert(&input, &options()).unwrap_err(),
+        Refusal::NotRepresentable(
+            "the resource \"font-demo\" has the media type \"font ttf\", which v6 cannot hold"
+                .into()
+        )
+    );
+}
+
+#[test]
+fn a_long_resource_name_is_cut_with_a_notice() {
+    let long = "é".repeat(300);
+    let input = edited("images", |value| {
+        state(value)["resourceNames"]["res-1000"] = json!(long);
+    });
+    let conversion = converted(&input);
+    let document = output(&conversion);
+    let names: Vec<usize> = document["resources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|resource| resource["name"].as_str().unwrap().chars().count())
+        .collect();
+    assert!(names.contains(&256));
+    assert_eq!(
+        notices(&conversion, NoticeCode::ResourceNameCut),
+        [(
+            None,
+            None,
+            "The name of the resource \"res-1000\" has 300 characters; the first 256 are kept."
+        )]
+    );
+    // 256 characters are kept whole.
+    let input = edited("images", |value| {
+        state(value)["resourceNames"]["res-1000"] = json!("é".repeat(256));
+    });
+    assert!(notices(&converted(&input), NoticeCode::ResourceNameCut).is_empty());
+}
+
+#[test]
 fn resource_data_is_standard_base64_and_long_origin_keys_are_dropped() {
     let input = edited("resources", |value| {
         let resource = &mut value["resources"][0];
         let data = resource["dataBase64"].as_str().unwrap().to_owned();
         resource["dataBase64"] = json!(format!("data:image/png;base64,{data}"));
         state(value)["resourceOrigins"]["res-drive"]["key"] = json!("k".repeat(513));
+        // The editor saves a key without its account part (`portableOrigin`):
+        // 516 characters, 509 without it.
+        state(value)["resourceOrigins"]["res-library"]["key"] =
+            json!(format!("library:account:{}", "k".repeat(500)));
     });
     let conversion = converted(&input);
     let document = output(&conversion);
@@ -1018,6 +1247,10 @@ fn resource_data_is_standard_base64_and_long_origin_keys_are_dropped() {
         json!(base64::engine::general_purpose::STANDARD.encode(bytes))
     );
     assert!(document["resources"][1].get("origin").is_none());
+    assert_eq!(
+        document["resources"][2]["origin"],
+        json!({"key": format!("library::{}", "k".repeat(500)), "source": "library"})
+    );
     assert_eq!(
         notices(&conversion, NoticeCode::ResourceOriginDropped)[0],
         (
