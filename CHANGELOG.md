@@ -5,6 +5,23 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 
 ## Unreleased
 
+- The v5 to v6 converter in `tools/convert-v5` (unpublished) reads a file
+  as the editor reads it (story E1-13): `EditorView`, from the new
+  `convert_v5::editor_view`, ports mb-studio's `decodeEditorMetadata` and
+  `fromSdkDocument`, with each element's saved visibility and locking, shapes
+  restored from their saved fallback, the `makersbrain.render:images` and
+  `makersbrain.render:dither` extensions, and the dither the editor prints
+  with. For all 18 corpus files it equals the editor's own reading. Numbers
+  are read exactly, with `str::parse::<f64>`, by the converter's own JSON
+  parser: `serde_json` misreads 47 path values of the corpus by one unit in
+  the last place, and neither its `float_roundtrip` nor its `raw_value`
+  feature is turned on, as both change how other crates in a workspace build
+  parse JSON. A field of the editor state that the editor drops or clamps is
+  dropped or clamped the same way, with the new notice
+  `editor_state.field_invalid`. Nothing is mapped to v6 yet. No dependency,
+  feature or lock entry changes, and nothing in the label formats, the
+  published crates or the npm package changes.
+
 - Start the one-time v5 to v6 converter in `tools/convert-v5` (unpublished):
   the `convert-v5` command converts a file (`-o`, `--report`) or a folder,
   offline and to the same bytes on every run; it never reads the clock, and a
