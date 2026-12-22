@@ -19,6 +19,7 @@
 //! | Module | Rows of Appendix C | Story |
 //! | --- | --- | --- |
 //! | `read` | the canonical read, version check | E1-12 |
+//! | [`json`] | the exact read of every number | E1-13 |
 //! | `editor_state` | the editor state: the header fields now, the rest in E1-13 | E1-12, E1-13 |
 //! | `header` | H1 to H5 | E1-12 |
 //! | `pages` | M1 to M10, M13 to M15, M19 | E1-14 |
@@ -40,6 +41,7 @@
 pub mod canonical;
 mod editor_state;
 mod header;
+pub mod json;
 mod output;
 mod pages;
 mod paints;
