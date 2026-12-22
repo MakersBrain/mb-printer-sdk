@@ -29,8 +29,9 @@
 //!   `sans-serif`, the editor's own name for the built-in face
 //!   (`sdk-document.ts:197`); a font resource a font whose `source.resource`
 //!   is the SHA-256 the v5 file gives that resource (E1-15 writes
-//!   `resources`), with the family, weight and style of the editor state's
-//!   `fonts` entry for it, or else those its own `name`, `OS/2` and `head`
+//!   `resources`), or, for a face only the editor state's `fonts` holds,
+//!   the SHA-256 of that entry's bytes, with the family, weight and style
+//!   of the editor state's `fonts` entry for it, or else those its own `name`, `OS/2` and `head`
 //!   tables give (`sfnt`), with the resource's name without its extension,
 //!   as the editor names a font file it imports (`formats/imports.ts:343`),
 //!   for a family the tables do not give. Fonts with the same
@@ -41,9 +42,10 @@
 //!   `sdkColour` writes it (opaque `#rrggbb`, as it printed), `italic` and
 //!   `underline`, on the story's defaults when the element sets them and on
 //!   a run when it sets them differently.
-//! - T6: `align` always; `lineHeight` from the file's `lineHeightPermille`,
-//!   and left out when the file has none, which v6 reads as the v4 layout
-//!   (S2, question 3).
+//! - T6: `align` and `lineHeight` always: the line height the editor shows
+//!   and sends to print (`lineHeightPermille`, `sdk-document.ts:83`, `:255`),
+//!   from the file's `lineHeightPermille`, else the editor state's
+//!   `lineHeight`, else 1.2.
 //! - T8: a text path becomes the frame's `path` when it names a path of the
 //!   page, its offset from percent to permille; any other target is dropped
 //!   with `text_path.dropped`.
@@ -58,6 +60,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use mb_studio_render::model::{Font, Story, StudioDocument};
 use serde_json::{Map, Value, json};
+use sha2::{Digest, Sha256};
 
 use crate::editor_text::{own_font, run_font_id};
 use crate::editor_view::{ElementKind, FontStyle, HorizontalAlign, TextElement, TextRun};
@@ -78,6 +81,10 @@ const BITMAP_FAMILY: &str = "Built-in 8x8";
 /// default of new text (`core/insert.ts:229`), shown as "System sans".
 const EDITOR_BUILTIN_FAMILY: &str = "sans-serif";
 
+/// The line height the editor gives text without one
+/// (`defaultLineHeight`, `sdk-document.ts:82`).
+const DEFAULT_LINE_HEIGHT: f64 = 1.2;
+
 /// The longest family v6 allows, in characters.
 const FAMILY_CHARACTERS: usize = 128;
 
@@ -93,9 +100,10 @@ const MAX_UM: i64 = 100_000_000;
 ///
 /// # Errors
 ///
-/// [`Refusal::NotRepresentable`] for a text longer than v6 allows, a size
-/// or letter spacing outside v6's range, or a face whose bytes neither the
-/// file nor the editor state holds: each would print differently.
+/// [`Refusal::NotRepresentable`] for a text longer than v6 allows, a size,
+/// letter spacing or line height outside v6's range, or a face whose bytes
+/// neither the file nor the editor state holds: each would print
+/// differently.
 pub(crate) fn map(
     source: &Source<'_>,
     placement: &Placement,
@@ -120,13 +128,6 @@ pub(crate) fn map(
         let element = &view.elements[index];
         match &element.kind {
             ElementKind::Text(text) => {
-                let line_height = match &source.document.elements[index] {
-                    mb_printer_core::document::Element::Text {
-                        line_height_permille,
-                        ..
-                    } => *line_height_permille,
-                    _ => None,
-                };
                 let mut notices = Notices {
                     report,
                     page: placed.page,
@@ -136,7 +137,6 @@ pub(crate) fn map(
                     &placed.id,
                     &element.id,
                     text,
-                    line_height,
                     &mut fonts,
                     &mut notices,
                 )?);
@@ -227,7 +227,6 @@ fn story(
     id: &str,
     v5_id: &str,
     text: &TextElement,
-    line_height: Option<u32>,
     fonts: &mut Fonts<'_>,
     notices: &mut Notices<'_>,
 ) -> Result<Value, Refusal> {
@@ -264,11 +263,12 @@ fn story(
             HorizontalAlign::Right => "right",
         }),
     );
-    // T6: the file's own value, which the editor prints (lineHeightPermille,
-    // `sdk-document.ts:255`); without one, the v4 layout (S2).
-    if let Some(permille) = line_height {
-        defaults.insert("lineHeight".into(), json!(permille));
-    }
+    // T6: the line height the editor shows and prints with, always
+    // (`lineHeightPermille`, `sdk-document.ts:83`, `:255`).
+    defaults.insert(
+        "lineHeight".into(),
+        json!(line_height(v5_id, text.line_height)?),
+    );
     // T5: as the editor writes them (`sdk-document.ts:251-254`).
     if let Some(colour) = text.color.as_deref().and_then(colour) {
         defaults.insert("color".into(), json!(colour));
@@ -326,6 +326,26 @@ fn story(
         );
     }
     Ok(Value::Object(story))
+}
+
+/// The line height the editor prints `line_height` with (the editor's
+/// reading: the file's `lineHeightPermille`, else the editor state's
+/// `lineHeight`, else 1.2), in permille as `lineHeightPermille` writes it:
+/// `Math.round`, half up, which is half away from zero for a line height,
+/// always positive. Refused outside the v6 range, 100 to 10000.
+fn line_height(v5_id: &str, line_height: Option<f64>) -> Result<i64, Refusal> {
+    let permille = js::round(line_height.unwrap_or(DEFAULT_LINE_HEIGHT) * 1000.0);
+    if (100.0..=10_000.0).contains(&permille) {
+        // A whole number from 100 to 10000.
+        #[allow(clippy::cast_possible_truncation)]
+        Ok(permille as i64)
+    } else {
+        Err(Refusal::NotRepresentable(format!(
+            "the line height of the text {} is {} permille, outside the v6 range 100 to 10000",
+            quoted(v5_id),
+            crate::canonical::ecmascript_number(permille)
+        )))
+    }
 }
 
 /// A run's colour, or the element's: `sdkColour`, as the editor writes it
@@ -511,7 +531,20 @@ impl<'a> Fonts<'a> {
         let in_state = view.fonts.iter().find(|font| font.id == resource);
         let sha256 = match (in_file, in_state) {
             (Some(item), _) => item.sha256.clone(),
-            (None, Some(font)) if is_sha256(&font.sha256) => font.sha256.clone(),
+            // The editor prints such a face from the state's own bytes
+            // (`sdkDocument` adds `fonts` to the resources): named by their
+            // SHA-256, whatever the state's `sha256` says.
+            (None, Some(font)) => {
+                let bytes = mb_printer_core::document::Resource {
+                    id: font.id.clone(),
+                    media_type: font.mime_type.clone(),
+                    sha256: String::new(),
+                    data_base64: font.data.clone(),
+                }
+                .decoded_bytes()
+                .filter(|bytes| !bytes.is_empty())?;
+                format!("{:x}", Sha256::digest(&bytes))
+            }
             _ => return None,
         };
         let (family, weight, style) = match in_state.filter(|font| !font.family.trim().is_empty()) {
@@ -571,14 +604,6 @@ impl<'a> Fonts<'a> {
         }));
         Some(id)
     }
-}
-
-/// Whether `text` is a SHA-256 as v6 writes it: 64 lower-case hex digits.
-fn is_sha256(text: &str) -> bool {
-    text.len() == 64
-        && text
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 /// `name.replace(/\.[^.]+$/, '')`: the name without its last extension.

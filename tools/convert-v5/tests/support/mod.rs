@@ -236,16 +236,30 @@ pub fn assert_valid_but_unmapped(bytes: &[u8], input: &[u8]) {
     let resources: Vec<Value> = hashes
         .iter()
         .map(|hash| {
-            let resource = source["resources"]
+            // The v5 file's resource with that hash, or a font only the
+            // editor state holds, whose bytes have that hash.
+            let (media_type, data) = source["resources"]
                 .as_array()
                 .unwrap()
                 .iter()
                 .find(|resource| resource["sha256"] == json!(hash))
-                .expect("the v5 file has the resource");
-            let data = resource["dataBase64"].as_str().unwrap();
+                .map(|resource| (&resource["mediaType"], &resource["dataBase64"]))
+                .or_else(|| {
+                    source["extensions"]["makersbrain.editor:state"]["fonts"]
+                        .as_array()?
+                        .iter()
+                        .find(|font| {
+                            font["data"].as_str().is_some_and(|data| {
+                                sha256_hex(&base64_bytes(data)) == hash.as_str()
+                            })
+                        })
+                        .map(|font| (&font["mimeType"], &font["data"]))
+                })
+                .expect("the v5 file or its editor state has the resource");
+            let data = data.as_str().unwrap();
             json!({
                 "sha256": hash,
-                "mediaType": resource["mediaType"],
+                "mediaType": media_type,
                 "byteLength": base64_length(data),
                 "dataBase64": data
             })
@@ -271,4 +285,34 @@ pub fn assert_valid_but_unmapped(bytes: &[u8], input: &[u8]) {
 fn base64_length(data: &str) -> usize {
     let padding = data.bytes().rev().take_while(|byte| *byte == b'=').count();
     data.len() / 4 * 3 - padding
+}
+
+/// The bytes of standard base64 text with padding.
+fn base64_bytes(data: &str) -> Vec<u8> {
+    const DIGITS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let values: Vec<u32> = data
+        .bytes()
+        .filter(|byte| *byte != b'=')
+        .map(|byte| {
+            let at = DIGITS.iter().position(|digit| *digit == byte);
+            u32::try_from(at.expect("base64")).unwrap()
+        })
+        .collect();
+    let mut bytes = Vec::new();
+    for chunk in values.chunks(4) {
+        let value = chunk
+            .iter()
+            .enumerate()
+            .fold(0, |value, (index, digit)| value | digit << (18 - 6 * index));
+        for index in 0..chunk.len().saturating_sub(1) {
+            bytes.push(u8::try_from(value >> (16 - 8 * index) & 0xff).unwrap());
+        }
+    }
+    bytes
+}
+
+/// The SHA-256 of `bytes` in lower-case hex.
+fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    format!("{:x}", Sha256::digest(bytes))
 }

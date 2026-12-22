@@ -155,10 +155,7 @@ fn sent_face(sent: &Value, id: &Value) -> Option<String> {
 fn every_story_prints_what_the_editor_sends_to_print() {
     let mut frames = 0;
     let mut runs = 0;
-    let mut without_line_height = Vec::new();
     for name in corpus() {
-        let input = corpus_file(&name);
-        let v5: Value = serde_json::from_slice(&input).unwrap();
         let path = fixtures("v5").join(format!("{name}.thermal-input.json"));
         let sent: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
         let (_, document) = corpus_document(&name);
@@ -197,24 +194,9 @@ fn every_story_prints_what_the_editor_sends_to_print() {
                 text.get("letterSpacing"),
                 "{at}"
             );
-            // T6: the file's lineHeightPermille, which the editor sends as
-            // it is; left out when the file has none (S2, question 3).
-            let file = v5["elements"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .find(|element| element["id"] == json!(id))
-                .unwrap();
-            match file.get("lineHeightPermille") {
-                Some(permille) => {
-                    assert_eq!(defaults["lineHeight"], *permille, "{at}");
-                    assert_eq!(text["lineHeightPermille"], *permille, "{at}");
-                }
-                None => {
-                    assert!(defaults.get("lineHeight").is_none(), "{at}");
-                    without_line_height.push((at.clone(), text["lineHeightPermille"].clone()));
-                }
-            }
+            // T6: the line height the editor sends, always, also for the
+            // frames whose file has no lineHeightPermille.
+            assert_eq!(defaults["lineHeight"], text["lineHeightPermille"], "{at}");
             // T7: the frame's own fields.
             assert_eq!(frame["overflow"], text["overflow"], "{at}");
             assert_eq!(frame["verticalAlign"], text["verticalAlign"], "{at}");
@@ -261,21 +243,6 @@ fn every_story_prints_what_the_editor_sends_to_print() {
         }
     }
     assert_eq!((frames, runs), (40, 16));
-    // The editor sends 1200 for text whose file has no lineHeightPermille
-    // (`sdk-document.ts:83`, `:255`); the story leaves it out, as question 3
-    // decided, so these frames print in the v4 layout of the saved file
-    // (the `saved` record), not as the editor printed them (the `editor`
-    // record). Only the two known files without it are concerned.
-    assert_eq!(
-        without_line_height,
-        [
-            ("product-label el_mrywume44usxqsvxq".to_owned(), json!(1200)),
-            ("product-label el_mryx6c72fy7p35f9q".to_owned(), json!(1200)),
-            ("product-label el_mryx8vb8d9n4uu08y".to_owned(), json!(1200)),
-            ("product-label el_92a8c395-200".to_owned(), json!(1200)),
-            ("sdk-v5-text text-1".to_owned(), json!(1200)),
-        ]
-    );
 }
 
 // T1: a frame and a story with one frame.
@@ -388,6 +355,36 @@ fn the_known_files_print_in_the_bitmap_face_without_dejavu_sans() {
                 assert!(run.get("font").is_none(), "{name}");
             }
         }
+        // No font names a resource, so no resource E1-15 writes is a font
+        // that text uses, and no font family is DejaVu Sans.
+        for font in list(&document, "fonts") {
+            assert!(font["source"].get("resource").is_none(), "{name}");
+            assert!(
+                !font["family"].as_str().unwrap().contains("DejaVu"),
+                "{name}"
+            );
+        }
+        // Nor does the v5 file hold one for E1-15 to write: no font resource,
+        // no editor state font, no resource named DejaVu. The editor showed
+        // two of the files in DejaVu Sans all the same.
+        let v5: Value = serde_json::from_slice(&corpus_file(name)).unwrap();
+        for resource in list(&v5, "resources") {
+            assert!(
+                !resource["mediaType"].as_str().unwrap().starts_with("font/"),
+                "{name}"
+            );
+        }
+        let editor = &v5["extensions"]["makersbrain.editor:state"];
+        assert!(list(editor, "fonts").is_empty(), "{name}");
+        let names = editor["resourceNames"].to_string();
+        assert!(!names.contains("DejaVu"), "{name}");
+        assert_eq!(
+            editor
+                .to_string()
+                .contains("\"fontFamily\":\"DejaVu Sans\""),
+            matches!(name, "atelier-products" | "example-label"),
+            "{name}"
+        );
         // No DejaVu Sans, and no font file: the converter writes none.
         let text = String::from_utf8(conversion.document_json()).unwrap();
         assert!(!text.contains("DejaVu"), "{name}");
@@ -674,19 +671,66 @@ fn settings_are_story_defaults_in_micrometres_and_hex() {
 }
 
 #[test]
-fn without_line_height_permille_the_story_has_no_line_height() {
-    for name in ["product-label", "sdk-v5-text"] {
-        let (_, document) = corpus_document(name);
-        for story in list(&document, "stories") {
-            assert!(story["defaults"].get("lineHeight").is_none(), "{name}");
-        }
-    }
-    for name in ["atelier-products", "example-label"] {
+fn every_story_has_the_line_height_the_editor_prints_with() {
+    // The four known files: two with lineHeightPermille 1200, two without,
+    // which the editor shows and prints at its default, 1.2.
+    for name in KNOWN {
+        let v5: Value = serde_json::from_slice(&corpus_file(name)).unwrap();
+        let without = v5["elements"].as_array().unwrap().iter().any(|element| {
+            element["type"] == json!("text") && element.get("lineHeightPermille").is_none()
+        });
+        assert_eq!(
+            without,
+            matches!(name, "product-label" | "sdk-v5-text"),
+            "{name}"
+        );
         let (_, document) = corpus_document(name);
         for story in list(&document, "stories") {
             assert_eq!(story["defaults"]["lineHeight"], json!(1200), "{name}");
         }
     }
+    // Without lineHeightPermille in the file, the editor state's lineHeight.
+    let input = edited("text", |value| {
+        v5_element(value, "top-left")
+            .as_object_mut()
+            .unwrap()
+            .remove("lineHeightPermille");
+        state(value)["elements"]["top-left"]["lineHeight"] = json!(1.5);
+    });
+    let document = output(&converted(&input));
+    assert_eq!(
+        story(&document, "top-left")["defaults"]["lineHeight"],
+        json!(1500)
+    );
+    // Rounded as Math.round rounds it, half up: 1.0625 is 1062.5 permille.
+    let input = edited("text", |value| {
+        v5_element(value, "top-left")
+            .as_object_mut()
+            .unwrap()
+            .remove("lineHeightPermille");
+        state(value)["elements"]["top-left"]["lineHeight"] = json!(1.0625);
+    });
+    let document = output(&converted(&input));
+    assert_eq!(
+        story(&document, "top-left")["defaults"]["lineHeight"],
+        json!(1063)
+    );
+    // A line height the editor would print outside v6's range is refused.
+    let input = edited("text", |value| {
+        v5_element(value, "top-left")
+            .as_object_mut()
+            .unwrap()
+            .remove("lineHeightPermille");
+        state(value)["elements"]["top-left"]["lineHeight"] = json!(0.05);
+    });
+    assert_eq!(
+        convert(&input, &options()),
+        Err(Refusal::NotRepresentable(
+            "the line height of the text \"top-left\" is 50 permille, outside the v6 range 100 \
+             to 10000"
+                .to_owned()
+        ))
+    );
 }
 
 #[test]
@@ -856,6 +900,55 @@ fn outlined_text_names_the_font_it_was_outlined_in() {
         json!({"text": "A"})
     );
     assert!(document.get("fonts").is_none());
+}
+
+#[test]
+fn a_face_only_the_editor_state_holds_is_named_by_the_sha256_of_its_bytes() {
+    // The editor prints `top-left` in a face the state's `fonts` holds and
+    // the file's resources do not: it matches the family the element shows
+    // (`textFontId`) and `sdkDocument` adds it to the print resources.
+    let face = font_file(&[(b"name", name_table(&[(3, 1, 0x0409, 1, "State Face")]))]);
+    let hash = format!("{:x}", Sha256::digest(&face));
+    for (stated, what) in [
+        (hash.clone(), "the right SHA-256"),
+        ("0".repeat(64), "a wrong SHA-256"),
+        ("not a hash".to_owned(), "no SHA-256 at all"),
+    ] {
+        let input = edited("text", |value| {
+            let state = state(value);
+            state["fonts"].as_array_mut().unwrap().push(json!({
+                "id": "state-only",
+                "name": "State Face.ttf",
+                "mimeType": "font/ttf",
+                "sha256": stated,
+                "data": base64(&face),
+                "family": "State Face",
+                "weight": 400,
+                "style": "normal"
+            }));
+            state["elements"]["top-left"]["fontFamily"] = json!("State Face");
+        });
+        let conversion = converted(&input);
+        let document = output(&conversion);
+        let own = &story(&document, "top-left")["defaults"]["font"];
+        assert_eq!(
+            font(&document, own),
+            &json!({"id": "state-only", "family": "State Face", "weight": 400,
+                    "style": "normal", "source": {"resource": hash}}),
+            "{what}"
+        );
+        // Nothing to report: the editor printed it in that face.
+        assert_eq!(
+            conversion
+                .report
+                .notices
+                .iter()
+                .map(|notice| notice.code)
+                .collect::<Vec<_>>(),
+            [NoticeCode::TextPathDropped],
+            "{what}"
+        );
+    }
 }
 
 // Font files for the name table test, enough to describe a face.
