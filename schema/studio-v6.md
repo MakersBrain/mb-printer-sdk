@@ -244,9 +244,9 @@ The rules:
    expression in a story's text, a barcode's or QR code's data and a derived
    column parses: it is closed, and both template evaluators (mb-printer-core
    and the editor) accept each transform it names. A field that no record
-   has is not an error here. A design printed with no record, because it
-   has no `data` or no `data.records`, prints its texts and its barcode and
-   QR data unsubstituted, each `{{...}}` as written, as v5 printed them; the
+   has is not an error here. A design printed without a record (none given
+   to the print and none in `data.records`) prints its texts and its
+   barcode and QR data unsubstituted, each `{{...}}` as written, as v5 printed them; the
    thermal records of `fixtures/v6/converted/`, which E4 checks against,
    rely on this.
 9. Spot names are unique.

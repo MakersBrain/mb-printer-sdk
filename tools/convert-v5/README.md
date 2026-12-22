@@ -570,7 +570,7 @@ check is what is left. A v5 file reaches it in two ways:
   `tests/output.rs` checks both cases on edited corpus files, and barcode and
   QR data, which E1-14 left unchecked, the same way.
 - A document larger than the 16 MiB a flat file may be
-  (`document.too_large`), which only large images can make. `validate`
+  (`document.too_large`), which only large images or fonts can make. `validate`
   stops at that, so the document is checked again as a package's
   `document.json`, without the resources' `dataBase64`, and every other
   error is listed too. The message says that a flat `.mbs.json` may be at

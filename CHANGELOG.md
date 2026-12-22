@@ -15,7 +15,8 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
   only when the design had no records and no v6 text prints as v5 did both
   with and without records, or a document larger than the 16 MiB a flat file
   may be, which is then also checked as a package's `document.json` so its
-  other errors are named too. `UNMAPPED` and the command's warning are removed. The converted
+  other errors are named too. `UNMAPPED` and the command's warning are
+  removed. The converted
   document and report of every corpus file are committed in
   `tools/convert-v5/fixtures/expected/` and checked byte for byte by
   `tests/golden.rs` (`UPDATE_CONVERTED=1` rewrites them), with a check that
