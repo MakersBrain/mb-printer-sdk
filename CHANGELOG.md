@@ -13,19 +13,22 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
   editor fits them; transforms in micrometres and millidegrees with the
   editor's rounding, opacity in permille, aspect and zone constraints, names,
   each element's own visibility and locking, and the shape, path, generator,
-  barcode and QR code fields, with values outside the schema clamped. Element
+  barcode and QR code fields, polygon and star values clamped to what the
+  editor draws and prints, and generator values to the schema's range. Element
   and zone ids outside the v6 pattern are replaced in every reference, as the
   v6 types cannot hold them. It now reports `group.empty_dropped`,
   `view.dropped`, `constraint.dropped`, `generator.clamped`,
-  `element.name_cut`, `id.replaced`, and `colour.unparsed` for a paper colour.
-  Barcode or QR data longer than v6 allows, or a length beyond its 100 m,
-  refuses the file with the new `Refusal::NotRepresentable`. Fields of the
-  later stories are left out or point at what those stories write (stories,
-  resources, a marker swatch `convert-v5.unmapped-paint` for line strokes), so
-  converted documents still do not validate, for those references and the
-  missing output profile only. No dependency, feature or lock entry changes,
-  and nothing in the label formats, the published crates or the npm package
-  changes.
+  `element.name_cut`, `id.replaced`, `colour.unparsed` for a paper colour, and
+  the new `qr.quiet_zone_clamped` for a quiet zone above the 16 modules v6
+  holds, proposed for row M15. Barcode or QR data longer than v6 allows, a
+  length beyond its 100 m, or a path without commands refuses the file with
+  the new `Refusal::NotRepresentable`. Fields of the later stories are left
+  out or point at what those stories write (stories, resources, a marker
+  swatch `convert-v5.unmapped-paint` for line strokes; an outlined text's font
+  is left out), so converted documents still do not validate, for those
+  references and the missing output profile only. No dependency, feature or
+  lock entry changes, and nothing in the label formats, the published crates
+  or the npm package changes.
 
 - The v5 to v6 converter in `tools/convert-v5` (unpublished) reads a file
   as the editor reads it (story E1-13): `EditorView`, from the new
