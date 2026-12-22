@@ -158,7 +158,7 @@ pub fn convert(input: &[u8], options: &Options) -> Result<Conversion, Refusal> {
     let _placement = pages::map(&source, &mut document, &mut report)?;
     paints::map(&source, &mut document, &mut report);
     text::map(&source, &mut document, &mut report);
-    output::map(&source, &mut document)?;
+    output::map(&source, &mut document, &mut report)?;
     report.sort();
     Ok(Conversion { document, report })
 }

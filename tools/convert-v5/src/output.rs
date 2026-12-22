@@ -47,9 +47,13 @@
 //!
 //! - D1: `data.fields` in order, each with the editor's label when it has
 //!   one. A key listed twice is written once, where it first appears: labels
-//!   and record values are keyed by the key, so nothing is lost. A label of a
-//!   derived column, which v6 has no field for, is not written; the editor
-//!   shows labels for fields only (`QuantityReview.svelte:65`).
+//!   and record values are keyed by the key, so nothing is lost. A label
+//!   longer than v6's 256 characters (code points) keeps its first 256, with
+//!   `data.label_cut`: labels never print, and the editor shows them only in
+//!   its quantity review (`QuantityReview.svelte:65`). A label of a derived
+//!   column, which v6 has no field for, is not written; when it differs from
+//!   the column's name, which v5 writes as the label of a column without one
+//!   (`sdk-document.ts:352-355`), it is reported with `data.label_dropped`.
 //! - D2: `data.derived` in order.
 //! - D3: `data.quantityField` and `data.records`.
 //! - D4: `data.previewRecord` is `currentRecord` as the editor's print path
@@ -59,13 +63,16 @@
 //!
 //! A file without a template has no `data`. A template value v6 cannot hold
 //! refuses the file ([`Refusal::NotRepresentable`]): more than 512 fields, a
-//! key or derived name that is empty or longer than 128 characters, a label
-//! longer than 256, an empty expression or one longer than 4,096, a derived
+//! key or derived name that is empty or longer than 128 characters, an empty
+//! expression or one longer than 4,096, a derived
 //! name used twice, a quantity field that names no field and no derived
-//! column, or a record value longer than 65,536 characters. Appendix C gives
-//! these rows no notice code, and cutting or dropping any of them would change
-//! the data the label prints or the editor shows. The messages give indices
-//! and lengths, never the values.
+//! column, or a record value longer than 65,536 characters. Cutting or
+//! dropping any of them would change the data the label prints. The messages
+//! give indices and lengths, never the values.
+//!
+//! Whether a derived expression parses (rule 8 of `studio-v6.md`) is not
+//! checked yet, as E1-14 does not check barcode and QR data: an expression
+//! that either evaluator refuses makes the output fail `model::validate`.
 
 use mb_studio_render::model::StudioDocument;
 use serde_json::{Map, Value, json};
@@ -75,6 +82,7 @@ use crate::editor_view::{
 };
 use crate::js::{mm, number_string};
 use crate::read::{Refusal, Source};
+use crate::report::{Notice, NoticeCode, Report};
 
 /// The id of the one profile a v5 file gets.
 pub(crate) const PROFILE_ID: &str = "thermal";
@@ -101,14 +109,18 @@ const EXPRESSION_CHARACTERS: usize = 4096;
 const VALUE_CHARACTERS: usize = 65_536;
 
 /// Maps the profile and the data of `source` into `document`.
-pub(crate) fn map(source: &Source<'_>, document: &mut StudioDocument) -> Result<(), Refusal> {
+pub(crate) fn map(
+    source: &Source<'_>,
+    document: &mut StudioDocument,
+    report: &mut Report,
+) -> Result<(), Refusal> {
     let view = &source.view;
     let profile = serde_json::from_value(profile(view)?)
         .expect("the converter writes a profile the generated types read");
     document.outputs = vec![profile];
     document.data = match &view.template {
         Some(template) => Some(
-            serde_json::from_value(data(template)?)
+            serde_json::from_value(data(template, report)?)
                 .expect("the converter writes data the generated types read"),
         ),
         None => None,
@@ -294,7 +306,7 @@ fn refused(what: String) -> Refusal {
 }
 
 /// D1 to D4: `data`.
-fn data(template: &Template) -> Result<Value, Refusal> {
+fn data(template: &Template, report: &mut Report) -> Result<Value, Refusal> {
     let labels = template.field_labels.as_ref();
     let mut keys: Vec<&str> = Vec::new();
     for key in &template.fields {
@@ -322,11 +334,15 @@ fn data(template: &Template) -> Result<Value, Refusal> {
         if let Some(label) = labels.and_then(|labels| labels.get(*key)) {
             let count = characters(label);
             if count > LABEL_CHARACTERS {
-                return Err(refused(format!(
-                    "field {index} has a label of {count} characters, more than the \
-                     {LABEL_CHARACTERS} v6 allows"
-                )));
+                report.push(Notice::document(
+                    NoticeCode::DataLabelCut,
+                    format!(
+                        "The label of data field {index} has {count} characters; the first \
+                         {LABEL_CHARACTERS} are kept."
+                    ),
+                ));
             }
+            let label: String = label.chars().take(LABEL_CHARACTERS).collect();
             field.insert("label".into(), json!(label));
         }
         fields.push(Value::Object(field));
@@ -354,6 +370,18 @@ fn data(template: &Template) -> Result<Value, Refusal> {
                 "derived column {index} has an expression of {count} characters, outside the 1 \
                  to {EXPRESSION_CHARACTERS} v6 allows"
             )));
+        }
+        if labels
+            .and_then(|labels| labels.get(&item.name))
+            .is_some_and(|label| *label != item.name)
+        {
+            report.push(Notice::document(
+                NoticeCode::DataLabelDropped,
+                format!(
+                    "Derived column {index} has a label of its own, which is dropped: v6 \
+                     derived columns have no label."
+                ),
+            ));
         }
         names.push(&item.name);
         derived.push(json!({"name": item.name, "expression": item.expression}));

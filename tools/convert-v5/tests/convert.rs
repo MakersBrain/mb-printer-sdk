@@ -433,8 +433,8 @@ fn the_report_is_written_in_the_canonical_form() {
 /// `--converted-at`, and the notices with it.
 fn expected_corpus(name: &str) -> (bool, Vec<NoticeCode>) {
     use NoticeCode::{
-        ConstraintDropped, DocumentIdDerived, DocumentTimeAssumed, DocumentTitleCut,
-        ElementNameCut, GroupEmptyDropped, IdReplaced, ViewDropped,
+        ConstraintDropped, DataLabelDropped, DocumentIdDerived, DocumentTimeAssumed,
+        DocumentTitleCut, ElementNameCut, GroupEmptyDropped, IdReplaced, ViewDropped,
     };
     match name {
         // The two files without editor state.
@@ -453,6 +453,8 @@ fn expected_corpus(name: &str) -> (bool, Vec<NoticeCode>) {
         }
         "groups" => (false, vec![GroupEmptyDropped]),
         "media-rectangle" => (false, vec![ViewDropped]),
+        // The derived column caption's own label, "Caption" (E1-17).
+        "template" => (false, vec![DataLabelDropped]),
         _ => (false, vec![]),
     }
 }

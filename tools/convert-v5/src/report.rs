@@ -69,7 +69,8 @@ pub(crate) fn quoted(text: &str) -> String {
 /// (`editor_state.ignored`, E1-12) and H8 (`editor_state.field_invalid`,
 /// E1-13, a row the plan does not have yet) are the rows of the editor
 /// state. `qr.quiet_zone_clamped` (M15) is E1-14's proposal: Appendix C
-/// gives M15 no notice yet.
+/// gives M15 no notice yet. `data.label_cut` and `data.label_dropped` (D1)
+/// are E1-17's, which Appendix C adds to row D1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[non_exhaustive]
 pub enum NoticeCode {
@@ -110,6 +111,11 @@ pub enum NoticeCode {
     TextPathDropped,
     /// O7: an image dither that never printed is dropped.
     ImageDitherUnused,
+    /// D1: a field label longer than 256 characters is cut.
+    DataLabelCut,
+    /// D1: the label of a derived column, which v6 has no field for, is
+    /// dropped when it differs from the column's name.
+    DataLabelDropped,
     /// H7: the editor state is not an object, so it is ignored as the
     /// editor ignores it.
     EditorStateIgnored,
@@ -139,6 +145,8 @@ impl NoticeCode {
         Self::FontBitmap,
         Self::TextPathDropped,
         Self::ImageDitherUnused,
+        Self::DataLabelCut,
+        Self::DataLabelDropped,
         Self::EditorStateIgnored,
         Self::EditorStateFieldInvalid,
     ];
@@ -164,6 +172,8 @@ impl NoticeCode {
             Self::FontBitmap => "font.bitmap",
             Self::TextPathDropped => "text_path.dropped",
             Self::ImageDitherUnused => "image.dither_unused",
+            Self::DataLabelCut => "data.label_cut",
+            Self::DataLabelDropped => "data.label_dropped",
             Self::EditorStateIgnored => "editor_state.ignored",
             Self::EditorStateFieldInvalid => "editor_state.field_invalid",
         }
@@ -188,6 +198,7 @@ impl NoticeCode {
             Self::FontBitmap => "T4",
             Self::TextPathDropped => "T8",
             Self::ImageDitherUnused => "O7",
+            Self::DataLabelCut | Self::DataLabelDropped => "D1",
             Self::EditorStateIgnored => "H7",
             Self::EditorStateFieldInvalid => "H8",
         }
@@ -324,6 +335,8 @@ mod tests {
                 "font.bitmap",
                 "text_path.dropped",
                 "image.dither_unused",
+                "data.label_cut",
+                "data.label_dropped",
                 "editor_state.ignored",
                 "editor_state.field_invalid",
             ]

@@ -14,7 +14,7 @@ mod support;
 mod catalogue;
 
 use convert_v5::editor_view::{Dither, DitherAlgorithm};
-use convert_v5::{Conversion, Options, Refusal, UNMAPPED, convert};
+use convert_v5::{Conversion, NoticeCode, Options, Refusal, UNMAPPED, convert};
 use serde_json::{Value, json};
 use support::{assert_valid_but_unmapped, corpus, corpus_file, fixtures};
 
@@ -35,6 +35,29 @@ fn converted(input: &[u8]) -> Conversion {
 /// The converted document as its canonical bytes read back.
 fn output(input: &[u8]) -> Value {
     serde_json::from_slice(&converted(input).document_json()).unwrap()
+}
+
+/// The notices of the data rows (D1), as (page, element, code, message).
+fn data_notices(conversion: &Conversion) -> Vec<(Option<usize>, Option<usize>, NoticeCode, &str)> {
+    conversion
+        .report
+        .notices
+        .iter()
+        .filter(|notice| {
+            matches!(
+                notice.code,
+                NoticeCode::DataLabelCut | NoticeCode::DataLabelDropped
+            )
+        })
+        .map(|notice| {
+            (
+                notice.page,
+                notice.element,
+                notice.code,
+                notice.message.as_str(),
+            )
+        })
+        .collect()
 }
 
 /// The one profile of a converted document.
@@ -452,7 +475,8 @@ fn files_without_a_template_have_no_data() {
 
 #[test]
 fn the_template_becomes_fields_derived_columns_quantity_records_and_preview() {
-    let document = output(&corpus_file("template"));
+    let conversion = converted(&corpus_file("template"));
+    let document: Value = serde_json::from_slice(&conversion.document_json()).unwrap();
     assert_eq!(
         document["data"],
         json!({
@@ -476,6 +500,75 @@ fn the_template_becomes_fields_derived_columns_quantity_records_and_preview() {
             "previewRecord": 1
         })
     );
+    // The label "Caption" of the derived column caption differs from its
+    // name, so its loss is reported.
+    assert_eq!(
+        data_notices(&conversion),
+        [(
+            None,
+            None,
+            NoticeCode::DataLabelDropped,
+            "Derived column 0 has a label of its own, which is dropped: v6 derived columns \
+             have no label."
+        )]
+    );
+}
+
+#[test]
+fn a_derived_label_equal_to_the_name_is_dropped_without_a_notice() {
+    // v5 writes a column without a label with its name as the label.
+    let input = edited("template", |value| {
+        value["fields"][3]["label"] = json!("caption");
+    });
+    let conversion = converted(&input);
+    assert_eq!(data_notices(&conversion), []);
+    // No other corpus file reports a data notice.
+    for name in corpus() {
+        if name != "template" {
+            assert_eq!(data_notices(&converted(&corpus_file(&name))), [], "{name}");
+        }
+    }
+}
+
+#[test]
+fn a_label_longer_than_256_characters_is_cut_and_reported() {
+    for (label, cut) in [
+        ("é".repeat(256), false),
+        ("é".repeat(257), true),
+        ("𝄞".repeat(300), true),
+    ] {
+        let input = edited("template", |value| {
+            value["fields"][1]["label"] = json!(label);
+        });
+        let conversion = converted(&input);
+        let document: Value = serde_json::from_slice(&conversion.document_json()).unwrap();
+        let written = document["data"]["fields"][1]["label"].as_str().unwrap();
+        // Code points, as the schema's maxLength counts them.
+        assert_eq!(written.chars().count(), 256.min(label.chars().count()));
+        assert!(label.starts_with(written));
+        let notices: Vec<_> = data_notices(&conversion)
+            .into_iter()
+            .filter(|notice| notice.2 == NoticeCode::DataLabelCut)
+            .collect();
+        if cut {
+            let count = label.chars().count();
+            assert_eq!(
+                notices,
+                [(
+                    None,
+                    None,
+                    NoticeCode::DataLabelCut,
+                    format!(
+                        "The label of data field 1 has {count} characters; the first 256 are \
+                         kept."
+                    )
+                    .as_str()
+                )]
+            );
+        } else {
+            assert_eq!(notices, []);
+        }
+    }
 }
 
 #[test]
@@ -570,12 +663,6 @@ fn template_values_v6_cannot_hold_are_refused() {
     let cases: Vec<(Vec<u8>, &str)> = vec![
         (
             edited("template", |value| {
-                value["fields"][1]["label"] = json!("l".repeat(257));
-            }),
-            "the template's field 1 has a label of 257 characters, more than the 256 v6 allows",
-        ),
-        (
-            edited("template", |value| {
                 value["fields"][2]["key"] = json!("k".repeat(129));
             }),
             "the template's field 2 has a key of 129 characters, outside the 1 to 128 v6 allows",
@@ -636,19 +723,18 @@ fn template_values_v6_cannot_hold_are_refused() {
     for (input, message) in cases {
         assert_eq!(refused(&input), message);
     }
-    // At the limits, the file converts.
+    // At the limit, the file converts.
     let input = edited("template", |value| {
-        value["fields"][1]["label"] = json!("é".repeat(256));
         state(value)["template"]["records"][1]["name"] = json!("𝄞".repeat(65_536));
     });
     let document = output(&input);
     assert_eq!(
-        document["data"]["fields"][1]["label"]
+        document["data"]["records"][1]["name"]
             .as_str()
             .unwrap()
             .chars()
             .count(),
-        256
+        65_536
     );
 }
 
