@@ -165,18 +165,18 @@ fn a_single_file_with_its_report() {
 }
 
 #[test]
-fn the_command_warns_while_the_converter_is_unfinished() {
-    let folder = scratch("warning");
+fn the_finished_converter_does_not_warn() {
+    assert!(convert_v5::UNMAPPED.is_empty());
+    let folder = scratch("finished");
     let output = command()
         .arg(fixtures("v5").join("text.mbs.json"))
         .args(["-o".as_ref(), folder.join("text.mbs.json").as_os_str()])
         .output()
         .unwrap();
     assert!(output.status.success());
-    assert!(stderr(&output).starts_with(
-        "convert-v5: warning: this converter is not finished: it does not convert text and \
-         fonts (E1-16)"
-    ));
+    let stderr = stderr(&output);
+    assert!(!stderr.contains("warning"), "{stderr}");
+    assert!(stderr.starts_with("convert-v5: "), "{stderr}");
 }
 
 #[test]

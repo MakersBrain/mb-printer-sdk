@@ -6,7 +6,7 @@ use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use mb_studio_render::model::{Container, DocumentLimits, ErrorCode, validate};
+use mb_studio_render::model::{Container, DocumentLimits, validate};
 use serde::Deserialize;
 use serde::de::{Deserializer, MapAccess, SeqAccess, Visitor};
 
@@ -132,77 +132,15 @@ pub fn assert_canonical_text(json: &[u8]) {
     assert_eq!(convert_v5::canonical::write(&value), json, "not canonical");
 }
 
-/// What `model::validate` still refuses in a converted document until the
-/// rest of the converter lands, as (error code, JSON pointer), sorted.
-fn expected_unmapped(document: &serde_json::Value) -> Vec<(ErrorCode, String)> {
-    let mut expected = Vec::new();
-    for (p, page) in document["pages"].as_array().unwrap().iter().enumerate() {
-        for (e, element) in page["elements"].as_array().unwrap().iter().enumerate() {
-            let at = format!("/pages/{p}/elements/{e}");
-            // E1-16 creates the story each frame shows.
-            if element["type"] == "text" {
-                expected.push((ErrorCode::Reference, format!("{at}/story")));
-            }
-        }
-    }
-    expected.sort();
-    expected
-}
-
-/// Checks a converted document against `model::validate` while E1-16 is
-/// not done.
-///
-/// The document passes the schema, and fails the rules only for the
-/// references E1-16 resolves, exactly (see [`expected_unmapped`]). With
-/// placeholders for those (test data, never converter output: a story and the
-/// bitmap face for each frame), it passes the whole validation. Its resources
-/// (E1-15) and output profile (E1-17) are the converter's own. `input` is the
-/// v5 file.
-pub fn assert_valid_but_unmapped(bytes: &[u8], _input: &[u8]) {
-    use serde_json::{Value, json};
-    assert_eq!(
-        convert_v5::UNMAPPED.len(),
-        1,
-        "update this check as stories map areas"
+/// Checks a converted document against the whole `model::validate`: the
+/// schema and the rules, with no placeholder. E1-18 makes the converter
+/// refuse an output that fails it; until then every test output is checked
+/// here.
+pub fn assert_valid(bytes: &[u8]) {
+    assert!(
+        convert_v5::UNMAPPED.is_empty(),
+        "every area of a v5 document is converted"
     );
-    let limits = DocumentLimits::default();
-    let mut value: Value = serde_json::from_slice(bytes).unwrap();
-    let expected = expected_unmapped(&value);
-    match validate(bytes, Container::Flat, &limits) {
-        Ok(_) => assert!(expected.is_empty(), "expected {expected:?}"),
-        Err(errors) => {
-            let mut found: Vec<(ErrorCode, String)> = errors
-                .iter()
-                .map(|error| (error.code, error.details.field.clone().unwrap_or_default()))
-                .collect();
-            found.sort();
-            assert_eq!(found, expected, "{errors:?}");
-        }
-    }
-
-    let mut stories = Vec::new();
-    let fonts = vec![json!({
-        "id": "placeholder-font",
-        "family": "Placeholder",
-        "weight": 400,
-        "style": "normal",
-        "source": {"builtin": "bitmap-8x8"}
-    })];
-    for element in value["pages"][0]["elements"].as_array().unwrap() {
-        if element["type"] == json!("text") {
-            stories.push(json!({
-                "id": element["story"],
-                "defaults": {"font": "placeholder-font", "size": 1000},
-                "text": ""
-            }));
-        }
-    }
-    value["stories"] = Value::Array(stories);
-    value["fonts"] = Value::Array(fonts);
-    validate(
-        serde_json::to_vec(&value).unwrap(),
-        Container::Flat,
-        &limits,
-    )
-    .unwrap_or_else(|errors| panic!("{errors:?}"));
+    validate(bytes, Container::Flat, &DocumentLimits::default())
+        .unwrap_or_else(|errors| panic!("{errors:?}"));
 }

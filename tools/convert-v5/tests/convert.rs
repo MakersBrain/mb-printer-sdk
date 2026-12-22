@@ -2,10 +2,8 @@
 //! Story E1-12: the canonical read, rows H1 to H5, the report, and the
 //! corpus run.
 //!
-//! Until E1-15 and E1-16 land, `model::validate` refuses a converted document
-//! for exactly what they map; `support::assert_valid_but_unmapped` checks
-//! that, and that the document passes the whole validation once placeholders
-//! (test data, never converter output) fill those gaps.
+//! Every converted document passes the whole `model::validate`, which
+//! `support::assert_valid` checks with no placeholder.
 
 mod support;
 
@@ -13,8 +11,7 @@ use convert_v5::{Conversion, ConvertedAt, NoticeCode, Options, Refusal, VersionF
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use support::{
-    assert_canonical_text, assert_keys_sorted, assert_valid_but_unmapped, corpus, corpus_file,
-    repository,
+    assert_canonical_text, assert_keys_sorted, assert_valid, corpus, corpus_file, repository,
 };
 
 const CONVERTED_AT: &str = "2026-12-21T12:00:00Z";
@@ -29,17 +26,8 @@ fn converted(input: &[u8], options: &Options) -> Conversion {
     convert(input, options).unwrap_or_else(|refusal| panic!("refused: {refusal}"))
 }
 
-/// The codes of the report, but `resource.merged`: the corpus file `text`,
-/// which most of these tests edit, holds two font faces with the same bytes,
-/// which E1-15 merges with that notice (`tests/paints.rs`).
 fn codes(conversion: &Conversion) -> Vec<NoticeCode> {
-    conversion
-        .report
-        .notices
-        .iter()
-        .map(|n| n.code)
-        .filter(|code| *code != NoticeCode::ResourceMerged)
-        .collect()
+    conversion.report.notices.iter().map(|n| n.code).collect()
 }
 
 /// A corpus file with its JSON changed by `edit`.
@@ -201,7 +189,7 @@ fn a_file_without_editor_state_gets_a_derived_id_and_the_converted_at_times() {
         "The file has no editor modifiedAt; modifiedAt is the --converted-at time, \
          2026-12-21T12:00:00Z."
     );
-    assert_valid_but_unmapped(&conversion.document_json(), &input);
+    assert_valid(&conversion.document_json());
 }
 
 #[test]
@@ -225,7 +213,9 @@ fn a_state_that_is_not_an_object_is_ignored_with_a_notice() {
                 NoticeCode::EditorStateIgnored,
                 NoticeCode::DocumentIdDerived,
                 NoticeCode::DocumentTimeAssumed,
-                NoticeCode::DocumentTimeAssumed
+                NoticeCode::DocumentTimeAssumed,
+                // The two font faces with the same bytes (tests/paints.rs).
+                NoticeCode::ResourceMerged
             ]
         );
         let notice = &conversion.report.notices[0];
@@ -257,7 +247,13 @@ fn an_editor_state_with_id_and_times_keeps_them() {
     );
     assert_eq!(document["createdAt"], json!("2026-12-21T09:00:00.000Z"));
     assert_eq!(document["modifiedAt"], json!("2026-12-21T10:30:00.000Z"));
-    assert!(codes(&conversion).is_empty());
+    // Nothing about the header; the font faces with the same bytes are
+    // E1-15's (tests/paints.rs), the text path the file names on a rectangle
+    // E1-16's (tests/text.rs).
+    assert_eq!(
+        codes(&conversion),
+        [NoticeCode::ResourceMerged, NoticeCode::TextPathDropped]
+    );
     // --converted-at changes nothing when the file has its times.
     let with = converted(&corpus_file("text"), &at(CONVERTED_AT));
     assert_eq!(with.document_json(), conversion.document_json());
@@ -273,12 +269,20 @@ fn an_editor_id_outside_the_v6_pattern_is_derived() {
         assert_eq!(document["id"], json!(format!("v5-{}", &digest[..32])));
         // A number is no id at all, as the editor reads it, and E1-13
         // reports the field it ignores.
+        // The font faces with the same bytes are E1-15's (tests/paints.rs),
+        // the text path on a rectangle E1-16's (tests/text.rs).
         let expected: &[NoticeCode] = if bad.is_string() {
-            &[NoticeCode::DocumentIdDerived]
+            &[
+                NoticeCode::DocumentIdDerived,
+                NoticeCode::ResourceMerged,
+                NoticeCode::TextPathDropped,
+            ]
         } else {
             &[
                 NoticeCode::EditorStateFieldInvalid,
                 NoticeCode::DocumentIdDerived,
+                NoticeCode::ResourceMerged,
+                NoticeCode::TextPathDropped,
             ]
         };
         assert_eq!(codes(&conversion), expected);
@@ -286,7 +290,7 @@ fn an_editor_id_outside_the_v6_pattern_is_derived() {
             .report
             .notices
             .iter()
-            .rfind(|n| n.code == NoticeCode::DocumentIdDerived)
+            .find(|notice| notice.code == NoticeCode::DocumentIdDerived)
             .unwrap()
             .message;
         match bad.as_str() {
@@ -316,7 +320,14 @@ fn only_the_times_that_are_not_rfc_3339_are_assumed() {
     let document = serde_json::to_value(&conversion.document).unwrap();
     assert_eq!(document["createdAt"], json!("2026-12-21T09:00:00.000Z"));
     assert_eq!(document["modifiedAt"], json!("2026-12-22T08:00:00+01:00"));
-    assert_eq!(codes(&conversion), [NoticeCode::DocumentTimeAssumed]);
+    assert_eq!(
+        codes(&conversion),
+        [
+            NoticeCode::DocumentTimeAssumed,
+            NoticeCode::ResourceMerged,
+            NoticeCode::TextPathDropped
+        ]
+    );
     assert_eq!(
         conversion.report.notices[0].message,
         "The editor modifiedAt \"2026-12-21 10:30\" is not an RFC 3339 date-time; modifiedAt \
@@ -383,8 +394,11 @@ fn a_long_name_is_cut_to_256_characters() {
             document["title"].as_str().unwrap().chars().count(),
             256.min(name.chars().count())
         );
-        assert_eq!(!codes(&conversion).is_empty(), cut);
-        assert_valid_but_unmapped(&conversion.document_json(), &input);
+        assert_eq!(
+            codes(&conversion).contains(&NoticeCode::DocumentTitleCut),
+            cut
+        );
+        assert_valid(&conversion.document_json());
     }
 }
 
@@ -394,12 +408,13 @@ fn the_header_is_format_version_6_without_display() {
     let bytes = conversion.document_json();
     let mut value: Value = serde_json::from_slice(&bytes).unwrap();
     // The page is E1-14's (tests/pages.rs), the resources E1-15's
-    // (tests/paints.rs), the profile and the data E1-17's (tests/output.rs).
+    // (tests/paints.rs), the stories and fonts E1-16's (tests/text.rs), the
+    // profile and the data E1-17's (tests/output.rs).
     assert_eq!(value["pages"].as_array().unwrap().len(), 1);
     assert_eq!(value["resources"].as_array().unwrap().len(), 1);
     assert_eq!(value["outputs"].as_array().unwrap().len(), 1);
     assert!(value["data"].is_object());
-    for key in ["pages", "resources", "outputs", "data"] {
+    for key in ["pages", "resources", "stories", "fonts", "outputs", "data"] {
         value.as_object_mut().unwrap().remove(key);
     }
     let text = String::from_utf8(convert_v5::canonical::write(&value)).unwrap();
@@ -450,9 +465,9 @@ fn the_report_is_written_in_the_canonical_form() {
 fn expected_corpus(name: &str) -> (bool, Vec<NoticeCode>) {
     use NoticeCode::{
         ColourUnparsed, ConstraintDropped, DataLabelDropped, DocumentIdDerived,
-        DocumentTimeAssumed, DocumentTitleCut, ElementNameCut, GroupEmptyDropped, IdReplaced,
-        ImageCropOutputChanges, ImageDitherUnused, ResourceMerged, ResourceOriginDropped,
-        ViewDropped,
+        DocumentTimeAssumed, DocumentTitleCut, ElementNameCut, FontBitmap, GroupEmptyDropped,
+        IdReplaced, ImageCropOutputChanges, ImageDitherUnused, ResourceMerged,
+        ResourceOriginDropped, TextPathDropped, ViewDropped,
     };
     match name {
         // The two files without editor state.
@@ -470,6 +485,10 @@ fn expected_corpus(name: &str) -> (bool, Vec<NoticeCode>) {
             (false, codes)
         }
         "groups" => (false, vec![GroupEmptyDropped]),
+        // The two Sheets templates: text the editor showed in DejaVu Sans
+        // prints in the bitmap face (T4), on three and four elements.
+        "atelier-products" => (false, vec![FontBitmap; 3]),
+        "example-label" => (false, vec![FontBitmap; 4]),
         "media-rectangle" => (false, vec![ViewDropped]),
         // E1-15's, which tests/paints.rs checks one by one.
         "colours" => (false, vec![ColourUnparsed; 5]),
@@ -487,7 +506,9 @@ fn expected_corpus(name: &str) -> (bool, Vec<NoticeCode>) {
             ],
         ),
         "resources" => (false, vec![ResourceOriginDropped, ResourceMerged]),
-        "text" => (false, vec![ResourceMerged]),
+        // The two font faces with the same bytes (E1-15) and the text path
+        // on a rectangle (T8, E1-16).
+        "text" => (false, vec![ResourceMerged, TextPathDropped]),
         // The derived column caption's own label, "Caption" (E1-17).
         "template" => (false, vec![DataLabelDropped]),
         _ => (false, vec![]),
@@ -519,6 +540,6 @@ fn every_corpus_file_converts_the_same_way_twice() {
             assert_canonical_text(bytes);
             assert_keys_sorted(bytes);
         }
-        assert_valid_but_unmapped(&document, &input);
+        assert_valid(&document);
     }
 }

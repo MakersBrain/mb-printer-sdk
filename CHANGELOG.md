@@ -22,6 +22,35 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
   depends on base64 0.22, already in the lock file for the SDK. Nothing in the
   label formats, the published crates or the npm package changes.
 
+- The v5 to v6 converter in `tools/convert-v5` (unpublished) writes text
+  (story E1-16, rows T1 to T9): each text frame shows a story of its own with
+  the editor's normalised runs, and the document has a font for each face the
+  text prints in, as the editor's print path sends it to the SDK, which a
+  test checks for every text element of the corpus. Text without a font
+  resource gets the font `bitmap-8x8` (`builtin: bitmap-8x8`), reported with
+  `font.bitmap` when the editor showed it in another family than
+  `sans-serif`; an embedded face is a font naming its resource by the
+  SHA-256 the v5 file gives it (for a face only the editor state holds, the
+  SHA-256 of the state's bytes), with the editor state's family, weight and
+  style, or those of the font's `name`, `OS/2` and `head` tables. No font
+  file is added: the four known files print in the bitmap face alone. Text
+  colours are opaque, as the editor's print path sends them. Converted text
+  always gets the line height the editor shows and sends to direct and v5
+  local printing: the file's `lineHeightPermille`, else the editor state's
+  `lineHeight`, else 1.2, in permille; one outside 100 to 10000 is refused.
+  Cloud prints and local agents without document-v5 printed all text in the
+  v4 stacked layout, because the downgrade drops the field from every
+  element; the five test-fixture frames without it in the file
+  (`product-label`, `sdk-v5-text`) now print as direct printing printed
+  them. A text path on a path becomes the frame's `path`, in
+  permille, and any other is dropped with `text_path.dropped`; outlined text
+  names its font. Converted documents now fail validation only for the
+  missing output profile, the resources E1-15 writes and the line stroke
+  marker. The converter depends on `wuff` at the version mb-printer-core
+  already uses, to read the names of WOFF and WOFF2 faces; the licence
+  inventory does not change, and nothing in the label formats, the published
+  crates or the npm package changes.
+
 - The v5 to v6 converter in `tools/convert-v5` (unpublished) gives every
   converted document its output profile and its data (story E1-17, rows O1 to
   O6 and D1 to D4): one profile `thermal`, `kind: thermal`, mono, with the

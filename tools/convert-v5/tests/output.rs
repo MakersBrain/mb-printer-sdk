@@ -5,7 +5,7 @@
 //! Each row has an assertion on a corpus file, and on an edited corpus file
 //! where the corpus does not have the case (a DPI v6 cannot hold, continuous
 //! media without settings, values v6 refuses, a preview record out of
-//! range). Every output also passes `support::assert_valid_but_unmapped`:
+//! range). Every output also passes `support::assert_valid`:
 //! the profile and the data pass the schema and the rules.
 
 mod support;
@@ -16,7 +16,7 @@ mod catalogue;
 use convert_v5::editor_view::{Dither, DitherAlgorithm};
 use convert_v5::{Conversion, NoticeCode, Options, Refusal, UNMAPPED, convert};
 use serde_json::{Value, json};
-use support::{assert_valid_but_unmapped, corpus, corpus_file, fixtures};
+use support::{assert_valid, corpus, corpus_file, fixtures};
 
 const CONVERTED_AT: &str = "2026-12-21T12:00:00Z";
 
@@ -28,7 +28,7 @@ fn options() -> Options {
 
 fn converted(input: &[u8]) -> Conversion {
     let conversion = convert(input, &options()).unwrap_or_else(|refusal| panic!("{refusal}"));
-    assert_valid_but_unmapped(&conversion.document_json(), input);
+    assert_valid(&conversion.document_json());
     conversion
 }
 

@@ -7,14 +7,14 @@
 //! its notice code. Where no corpus file has the case (values out of range,
 //! a group holding only an empty group, ids v6 refuses in references), the
 //! test edits a corpus file. Every output also passes
-//! `support::assert_valid_but_unmapped`.
+//! `support::assert_valid`.
 
 mod support;
 
 use convert_v5::{Conversion, NoticeCode, Options, Refusal, convert};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use support::{assert_valid_but_unmapped, corpus, corpus_file};
+use support::{assert_valid, corpus, corpus_file};
 
 const CONVERTED_AT: &str = "2026-12-21T12:00:00Z";
 
@@ -26,7 +26,7 @@ fn options() -> Options {
 
 fn converted(input: &[u8]) -> Conversion {
     let conversion = convert(input, &options()).unwrap_or_else(|refusal| panic!("{refusal}"));
-    assert_valid_but_unmapped(&conversion.document_json(), input);
+    assert_valid(&conversion.document_json());
     conversion
 }
 
@@ -720,8 +720,9 @@ fn paths_keep_their_fill_rule_outlined_text_and_generator() {
     let (_, document) = corpus_document("shapes-drawn");
     let outlined = element(&document, "outlined-text");
     assert_eq!(outlined["fillRule"], json!("evenodd"));
-    // The font is E1-16's, from the font resource the placement records.
-    assert_eq!(outlined["outlinedText"], json!({"text": "A"}));
+    // The font is E1-16's, from the font resource the placement records
+    // (tests/text.rs).
+    assert_eq!(outlined["outlinedText"]["text"], json!("A"));
     assert_eq!(element(&document, "nonzero")["fillRule"], json!("nonzero"));
     let generators = [
         (
@@ -1208,12 +1209,12 @@ fn ids_v6_refuses_are_replaced_with_every_reference() {
     );
 }
 
-// What E1-15 and E1-16 complete.
+// What E1-15 completes.
 
 #[test]
 fn fields_of_later_stories_are_left_or_written_by_them() {
     let (_, document) = corpus_document("elements");
-    // A frame shows the story with its own id, which E1-16 creates, and
+    // A frame shows the story with its own id (E1-16, tests/text.rs), and
     // keeps its overflow and vertical alignment (T7).
     let text = element(&document, "text");
     assert_eq!(

@@ -26,10 +26,21 @@ const TIME_CRATES: &[&str] = &["chrono", "time", "jiff", "humantime"];
 
 #[test]
 fn the_source_names_no_clock() {
-    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut folders = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];
+    let mut files = Vec::new();
+    // Every file of src/, in its subfolders too.
+    while let Some(folder) = folders.pop() {
+        for entry in fs::read_dir(&folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+            } else {
+                files.push(path);
+            }
+        }
+    }
     let mut checked = 0;
-    for entry in fs::read_dir(&source).unwrap() {
-        let path = entry.unwrap().path();
+    for path in files {
         let text = fs::read_to_string(&path).unwrap();
         for name in CLOCK {
             assert!(

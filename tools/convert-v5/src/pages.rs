@@ -192,7 +192,7 @@ fn bounds(what: &str, value: &Bounds) -> Result<Value, Refusal> {
 /// first 32 hex digits, lower case, of the SHA-256 of its UTF-8 bytes, as
 /// the document id of row H1 is derived, then `-2`, `-3` and so on while
 /// that is taken. 35 characters or a few more, inside the pattern.
-fn replacement_id(old: &str, taken: &BTreeSet<String>) -> String {
+pub(crate) fn replacement_id(old: &str, taken: &BTreeSet<String>) -> String {
     let digest = Sha256::digest(old.as_bytes());
     let mut base = String::from("v5-");
     for byte in &digest[..16] {

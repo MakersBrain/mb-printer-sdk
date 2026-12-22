@@ -7,7 +7,7 @@
 //! its notice code. Where no corpus file has the case (colours a drawn shape
 //! cannot read, out-of-range crops, a font only the editor state holds,
 //! reserved extensions, resource ids v6 refuses), the test edits a corpus
-//! file. Every output also passes `support::assert_valid_but_unmapped`,
+//! file. Every output also passes `support::assert_valid`,
 //! whose resources are the converter's own.
 
 mod support;
@@ -16,7 +16,7 @@ use base64::Engine as _;
 use convert_v5::{Conversion, NoticeCode, Options, Refusal, convert};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use support::{assert_valid_but_unmapped, corpus, corpus_file, fixtures};
+use support::{assert_valid, corpus, corpus_file, fixtures};
 
 const CONVERTED_AT: &str = "2026-12-21T12:00:00Z";
 
@@ -28,7 +28,7 @@ fn options() -> Options {
 
 fn converted(input: &[u8]) -> Conversion {
     let conversion = convert(input, &options()).unwrap_or_else(|refusal| panic!("{refusal}"));
-    assert_valid_but_unmapped(&conversion.document_json(), input);
+    assert_valid(&conversion.document_json());
     conversion
 }
 
