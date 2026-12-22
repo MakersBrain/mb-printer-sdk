@@ -301,7 +301,10 @@ spacing, alignment and line height (40 frames, 16 runs).
   > show too.
 
   A font resource is a font whose `source.resource` is the SHA-256 the v5
-  file gives it, the key E1-15 writes `resources` by; its id is the
+  file gives it, the key E1-15 writes `resources` by; a face only the editor
+  state's `fonts` holds, which the editor prints from the state's own bytes,
+  is named by the SHA-256 of those bytes, whatever the state's `sha256`
+  says. Its id is the
   resource's id (or one made as for ids outside the v6 pattern). Its family,
   weight and style are those of the editor state's `fonts` entry, or else
   those the font file gives: the `name` table's typographic family or
@@ -316,16 +319,21 @@ spacing, alignment and line height (40 frames, 16 runs).
   never adds a font file, DejaVu Sans included: the four known files come
   out with the bitmap face alone.
 - T5: story defaults `size` and `letterSpacing` in micrometres, `color` as
-  `sdkColour` writes it for the SDK (opaque `#rrggbb`: the alpha of an
-  `rgba()` run colour never printed), `italic`, `underline`; on a run, what
-  it sets differently.
-- T6: `align` always. `lineHeight` is the file's `lineHeightPermille`, and is
-  left out when the file has none, which v6 reads as the v4 layout (S2,
-  question 3). Of the corpus, only `product-label` and `sdk-v5-text` have
-  none. The editor sends 1200 for them (`sdk-document.ts:83`), so their
-  stories print as the saved file prints (the `saved` record's layout), not
-  as the editor printed them: their `editor` records were rendered with 1200,
-  and the same print documents without it give other dots.
+  `sdkColour` writes it for the SDK, `italic`, `underline`; on a run, what
+  it sets differently. Text colours are opaque `#rrggbb`: the alpha of an
+  `rgba()` text or run colour is dropped, as the editor's print path drops
+  it, so it never printed.
+- T6: `align` and `lineHeight` always. `lineHeight` is the line height the
+  editor shows and sends to direct and v5 local printing, in permille as
+  `sdkDocument` writes it (`sdk-document.ts:83`, `:255`): the file's
+  `lineHeightPermille`, else the editor state's `lineHeight`, else 1.2,
+  times 1000, rounded half up as `Math.round` rounds. One outside the v6
+  range, 100 to 10000, is refused. Cloud prints and local agents without
+  document-v5 got the document downgraded to v4 without the field
+  (`downgradeSdkDocument`, `sdk-document.ts:122-132`, `:160`), so they
+  printed the v4 stacked layout for text whose file has none. Of the
+  corpus, the five frames of `product-label` and `sdk-v5-text` have none;
+  they get 1200 and now print as direct printing printed them.
 - T7: `overflow` and `verticalAlign` stay on the frame (written by `pages`).
 - T8: a text path naming a path of the page becomes the frame's `path`, with
   the path's v6 id and the offset from percent to permille, half away from

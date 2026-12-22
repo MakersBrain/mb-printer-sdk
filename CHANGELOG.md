@@ -13,11 +13,18 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
   resource gets the font `bitmap-8x8` (`builtin: bitmap-8x8`), reported with
   `font.bitmap` when the editor showed it in another family than
   `sans-serif`; an embedded face is a font naming its resource by the
-  SHA-256 the v5 file gives it, with the editor state's family, weight and
+  SHA-256 the v5 file gives it (for a face only the editor state holds, the
+  SHA-256 of the state's bytes), with the editor state's family, weight and
   style, or those of the font's `name`, `OS/2` and `head` tables. No font
-  file is added: the four known files print in the bitmap face alone.
-  `lineHeight` is the file's `lineHeightPermille`, left out when the file has
-  none (question 3). A text path on a path becomes the frame's `path`, in
+  file is added: the four known files print in the bitmap face alone. Text
+  colours are opaque, as the editor's print path sends them. Converted text
+  always gets the line height the editor shows and sends to direct and v5
+  local printing: the file's `lineHeightPermille`, else the editor state's
+  `lineHeight`, else 1.2, in permille; one outside 100 to 10000 is refused.
+  Cloud prints and local agents without document-v5 printed the v4 stacked
+  layout for text without the field, so the five test-fixture frames
+  without it (`product-label`, `sdk-v5-text`) now print as direct printing
+  printed them. A text path on a path becomes the frame's `path`, in
   permille, and any other is dropped with `text_path.dropped`; outlined text
   names its font. Converted documents now fail validation only for the
   missing output profile, the resources E1-15 writes and the line stroke
