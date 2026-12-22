@@ -5,6 +5,27 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 
 ## Unreleased
 
+- The v5 to v6 converter in `tools/convert-v5` (unpublished) writes text
+  (story E1-16, rows T1 to T9): each text frame shows a story of its own with
+  the editor's normalised runs, and the document has a font for each face the
+  text prints in, as the editor's print path sends it to the SDK, which a
+  test checks for every text element of the corpus. Text without a font
+  resource gets the font `bitmap-8x8` (`builtin: bitmap-8x8`), reported with
+  `font.bitmap` when the editor showed it in another family than
+  `sans-serif`; an embedded face is a font naming its resource by the
+  SHA-256 the v5 file gives it, with the editor state's family, weight and
+  style, or those of the font's `name`, `OS/2` and `head` tables. No font
+  file is added: the four known files print in the bitmap face alone.
+  `lineHeight` is the file's `lineHeightPermille`, left out when the file has
+  none (question 3). A text path on a path becomes the frame's `path`, in
+  permille, and any other is dropped with `text_path.dropped`; outlined text
+  names its font. Converted documents now fail validation only for the
+  missing output profile, the resources E1-15 writes and the line stroke
+  marker. The converter depends on `wuff` at the version mb-printer-core
+  already uses, to read the names of WOFF and WOFF2 faces; the licence
+  inventory does not change, and nothing in the label formats, the published
+  crates or the npm package changes.
+
 - The v5 to v6 converter in `tools/convert-v5` (unpublished) writes the page
   and the elements (story E1-14, rows M1 to M10, M13 to M15 and M19): one page
   with the media's size, round trim, bleed, safe area, background, paper

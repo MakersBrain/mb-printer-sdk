@@ -13,29 +13,27 @@ E1-12 added the command, the canonical read, the document header (rows H1 to
 H5), the canonical form (H6) and the report. E1-13 added the editor state's
 decoder and `EditorView`, the file as the editor reads it (rows H7 and H8).
 E1-14 added the page, the elements and their geometry (rows M1 to M10, M13 to
-M15 and M19, and the element and zone ids of M18). Paints, resources and ids
-(E1-15), text (E1-16) and the output profile and data (E1-17) are not
-converted yet: `UNMAPPED` in `src/lib.rs` lists them, and the command prints a
-warning while it is not empty.
+M15 and M19, and the element and zone ids of M18). E1-16 added the stories,
+the fonts and the bitmap face (rows T1 to T9). Paints, resources and ids
+(E1-15) and the output profile and data (E1-17) are not converted yet:
+`UNMAPPED` in `src/lib.rs` lists them, and the command prints a warning while
+it is not empty.
 
 Until then a converted file does not validate, and nothing is invented to
 make it. `model::validate` refuses it first for its empty `outputs` (the
 schema's `minItems`, E1-17). With a placeholder output profile, it refuses it
 only for the references the later stories resolve:
 
-- each text frame's `story`, which names the story E1-16 creates;
-- each image's and SVG's `resource`, the SHA-256 of a resource E1-15 writes;
+- each image's and SVG's `resource`, and each embedded font's
+  `source/resource`, the SHA-256 of a resource E1-15 writes;
 - each line's `stroke/paint/color/swatch`, the marker swatch
   `convert-v5.unmapped-paint` (`UNMAPPED_PAINT`) until E1-15 maps strokes.
 
-An outlined text's `outlinedText.font` is left out until E1-16 writes it.
-
 `tests/support/mod.rs` (`assert_valid_but_unmapped`) checks exactly that for
 every output of the tests, and that the file passes the whole validation once
-the test fills those references with placeholders: a story and a bitmap font
-per frame, the v5 file's own bytes for each resource, and a swatch.
-These are test data, never converter output. E1-15 to E1-17 shorten the list
-as they map each.
+the test fills those references with placeholders: the v5 file's own bytes
+for each resource and a swatch. These are test data, never converter output.
+E1-15 and E1-17 shorten the list as they map each.
 
 ## Running it
 
@@ -260,15 +258,97 @@ v6 types cannot hold such an id.
 
 Fields of later stories are left to them, and where the schema requires
 one, the element gets the least that invents nothing: a text frame shows the
-story with its own id (E1-16) and keeps `overflow` and `verticalAlign` (T7);
+story with its own id, which E1-16 writes, and keeps `overflow` and
+`verticalAlign` (T7);
 an image or SVG names its resource by the file's SHA-256 (M16, E1-15) and an
 image keeps its `fit`; a line's stroke has its width, dash, cap and join and
 the marker paint (M12, E1-15). Fills, other strokes, barcode and QR colours,
 a 3D box's `faceFills`, and an image's `crop` and `rasterHint` are E1-15's;
 an outlined text's `font` is E1-16's, from the font resource the converter's
-`Placement` records for the element.
+`Placement` records for the element (see below).
 `tests/pages.rs` has an assertion for every row, on the corpus where it has
 the case and on an edited corpus file where it does not.
+
+## Text and fonts (T1 to T9)
+
+`src/text.rs` gives each text frame its story and the document a font for
+each face its text prints in. It reads the `EditorView` and writes what the
+editor's print path sends to the SDK (`toThermalDocument`,
+`sdk-document.ts:240-257`), the document behind the `editor` thermal record:
+`tests/text.rs` checks every text element of the corpus against
+`<name>.thermal-input.json`, its text, runs, faces, sizes, colours, styles,
+spacing, alignment and line height (40 frames, 16 runs).
+
+- T1: a story with the frame's v6 id, shown by that frame alone (no
+  `frames`), in the frames' paint order.
+- T2: the element's text and the editor's runs, normalised as
+  `normalizeRuns` does (`core/text/text-runs.ts:96-142`): runs that join to
+  the text, none empty, each setting only what differs from the element,
+  neighbours of one style merged, none when none sets anything. One v6 run
+  for each, so a story has runs exactly when the editor printed runs.
+- T3, T4 and T9, the faces: the editor prints an element in `textFontId`
+  and a run in `runFontId` (`core/document-settings.ts:18-50`), a font
+  resource or `null`, which the SDK prints in its built-in 8x8 bitmap face.
+  The bitmap face is the font `bitmap-8x8`, family `Built-in 8x8`, weight
+  400, `source: {builtin: bitmap-8x8}`, whatever family the editor showed.
+  When the editor showed another family than `sans-serif`, its own name for
+  the built-in face (new text, and runs whose `fontResource` is `null`), the
+  frame gets `font.bitmap`:
+
+  > Text of this frame has no font resource, so it prints in the SDK's
+  > built-in 8x8 bitmap face, but the editor showed it in "DejaVu Sans"; it
+  > gets the font bitmap-8x8, the face it prints in, which the editor will
+  > show too.
+
+  A font resource is a font whose `source.resource` is the SHA-256 the v5
+  file gives it, the key E1-15 writes `resources` by; its id is the
+  resource's id (or one made as for ids outside the v6 pattern). Its family,
+  weight and style are those of the editor state's `fonts` entry, or else
+  those the font file gives: the `name` table's typographic family or
+  family, `OS/2` weight and italic bit, `head` style bits without `OS/2`
+  (`src/text/sfnt.rs`, which reads TrueType, OpenType, the first face of a
+  collection, and WOFF and WOFF2 through `wuff`, the SDK's own decoder at the
+  SDK's version). A family the file does not give is the resource's name
+  without its extension, as the editor names a font file it imports
+  (`formats/imports.ts:343`), or else its id. Fonts with the same bytes,
+  family, weight and style are one font. The story's default font is the
+  element's face; a run whose face differs names its own. The converter
+  never adds a font file, DejaVu Sans included: the four known files come
+  out with the bitmap face alone.
+- T5: story defaults `size` and `letterSpacing` in micrometres, `color` as
+  `sdkColour` writes it for the SDK (opaque `#rrggbb`: the alpha of an
+  `rgba()` run colour never printed), `italic`, `underline`; on a run, what
+  it sets differently.
+- T6: `align` always. `lineHeight` is the file's `lineHeightPermille`, and is
+  left out when the file has none, which v6 reads as the v4 layout (S2,
+  question 3). Of the corpus, only `product-label` and `sdk-v5-text` have
+  none. The editor sends 1200 for them (`sdk-document.ts:83`), so their
+  stories print as the saved file prints (the `saved` record's layout), not
+  as the editor printed them: their `editor` records were rendered with 1200,
+  and the same print documents without it give other dots.
+- T7: `overflow` and `verticalAlign` stay on the frame (written by `pages`).
+- T8: a text path naming a path of the page becomes the frame's `path`, with
+  the path's v6 id and the offset from percent to permille, half away from
+  zero. A path naming anything else is dropped with `text_path.dropped`; an
+  empty id names nothing, for the editor too, and is not reported:
+
+  > The text path names "frame", which is a rectangle, not a path of the
+  > page; it is dropped. The editor showed and exported this text straight,
+  > as it shows text without a path, and thermal printing never set text on
+  > a path.
+
+  Thermal printing never set text on a path (`sdk-document.ts:250`), so a
+  kept path changes what prints once a renderer draws it (P14).
+
+An outlined text's `outlinedText.font` is the font of the resource that
+`Placement` records for the path, made as above; it is left out when neither
+the file nor the editor state holds that resource, as the path prints from
+its commands anyway.
+
+A text longer than a story holds (1,000,000 characters), or a size or letter
+spacing beyond v6's 100 m, refuses the file (`Refusal::NotRepresentable`),
+and so does a face whose bytes neither the file nor its editor state has,
+which no file the SDK validates can reach.
 
 ## The canonical form (H6)
 
