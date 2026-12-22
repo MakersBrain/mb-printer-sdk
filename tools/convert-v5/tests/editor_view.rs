@@ -8,24 +8,37 @@
 //! the view says the editor prints with is the one in
 //! `<name>.thermal-input.json` and in the thermal record of E1-11.
 
+mod numbers;
 mod support;
 
 use std::fs;
 
 use convert_v5::editor_view::{Dither, DitherAlgorithm, EditorView};
 use convert_v5::json::{self, Json};
+use numbers::{number_tokens, numbers};
 use serde_json::Value;
 use support::{corpus, corpus_file, fixtures};
 
 /// The largest difference allowed between two lengths, in millimetres.
 const LENGTH_TOLERANCE: f64 = 1e-9;
 
-/// A corpus fixture read exactly.
+/// A corpus fixture read exactly. Its numbers are checked against
+/// `str::parse` of the fixture's own number tokens, so the comparison does
+/// not rest on `json::parse` reading them exactly.
 fn fixture(folder: &str, file: &str) -> Json {
     let path = fixtures(folder).join(file);
     let text =
         fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
-    json::parse(&text).unwrap()
+    let value = json::parse(&text).unwrap();
+    let tokens = number_tokens(&text);
+    let mut read = Vec::new();
+    numbers(&value, &mut read);
+    assert_eq!(tokens.len(), read.len(), "{file}");
+    for (token, read) in tokens.iter().zip(&read) {
+        let exact: f64 = token.parse().unwrap();
+        assert_eq!(read.to_bits(), exact.to_bits(), "{file}: {token}");
+    }
+    value
 }
 
 fn view(name: &str) -> EditorView {

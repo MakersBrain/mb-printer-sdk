@@ -33,7 +33,11 @@
 //!   field by field, where the editor takes it as it is: a field of the
 //!   wrong type is dropped with a notice, and a fallback without its
 //!   `strokeWidth`, `filled` or, for a path, valid `commands` is ignored, so
-//!   the element stays the SVG drawing the file prints.
+//!   the element stays the SVG drawing the file prints. The editor reads a
+//!   fallback only for an SVG element, so on any other element only a
+//!   fallback its own `fallbackElement` refuses is reported, and nothing
+//!   the stricter check finds. Files saved by older Studio versions may
+//!   hold fallbacks that only this check refuses; see the README.
 //! - Where the editor compares `String(value)` with a list of words and then
 //!   keeps the value itself (`lengthMode`, a gradient's or pattern's `type`,
 //!   a constraint's `kind`, a fallback's `type`), the value must be a string:
@@ -45,6 +49,10 @@
 
 use std::collections::BTreeMap;
 
+use mb_printer_core::Document;
+use mb_printer_core::document::Element as CoreElement;
+
+use crate::editor_view::common_of;
 use crate::editor_view::{
     BatchLengthMode, Bounds, Constraint, ConstraintKind, ConstraintValue, ContinuousSettings,
     DerivedField, Dither, DitherAlgorithm, ElementKind, FillGradient, FillPattern, FillRule,
@@ -152,10 +160,28 @@ pub(crate) struct Fallback {
 pub(crate) struct Issue {
     /// The id of the element entry it is in, if any.
     pub element: Option<String>,
+    /// The resource id of the `resourceNames` or `resourceOrigins` entry it
+    /// is, if any.
+    pub resource: Option<String>,
     /// Where it is, such as `elements["logo"].opacity`.
     pub path: String,
     /// What the decoder did.
     pub effect: Effect,
+    /// Whether it is in a `fallback`, which only an SVG element uses.
+    pub scope: Scope,
+}
+
+/// Where in the state an issue is, for what the editor does with it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum Scope {
+    /// Anywhere but in a `fallback`.
+    #[default]
+    Plain,
+    /// A `fallback` that `fallbackElement` itself refuses.
+    Fallback,
+    /// A `fallback` field, or a whole `fallback`, that only the port's
+    /// stricter check refuses.
+    FallbackField,
 }
 
 /// What the decoder did with a field.
@@ -175,16 +201,44 @@ pub(crate) enum Effect {
 struct Issues<'a> {
     list: &'a mut Vec<Issue>,
     element: Option<String>,
+    resource: Option<String>,
     path: String,
+    scope: Scope,
 }
 
-impl Issues<'_> {
+impl<'a> Issues<'a> {
+    fn new(list: &'a mut Vec<Issue>) -> Self {
+        Issues {
+            list,
+            element: None,
+            resource: None,
+            path: String::new(),
+            scope: Scope::Plain,
+        }
+    }
+
     fn at(&mut self, segment: &str) -> Issues<'_> {
         Issues {
             list: self.list,
             element: self.element.clone(),
+            resource: self.resource.clone(),
             path: format!("{}{segment}", self.path),
+            scope: self.scope,
         }
+    }
+
+    /// The same place, in `scope`.
+    fn scoped(&mut self, scope: Scope) -> Issues<'_> {
+        let mut issues = self.at("");
+        issues.scope = scope;
+        issues
+    }
+
+    /// The entry of resource `id` in a map of resources.
+    fn resource(&mut self, id: &str) -> Issues<'_> {
+        let mut issues = self.key(id);
+        issues.resource = Some(id.to_owned());
+        issues
     }
 
     fn field(&mut self, name: &str) -> Issues<'_> {
@@ -207,8 +261,10 @@ impl Issues<'_> {
     fn push(&mut self, effect: Effect) {
         self.list.push(Issue {
             element: self.element.clone(),
+            resource: self.resource.clone(),
             path: self.path.clone(),
             effect,
+            scope: self.scope,
         });
     }
 
@@ -232,11 +288,7 @@ impl EditorState {
             }
         };
         let mut list = Vec::new();
-        let mut issues = Issues {
-            list: &mut list,
-            element: None,
-            path: String::new(),
-        };
+        let mut issues = Issues::new(&mut list);
         let mut string = |key: &str| match state.get(key) {
             None => None,
             Some(Json::String(text)) => Some(text.clone()),
@@ -281,7 +333,7 @@ impl EditorState {
                         .filter_map(|(id, name)| match name {
                             Json::String(name) => Some((id.to_owned(), name.clone())),
                             _ => {
-                                issues.key(id).ignored();
+                                issues.resource(id).ignored();
                                 None
                             }
                         })
@@ -302,7 +354,7 @@ impl EditorState {
                         .filter_map(|(id, origin)| match resource_origin(origin) {
                             Some(origin) => Some((id.to_owned(), origin)),
                             None => {
-                                issues.key(id).ignored();
+                                issues.resource(id).ignored();
                                 None
                             }
                         })
@@ -339,11 +391,16 @@ impl EditorState {
 
     /// The notices: `editor_state.ignored` for a state that is not an
     /// object, naming the JSON type found and nothing of its content, and
-    /// `editor_state.field_invalid` for each field dropped or clamped. A
-    /// field of an element entry is reported on the first element with that
-    /// id; an entry no element has is never read by the editor, and is not
-    /// reported.
-    pub(crate) fn report(&self, element_ids: &[&str], report: &mut Report) {
+    /// `editor_state.field_invalid` for each field dropped or clamped, of
+    /// the fields the editor goes on to use. The editor decodes every entry
+    /// of `elements`, `resourceNames` and `resourceOrigins`, and reads each
+    /// only for an element or resource of the file, by id: an entry no
+    /// element or resource has is not reported. A field of an element entry
+    /// is reported on the first element with that id. A `fallback` is read
+    /// only for an SVG element: on any other, a fallback the editor's
+    /// `fallbackElement` refuses is reported as ignored, with no more said,
+    /// and what only the port's stricter check refuses is not reported.
+    pub(crate) fn report(&self, document: &Document, report: &mut Report) {
         if let Some(kind) = self.ignored {
             report.push(Notice::document(
                 NoticeCode::EditorStateIgnored,
@@ -354,7 +411,36 @@ impl EditorState {
             ));
         }
         for issue in &self.issues {
-            let message = match issue.effect {
+            if let Some(id) = &issue.resource
+                && !document.resources.iter().any(|resource| resource.id == *id)
+            {
+                continue;
+            }
+            let place = match &issue.element {
+                None => None,
+                Some(id) => {
+                    let found = document
+                        .elements
+                        .iter()
+                        .enumerate()
+                        .find(|(_, element)| common_of(element).id == *id);
+                    match found {
+                        Some(found) => Some(found),
+                        None => continue,
+                    }
+                }
+            };
+            let mut effect = issue.effect;
+            if let Some((_, element)) = place
+                && !matches!(element, CoreElement::Svg { .. })
+            {
+                match issue.scope {
+                    Scope::Plain => {}
+                    Scope::Fallback => effect = Effect::Ignored,
+                    Scope::FallbackField => continue,
+                }
+            }
+            let message = match effect {
                 Effect::Ignored => format!(
                     "The editor state's {} is not valid; it is ignored, as the editor ignores it.",
                     issue.path
@@ -375,14 +461,11 @@ impl EditorState {
                     issue.path
                 ),
             };
-            let notice = match &issue.element {
+            let notice = match place {
                 None => Notice::document(NoticeCode::EditorStateFieldInvalid, message),
-                Some(id) => match element_ids.iter().position(|element| element == id) {
-                    Some(index) => {
-                        Notice::element(NoticeCode::EditorStateFieldInvalid, 0, index, message)
-                    }
-                    None => continue,
-                },
+                Some((index, _)) => {
+                    Notice::element(NoticeCode::EditorStateFieldInvalid, 0, index, message)
+                }
             };
             report.push(notice);
         }
@@ -879,7 +962,9 @@ fn runs(value: &Json, issues: &mut Issues<'_>) -> Option<Vec<TextRun>> {
         let mut run_issues = Issues {
             list: &mut found,
             element: issues.element.clone(),
+            resource: None,
             path: format!("{}[{index}]", issues.path),
+            scope: issues.scope,
         };
         let issues = &mut run_issues;
         runs.push(TextRun {
@@ -1043,18 +1128,42 @@ const FALLBACK_IGNORED: &str = "the element stays the SVG drawing the file print
 /// `fallbackElement` (`editor-metadata.ts:460-468`), checked field by field
 /// against the editor's `ShapeElement` and `PathElement`.
 fn fallback(value: &Json, issues: &mut Issues<'_>) -> Option<Fallback> {
+    const KINDS: [&str; 7] = [
+        "polygon",
+        "star",
+        "path",
+        "rectangle",
+        "ellipse",
+        "triangle",
+        "line",
+    ];
     let Some(object) = value.as_object() else {
-        issues.push(Effect::IgnoredThen(FALLBACK_IGNORED));
+        issues
+            .scoped(Scope::Fallback)
+            .push(Effect::IgnoredThen(FALLBACK_IGNORED));
         return None;
     };
-    let kind = object.get("type").and_then(Json::as_str);
-    let valid_base = matches!(
-        kind,
-        Some("polygon" | "star" | "path" | "rectangle" | "ellipse" | "triangle" | "line")
-    ) && object.get("id").and_then(Json::as_str).is_some()
+    // The editor's own check, with `String(type)`.
+    let editor_accepts = object
+        .get("type")
+        .is_some_and(|kind| KINDS.contains(&js::string(kind).as_str()))
+        && object.get("id").and_then(Json::as_str).is_some()
         && object.get("name").and_then(Json::as_str).is_some()
         && object.get("transform").and_then(Json::as_object).is_some();
-    let (Some(kind), true) = (kind, valid_base) else {
+    if !editor_accepts {
+        issues
+            .scoped(Scope::Fallback)
+            .push(Effect::IgnoredThen(FALLBACK_IGNORED));
+        return None;
+    }
+    // From here on, what only the port refuses.
+    let mut strict = issues.scoped(Scope::FallbackField);
+    let issues = &mut strict;
+    let Some(kind) = object
+        .get("type")
+        .and_then(Json::as_str)
+        .filter(|kind| KINDS.contains(kind))
+    else {
         issues.push(Effect::IgnoredThen(FALLBACK_IGNORED));
         return None;
     };

@@ -7,17 +7,23 @@
 use crate::canonical::ecmascript_number;
 use crate::json::Json;
 
-/// `Math.round`: the nearest integer, a half rounded up (towards +∞).
+/// `Math.round`: the nearest integer, a half rounded up (towards +∞), and
+/// minus zero for a number in [-0.5, -0], as ECMAScript specifies.
 pub(crate) fn round(value: f64) -> f64 {
     if !value.is_finite() {
         return value;
     }
     let floor = value.floor();
     // value - floor is exact for every finite f64.
-    if value - floor >= 0.5 {
+    let rounded = if value - floor >= 0.5 {
         floor + 1.0
     } else {
         floor
+    };
+    if rounded == 0.0 && value.is_sign_negative() {
+        -0.0
+    } else {
+        rounded
     }
 }
 
@@ -134,6 +140,18 @@ const NAMED: &[(&str, &str)] = &[
 /// `rgb()`/`rgba()` or a named colour, the alpha dropped; `None` for
 /// anything else. A channel that `parseFloat` cannot read is written `NaN`,
 /// as the editor writes it.
+///
+/// One difference: the editor looks a named colour up in a plain object
+/// (`named[text]`), so a name that `Object.prototype` has, such as
+/// `constructor`, `toString` or `__proto__`, gives that member, a function
+/// or `Object.prototype` itself, where this gives `None`. Where the
+/// converter uses the result the two agree: no such member equals a
+/// colour string (the `lossless` comparisons), and `JSON.stringify` leaves
+/// out a function (the comparison of runs). A run saved with the colour
+/// `__proto__` would be written by the editor as `"color": {}`, which
+/// mb-printer-core refuses, so no file the converter reads has one. Code
+/// that writes a colour (E1-15) must not take `None` for what the editor
+/// wrote for such a name.
 pub(crate) fn sdk_colour(value: &str) -> Option<String> {
     let text = value.trim_matches(is_space).to_lowercase();
     if let Some((_, hex)) = NAMED.iter().find(|(name, _)| *name == text) {
@@ -268,6 +286,19 @@ mod tests {
         assert_eq!(round(-2.5), -2.0);
         assert_eq!(round(0.49999999999999994), 0.0);
         assert_eq!(round(1200.0000000000002), 1200.0);
+        // Math.round gives -0 for [-0.5, -0] and +0 for [+0, 0.5).
+        for (value, negative) in [
+            (-0.5, true),
+            (-0.3, true),
+            (-0.0, true),
+            (0.0, false),
+            (0.3, false),
+        ] {
+            let rounded = round(value);
+            assert_eq!(rounded, 0.0, "{value}");
+            assert_eq!(rounded.is_sign_negative(), negative, "{value}");
+        }
+        assert_eq!(round(-0.5000000000000001), -1.0);
     }
 
     #[test]

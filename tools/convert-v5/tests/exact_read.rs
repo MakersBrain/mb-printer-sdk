@@ -8,6 +8,7 @@
 //! so a converter built on plain `serde_json` would write different digits
 //! than E3's writer, which reads the file in JavaScript.
 
+mod numbers;
 mod support;
 
 use std::collections::BTreeSet;
@@ -15,46 +16,8 @@ use std::collections::BTreeSet;
 use convert_v5::canonical::ecmascript_number;
 use convert_v5::editor_view::ElementKind;
 use convert_v5::json::{self, Json};
+use numbers::{number_tokens, numbers};
 use support::corpus_file;
-
-/// The number tokens of a JSON text, in order, strings skipped.
-fn number_tokens(text: &str) -> Vec<&str> {
-    let bytes = text.as_bytes();
-    let mut tokens = Vec::new();
-    let mut at = 0;
-    while at < bytes.len() {
-        match bytes[at] {
-            b'"' => {
-                at += 1;
-                while bytes[at] != b'"' {
-                    at += if bytes[at] == b'\\' { 2 } else { 1 };
-                }
-                at += 1;
-            }
-            b'-' | b'0'..=b'9' => {
-                let start = at;
-                while at < bytes.len()
-                    && matches!(bytes[at], b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9')
-                {
-                    at += 1;
-                }
-                tokens.push(&text[start..at]);
-            }
-            _ => at += 1,
-        }
-    }
-    tokens
-}
-
-/// The numbers of a value, in document order.
-fn numbers(value: &Json, out: &mut Vec<f64>) {
-    match value {
-        Json::Number(number) => out.push(*number),
-        Json::Array(items) => items.iter().for_each(|item| numbers(item, out)),
-        Json::Object(object) => object.iter().for_each(|(_, item)| numbers(item, out)),
-        _ => {}
-    }
-}
 
 #[test]
 fn plain_serde_json_misreads_47_path_values_that_the_exact_read_keeps() {
@@ -104,4 +67,20 @@ fn plain_serde_json_misreads_47_path_values_that_the_exact_read_keeps() {
             "{token} is not a path value of the view"
         );
     }
+}
+
+#[test]
+fn a_large_object_is_read_in_linear_time() {
+    let members: Vec<String> = (0..200_000)
+        .map(|key| format!("\"k{key}\":{key}"))
+        .collect();
+    let text = format!("{{{},\"k7\":-1}}", members.join(","));
+    let started = std::time::Instant::now();
+    let value = json::parse(&text).unwrap();
+    let object = value.as_object().unwrap();
+    assert_eq!(object.len(), 200_000);
+    // A repeated key keeps its first place and takes its last value.
+    assert_eq!(object.iter().nth(7), Some(("k7", &Json::Number(-1.0))));
+    // Read quadratically, 80,000 keys took six seconds.
+    assert!(started.elapsed().as_secs() < 5, "{:?}", started.elapsed());
 }
