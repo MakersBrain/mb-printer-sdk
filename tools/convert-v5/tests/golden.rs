@@ -22,6 +22,7 @@ mod support;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::OnceLock;
 
 use convert_v5::{NoticeCode, Report};
 use serde_json::Value;
@@ -118,12 +119,51 @@ fn difference(expected: &Path, actual: &Path) -> String {
     )
 }
 
+/// Where the output of one corpus file goes: its golden file, and for a
+/// known file its two copies.
+fn targets(file: &str, name: &str) -> Vec<PathBuf> {
+    let mut targets = vec![fixtures("expected").join(file)];
+    if KNOWN.contains(&name) {
+        targets.extend(converted_folders().map(|folder| folder.join(file)));
+    }
+    targets
+}
+
+/// With `UPDATE_CONVERTED` set, rewrites every golden file and copy, and the
+/// known files' thermal records in `fixtures/v6/converted/`, once, before
+/// any test of this file reads them; every test calls it first. Without it,
+/// does nothing.
+fn update_once() {
+    static UPDATED: OnceLock<()> = OnceLock::new();
+    if std::env::var_os(UPDATE).is_none() {
+        return;
+    }
+    UPDATED.get_or_init(|| {
+        let out = run("update");
+        for name in corpus() {
+            for suffix in OUTPUTS {
+                let file = format!("{name}.{suffix}");
+                let written = fs::read(out.join(&file)).unwrap();
+                for target in targets(&file, &name) {
+                    fs::create_dir_all(target.parent().unwrap()).unwrap();
+                    fs::write(&target, &written).unwrap();
+                }
+            }
+        }
+        for folder in converted_folders() {
+            for name in KNOWN {
+                let file = format!("{name}.thermal.json");
+                fs::copy(fixtures("expected").join(&file), folder.join(&file)).unwrap();
+            }
+        }
+    });
+}
+
 #[test]
 fn the_goldens_are_what_the_command_writes_on_every_run() {
+    update_once();
     let first = run("run-0");
     let second = run("run-1");
-    let update = std::env::var_os(UPDATE).is_some();
-    let expected = fixtures("expected");
     let mut problems = Vec::new();
     for name in corpus() {
         for suffix in OUTPUTS {
@@ -134,15 +174,8 @@ fn the_goldens_are_what_the_command_writes_on_every_run() {
                 fs::read(second.join(&file)).unwrap(),
                 "{file} differs between two runs"
             );
-            let mut targets = vec![expected.join(&file)];
-            if KNOWN.contains(&name.as_str()) {
-                targets.extend(converted_folders().map(|folder| folder.join(&file)));
-            }
-            for target in targets {
-                if update {
-                    fs::create_dir_all(target.parent().unwrap()).unwrap();
-                    fs::write(&target, &written).unwrap();
-                } else if fs::read(&target).ok().as_ref() != Some(&written) {
+            for target in targets(&file, &name) {
+                if fs::read(&target).ok().as_ref() != Some(&written) {
                     problems.push(difference(&target, &first.join(&file)));
                 }
             }
@@ -164,6 +197,7 @@ fn golden(name: &str, suffix: &str) -> Vec<u8> {
 
 #[test]
 fn every_golden_document_is_valid_v6_in_the_canonical_form() {
+    update_once();
     for name in corpus() {
         let document = golden(&name, "mbs.json");
         assert_valid(&document);
@@ -192,24 +226,48 @@ fn strings<'a>(value: &'a Value, out: &mut Vec<&'a str>) {
     }
 }
 
+/// The words that mark a value the converter stood in for. They are matched
+/// as whole words, case aside, so that "todos" or "Unmappedness" pass.
+const PLACEHOLDER_WORDS: [&str; 4] = ["unmapped", "placeholder", "todo", "fixme"];
+
+/// Whether `text` holds a placeholder: the `convert-v5.` namespace of the
+/// markers, such as `convert-v5.unmapped-paint`, or one of
+/// [`PLACEHOLDER_WORDS`] as a word.
+fn placeholder(text: &str) -> Option<String> {
+    let lower = text.to_lowercase();
+    if lower.contains("convert-v5") {
+        return Some("convert-v5".to_owned());
+    }
+    lower
+        .split(|c: char| !c.is_alphanumeric())
+        .find(|word| PLACEHOLDER_WORDS.contains(word))
+        .map(str::to_owned)
+}
+
+#[test]
+fn the_placeholder_check_matches_whole_words() {
+    assert_eq!(
+        placeholder("convert-v5.unmapped-paint").as_deref(),
+        Some("convert-v5")
+    );
+    assert_eq!(placeholder("a TODO here").as_deref(), Some("todo"));
+    assert_eq!(placeholder("unmapped-paint").as_deref(), Some("unmapped"));
+    assert_eq!(placeholder("my todos, fixmes and placeholders"), None);
+}
+
 /// No output holds a marker the converter wrote while stories were missing,
 /// such as the swatch `convert-v5.unmapped-paint` that E1-14 gave line
 /// strokes until E1-15, or any other text that stands in for a value.
 #[test]
 fn no_output_holds_a_placeholder() {
+    update_once();
     for name in corpus() {
         for suffix in OUTPUTS {
             let value: Value = serde_json::from_slice(&golden(&name, suffix)).unwrap();
             let mut found = Vec::new();
             strings(&value, &mut found);
             for text in found {
-                let lower = text.to_lowercase();
-                for marker in ["convert-v5", "unmapped", "placeholder", "todo", "fixme"] {
-                    assert!(
-                        !lower.contains(marker),
-                        "{name}.{suffix} holds {marker:?} in {text:?}"
-                    );
-                }
+                assert_eq!(placeholder(text), None, "{name}.{suffix} holds {text:?}");
             }
         }
     }
@@ -231,6 +289,7 @@ fn notices(name: &str) -> Vec<(NoticeCode, Option<usize>, String)> {
 /// get a derived id and the `--converted-at` times.
 #[test]
 fn the_known_files_report_every_lossy_step() {
+    update_once();
     let bitmap = "Text of this frame has no font resource, so it prints in the SDK's built-in \
                   8x8 bitmap face, but the editor showed it in \"DejaVu Sans\"; it gets the font \
                   bitmap-8x8, the face it prints in, which the editor will show too.";
@@ -283,6 +342,7 @@ fn the_known_files_report_every_lossy_step() {
 /// `fixtures/expected/`, which `UPDATE_CONVERTED` copies there again.
 #[test]
 fn the_known_files_are_copied_with_their_thermal_records() {
+    update_once();
     let mut expected = vec!["README.md".to_owned()];
     for name in KNOWN {
         for suffix in ["mbs.json", "report.json", "thermal.json"] {
@@ -291,13 +351,6 @@ fn the_known_files_are_copied_with_their_thermal_records() {
     }
     expected.sort();
     for folder in converted_folders() {
-        if std::env::var_os(UPDATE).is_some() {
-            for name in KNOWN {
-                let file = format!("{name}.thermal.json");
-                fs::create_dir_all(&folder).unwrap();
-                fs::copy(fixtures("expected").join(&file), folder.join(&file)).unwrap();
-            }
-        }
         let mut files: Vec<String> = fs::read_dir(&folder)
             .unwrap_or_else(|error| panic!("{}: {error}", folder.display()))
             .map(|entry| entry.unwrap().file_name().into_string().unwrap())
