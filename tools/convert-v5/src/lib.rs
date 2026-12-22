@@ -22,16 +22,18 @@
 //! | [`json`] | the exact read of every number | E1-13 |
 //! | `editor_state`, [`mod@editor_view`] | the editor state and the file as the editor reads it ([`EditorView`]), H7, H8 | E1-12, E1-13 |
 //! | `header` | H1 to H5 | E1-12 |
-//! | `pages` | M1 to M10, M13 to M15, M19 | E1-14 |
+//! | `pages` | M1 to M10, M13 to M15, M19, and the element and zone ids of M18 | E1-14 |
 //! | `paints` | M11, M12, M16 to M18, M20, O7 | E1-15 |
 //! | `text` | T1 to T9 | E1-16 |
 //! | `output` | O1 to O6, D1 to D4 | E1-17 |
 //! | [`canonical`] | H6 | E1-12 |
 //!
 //! [`UNMAPPED`] lists the areas that are not converted yet. While it is not
-//! empty, a converted document has no pages and no output profile, so it
-//! does not pass `mb_studio_render::model::validate`, and the command line
-//! says so on every run.
+//! empty, a converted document does not pass
+//! `mb_studio_render::model::validate`, and the command line says so on every
+//! run: it has no output profile (E1-17), its text frames show stories it does
+//! not have (E1-16), its images and SVGs name resources it does not have, and
+//! its lines are stroked with [`UNMAPPED_PAINT`] (E1-15).
 //!
 //! The crate also holds the v5 corpus it is tested on (`fixtures/v5`, written
 //! by mb-studio's `tools/convert-v5-corpus`) and the thermal output users get
@@ -58,6 +60,7 @@ use std::str::FromStr;
 use mb_studio_render::model::{StudioDocument, is_date_time};
 
 pub use editor_view::EditorView;
+pub use pages::UNMAPPED_PAINT;
 pub use read::{Refusal, VersionFound};
 pub use report::{Notice, NoticeCode, Report};
 
@@ -65,7 +68,6 @@ pub use report::{Notice, NoticeCode, Report};
 /// convert yet, each with the story that adds it. Each story removes its
 /// entry; the command line warns while any is left.
 pub const UNMAPPED: &[&str] = &[
-    "pages, geometry and groups (E1-14)",
     "paints, resources and ids (E1-15)",
     "text and fonts (E1-16)",
     "the output profile and data (E1-17)",
@@ -145,14 +147,16 @@ impl Conversion {
 /// # Errors
 ///
 /// A [`Refusal`] when the file is not JSON, is not version 5, is not a v5
-/// document that mb-printer-core reads and validates, or needs a time that
-/// `options` does not give.
+/// document that mb-printer-core reads and validates, needs a time that
+/// `options` does not give, or holds a value v6 cannot hold without printing
+/// differently ([`Refusal::NotRepresentable`]).
 pub fn convert(input: &[u8], options: &Options) -> Result<Conversion, Refusal> {
     let source = read::read(input)?;
     let mut report = Report::default();
     report_editor_state(&source, &mut report);
     let mut document = header::map(&source, options, &mut report)?;
-    pages::map(&source, &mut document, &mut report);
+    // Where each v5 element went, for E1-15 and E1-16 to find it.
+    let _placement = pages::map(&source, &mut document, &mut report)?;
     paints::map(&source, &mut document, &mut report);
     text::map(&source, &mut document, &mut report);
     output::map(&source, &mut document, &mut report);
