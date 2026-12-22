@@ -118,8 +118,7 @@ an array), nothing of the value. In an object, a field the decoder refuses is
 dropped on its own, so the file reads exactly as without it, and a number out
 of range is clamped, each as the editor does, with one
 `editor_state.field_invalid` notice naming the field (row H8, which E1-13
-proposes for Appendix C), on the element
-the field belongs to:
+proposes for Appendix C), on the element the field belongs to:
 
 > The editor state's elements["cover"].fit is not valid; it is ignored, as
 > the editor ignores it.
@@ -136,6 +135,23 @@ editor accepts only through `String()`, such as a `lengthMode` of
 `["fixed"]`, is refused (an image's `fit` keeps the editor's reading). An
 editor id that is the empty string is read; the editor refuses to open such
 a file, and the converter derives an id for it (H1).
+
+Only what the editor goes on to use is reported. It decodes every entry of
+`elements`, `resourceNames` and `resourceOrigins` but reads an entry only
+for an element or resource of the file with that id, so an entry for any
+other id is not reported. It reads a `fallback` only for an SVG element: on
+any other element, a fallback the editor's own check refuses is reported as
+ignored, and nothing the port's stricter check finds is reported. A field of
+the file that is `null`, which mb-printer-core reads as no value, is still a
+field the file has, so the editor's saved value for it goes, as `lossless`
+decides (`null !== undefined`).
+
+The stricter check of `fallback` leaves one risk: files saved by older
+Studio versions may carry fallbacks that the editor opened but this check
+refuses, and such an element would convert as its SVG drawing rather than
+as an editable shape. Before E3 converts the team's files, run the converter
+over all of them and look for `editor_state.field_invalid` notices whose
+path ends in `.fallback` or names a field inside one.
 
 ## The header (H1 to H5)
 
