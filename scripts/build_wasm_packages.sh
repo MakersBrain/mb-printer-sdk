@@ -37,7 +37,11 @@ if ! "$wasm_opt" --version 2>/dev/null | grep -q "version $binaryen_version "; t
   mkdir -p "$sdk_root/.tools"
   download=$(mktemp -d "$sdk_root/.tools/binaryen-download.XXXXXX")
   trap 'rm -rf "$download"' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  # The SHA-256 check below guards whatever a retried download returns.
   curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location \
+    --retry 3 --retry-connrefused --retry-all-errors \
     --output "$download/$archive" \
     "https://github.com/WebAssembly/binaryen/releases/download/version_$binaryen_version/$archive"
   if command -v sha256sum >/dev/null 2>&1; then
@@ -58,7 +62,7 @@ if ! "$wasm_opt" --version 2>/dev/null | grep -q "version $binaryen_version "; t
   rm -rf "$binaryen"
   mv "$download/binaryen" "$binaryen"
   rm -rf "$download"
-  trap - EXIT
+  trap - EXIT INT TERM
 fi
 
 # The crate is a cdylib and an rlib, and cargo passes no -C lto to a crate
