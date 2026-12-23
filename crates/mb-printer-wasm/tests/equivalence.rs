@@ -171,6 +171,55 @@ fn every_document_in_a_continuous_batch_is_length_checked() {
     assert!(error.contains("length is outside the printer capability range"));
 }
 
+/// What the print exports changed on purpose when they began to plan from
+/// pages (story E2-08): both read the options as `page::JobOptions` does.
+#[test]
+fn print_exports_read_options_as_job_options() {
+    let batch = |options: &str| {
+        mb_printer_wasm::render_protocol_batch_plan_with_options(
+            &format!("[{DOC}]"),
+            "ql-1110nwb",
+            options,
+        )
+    };
+    let single = |options: &str| {
+        mb_printer_wasm::render_protocol_plan_with_options(DOC, "ql-1110nwb", options)
+    };
+    // The batch call took `null` for the defaults and a copy count that is
+    // not a whole number for one copy; it now refuses both, as the single
+    // call does.
+    assert_eq!(
+        batch("null").unwrap_err(),
+        "invalid type: null, expected struct Options"
+    );
+    assert_eq!(
+        batch(r#"{"copies":"2"}"#).unwrap_err(),
+        single(r#"{"copies":"2"}"#).unwrap_err()
+    );
+    assert!(
+        batch(r#"{"copies":"2"}"#)
+            .unwrap_err()
+            .starts_with("invalid type: string")
+    );
+    // Options that are not an object no longer panic: `[]` plans with the
+    // defaults, as the single call already did.
+    assert_eq!(batch("[]").unwrap(), batch("{}").unwrap());
+    assert_eq!(single("[]").unwrap(), single("{}").unwrap());
+    // Both accept `batch` and ignore its value: the export decides.
+    for value in ["true", "false"] {
+        let options = format!(r#"{{"batch":{value}}}"#);
+        assert_eq!(batch(&options).unwrap(), batch("{}").unwrap());
+        assert_eq!(single(&options).unwrap(), single("{}").unwrap());
+    }
+    // A batch to a printer that is not a Brother is refused, with today's
+    // text, before any document is rendered.
+    assert_eq!(
+        mb_printer_wasm::render_protocol_batch_plan_with_options(&format!("[{DOC}]"), "m03", "{}")
+            .unwrap_err(),
+        "printer protocol does not support native variable-raster batches"
+    );
+}
+
 #[test]
 fn native_brother_batch_has_one_boundary_and_one_batch_cut_counter() {
     let first = DOC
