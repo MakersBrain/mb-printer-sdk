@@ -582,12 +582,11 @@ fn continuous_options(copies: u64, cut_mode: &'static str, chain_copies: bool) -
     )
 }
 
-/// The limits the WebAssembly exports apply (`processing_limits` in
-/// `src/lib.rs`).
+/// The document limits the WebAssembly exports render with
+/// (`processing_limits()` in `src/lib.rs`). They feed only the render and
+/// the head fitting here, which read none of the plan limits.
 fn limits() -> ProcessingLimits {
-    let mut limits = ProcessingLimits::default();
-    limits.max_plan_bytes = limits.max_plan_bytes.min(limits.max_output_bytes / 4);
-    limits
+    ProcessingLimits::default()
 }
 
 fn sha256(bytes: &[u8]) -> String {
