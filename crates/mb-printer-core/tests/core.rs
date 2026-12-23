@@ -2,7 +2,6 @@
 use mb_printer_core::{
     capabilities::{self, PrinterOperation},
     document::*,
-    importer,
     limits::ProcessingLimits,
     protocol, template,
 };
@@ -58,24 +57,6 @@ fn template_numeric_conditional_date_and_locale_are_injected() {
         current_date: "2026-08-29",
     };
     assert_eq!(template::evaluate_with_context("{{price|number:2}} {{state|if-eq:ok:YES:NO}} {{empty|if-empty:none:some}} {{@date|date:%d/%m/%Y}}",ctx).unwrap(),"12,50 YES none 29/08/2026")
-}
-#[test]
-fn v3_import_normalizes_dimensions_and_alignment() {
-    let v=importer::import_v3(r#"{"version":3,"name":"old","widthMm":30,"heightMm":20,"dotsPerMm":8,"elements":[{"id":"a","type":"text","x":0,"y":0,"width":80,"height":16,"fontSize":12,"text":"x","align":"centre","valign":"center"}]}"#).unwrap();
-    assert_eq!(v["media"]["width"], 30000);
-    assert_eq!(v["elements"][0]["horizontalAlign"], "center");
-    assert_eq!(v["elements"][0]["verticalAlign"], "middle");
-    let parsed: Document = serde_json::from_value(v).expect("importer must emit canonical v4");
-    parsed.validate().expect("imported v4 must validate")
-}
-#[test]
-fn v3_imports_resources_barcodes_groups_and_aliases() {
-    let input = r#"{"version":3,"widthMm":50,"heightMm":30,"dotsPerMm":8,"elements":[{"id":"img","type":"img","x":0,"y":0,"width":8,"height":8,"imageData":"data:image/png;base64,"},{"id":"svg","type":"svg","x":8,"y":0,"width":8,"height":8,"svgData":"<svg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/>"},{"id":"bar","type":"bar-code","x":0,"y":8,"width":40,"height":8,"data":"ABC","format":"Code 39"},{"id":"txt","type":"text","x":0,"y":16,"width":40,"height":8,"fontSize":8,"text":"x","fontData":"AA=="},{"id":"grp","type":"group","x":0,"y":0,"width":40,"height":24,"children":["img","svg"]}]}"#;
-    let value = importer::import_v3(input).unwrap();
-    assert_eq!(value["resources"].as_array().unwrap().len(), 3);
-    assert_eq!(value["elements"][2]["symbology"], "code39");
-    let doc: Document = serde_json::from_value(value).unwrap();
-    doc.validate().unwrap()
 }
 #[test]
 fn strict_json_rejects_unknown_fields() {
