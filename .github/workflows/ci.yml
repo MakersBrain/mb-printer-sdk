@@ -190,13 +190,16 @@ jobs:
             !target/package
           key: npm-wasm-runtime-${{ runner.os }}-${{ runner.arch }}-rust-${{ steps.toolchain.outputs.cachekey }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: npm-wasm-runtime-${{ runner.os }}-${{ runner.arch }}-rust-${{ steps.toolchain.outputs.cachekey }}-
-      # build_wasm_packages.sh installs wasm-bindgen-cli into .tools when it is
-      # missing. The key hashes the script, which pins the version, and there is
-      # no restore-keys fallback, so an old binary is never restored.
+      # build_wasm_packages.sh installs wasm-bindgen-cli and binaryen's wasm-opt
+      # into .tools when they are missing. The key hashes the script, which pins
+      # both versions, and there is no restore-keys fallback, so an old binary is
+      # never restored.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: .tools/wasm-bindgen
-          key: wasm-bindgen-cli-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build_wasm_packages.sh') }}
+          path: |
+            .tools/wasm-bindgen
+            .tools/binaryen
+          key: wasm-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build_wasm_packages.sh') }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
