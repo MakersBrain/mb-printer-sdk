@@ -1,0 +1,140 @@
+{
+  "coordinateSystem": {
+    "origin": "top-left",
+    "rounding": "half-away-from-zero",
+    "unit": "micrometre"
+  },
+  "elements": [
+    {
+      "constraints": null,
+      "fontResource": null,
+      "fontSize": 3000,
+      "groupId": null,
+      "horizontalAlign": "left",
+      "id": "roll-text",
+      "lineHeightPermille": 1200,
+      "locked": false,
+      "overflow": "word-wrap",
+      "text": "Fixed cut length",
+      "transform": {
+        "height": 6000,
+        "rotationMillidegrees": 0,
+        "width": 46000,
+        "x": 2000,
+        "y": 2000
+      },
+      "type": "text",
+      "verticalAlign": "top",
+      "visible": true,
+      "zOrder": 0
+    },
+    {
+      "constraints": {
+        "preserveAspect": true,
+        "zone": null
+      },
+      "crop": null,
+      "groupId": null,
+      "id": "roll-image",
+      "locked": false,
+      "resource": "res-roll",
+      "transform": {
+        "height": 20000,
+        "rotationMillidegrees": 0,
+        "width": 20000,
+        "x": 2000,
+        "y": 10000
+      },
+      "type": "image",
+      "visible": true,
+      "zOrder": 1
+    }
+  ],
+  "extensions": {
+    "makersbrain.editor:state": {
+      "continuousSettings": {
+        "batchLengthMode": "per-record",
+        "fixedLengthMm": 40,
+        "leadingMarginMm": 2,
+        "lengthMode": "fixed",
+        "preferredMaximumLengthMm": 100,
+        "preferredMinimumLengthMm": 20,
+        "trailingMarginMm": 3,
+        "version": 1
+      },
+      "createdAt": "2026-12-21T09:00:00.000Z",
+      "elements": {
+        "roll-image": {
+          "constraints": [
+            {
+              "kind": "aspect"
+            }
+          ],
+          "dither": {
+            "algorithm": "bayer",
+            "threshold": 128
+          },
+          "fit": "contain",
+          "invert": false,
+          "locked": false,
+          "name": "roll-image",
+          "visible": true
+        },
+        "roll-text": {
+          "fontFamily": "sans-serif",
+          "fontWeight": 400,
+          "lineHeight": 1.2,
+          "locked": false,
+          "name": "roll-text",
+          "visible": true
+        }
+      },
+      "fonts": [],
+      "id": "9b0c2f0e-1111-4c6e-9a51-000000000008",
+      "mediaLayout": {
+        "safeArea": {
+          "height": 40,
+          "width": 50,
+          "x": 0,
+          "y": 0
+        },
+        "showCutLine": false
+      },
+      "modifiedAt": "2026-12-21T10:30:00.000Z",
+      "resourceNames": {
+        "res-roll": "roll.png"
+      }
+    },
+    "makersbrain.render:dither": {
+      "algorithm": "bayer",
+      "threshold": 128
+    }
+  },
+  "fields": [],
+  "media": {
+    "continuous": true,
+    "dpi": 203,
+    "height": 60000,
+    "orientation": "landscape",
+    "printableBounds": {
+      "height": 60000,
+      "width": 50000,
+      "x": 0,
+      "y": 0
+    },
+    "shape": "rectangle",
+    "unit": "micrometre",
+    "width": 50000,
+    "zones": []
+  },
+  "name": "Continuous, fixed length",
+  "resources": [
+    {
+      "dataBase64": "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAAAAADhZOFXAAAAU0lEQVR4AQFIALf/AFBYYGhweICIAFhgaHB4gIiQAGBocHiAiJCYAGhweICIkJigAHB4gIiQmKCoAHiAiJCYoKiwAICIkJigqLC4AIiQmKCosLjAX4QiAQXMpuwAAAAASUVORK5CYII=",
+      "id": "res-roll",
+      "mediaType": "image/png",
+      "sha256": "63252ba867f626b9304c060672bd563a7005efc3d4cd90f07805cb970cf744b0"
+    }
+  ],
+  "version": 5
+}

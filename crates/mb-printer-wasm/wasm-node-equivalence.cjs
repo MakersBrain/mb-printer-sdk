@@ -94,4 +94,38 @@ a4.media = {width:210000,height:297000,unit:"micrometre",dpi:36,orientation:"por
 a4.elements[0].transform = {x:0,y:0,width:210000,height:297000};
 const stamps = JSON.parse(wasm.extractLaPostePdf("L24A", wasm.renderPdf(JSON.stringify(a4)), 36));
 if (stamps.length !== 24 || stamps[0].sourcePage !== 1 || stamps[0].slot !== 1 || stamps[23].slot !== 24) throw new Error("WASM La Poste PDF extraction diverged");
+// Story E2-02: the WebAssembly build plans every native plan record
+// (fixtures/thermal-plan/records.json) to the same bytes, or fails with the
+// same text. Only the plan is compared: no WebAssembly export returns the
+// head raster, which tests/thermal_plan_records.rs checks natively, and the
+// plan's raster writes carry the head raster's rows.
+const planRecords = JSON.parse(fs.readFileSync(path.join(__dirname, "../../fixtures/thermal-plan/records.json"), "utf8")).records;
+const planDocuments = new Map();
+const planDocument = id => {
+  if (!planDocuments.has(id)) {
+    const [set, name] = id.split("/");
+    const file = {
+      v5: () => path.join(__dirname, "../../tools/convert-v5/fixtures/v5", `${name}.thermal-input.json`),
+      "thermal-plan": () => path.join(__dirname, "../../fixtures/thermal-plan", `${name}.json`),
+      derived: () => path.join(__dirname, "../../fixtures/thermal-plan/derived", `${name}.json`),
+    }[set];
+    if (set === "golden") planDocuments.set(id, JSON.stringify(renderGoldens.cases.find(test => test.name === name).document));
+    else if (file) planDocuments.set(id, fs.readFileSync(file(), "utf8"));
+    else throw new Error(`unknown plan record document ${id}`);
+  }
+  return planDocuments.get(id);
+};
+if (planRecords.length < 250) throw new Error(`only ${planRecords.length} plan records`);
+for (const record of planRecords) {
+  let actual;
+  try {
+    const text = record.call === "batch"
+      ? wasm.renderProtocolBatchPlanWithOptions(JSON.stringify(record.documents.map(id => JSON.parse(planDocument(id)))), record.model, record.options)
+      : wasm.renderProtocolPlanWithOptions(planDocument(record.documents[0]), record.model, record.options);
+    actual = {length: Buffer.byteLength(text), sha256: require("node:crypto").createHash("sha256").update(text).digest("hex")};
+  } catch (error) {
+    actual = {error: String(error)};
+  }
+  if (actual.error !== record.plan.error || actual.length !== record.plan.length || actual.sha256 !== record.plan.sha256) throw new Error(`WASM plan record diverged: ${record.name}: ${JSON.stringify(actual)}`);
+}
 console.log("Node/WASM shared fixture equivalence passed");

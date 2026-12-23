@@ -1977,11 +1977,13 @@ dependencies = [
 name = "mb-printer-wasm"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "js-sys",
  "mb-printer-core",
  "mb-printer-executor",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
