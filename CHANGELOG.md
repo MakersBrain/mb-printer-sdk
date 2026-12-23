@@ -16,10 +16,18 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
   `batch`, and returns today's plan JSON. For every recorded plan,
   `renderMonoPage` then `plan` gives the plan text or the error text of
   `renderProtocolPlanWithOptions`, or with `"batch": true` of
-  `renderProtocolBatchPlanWithOptions`, byte for byte. `plan` refuses a page
-  that is not mono, not packed to its width and height, or over the
-  printer-side pixel limits, and reads at most 1,001 pages, as many as it
-  takes to refuse a job of more than 1,000. `parseStatus(model, frames)`
+  `renderProtocolBatchPlanWithOptions`, byte for byte. `plan` refuses
+  `pages` that is not an array, a page that is not mono, not packed to its
+  width and height, with a media size that is not a positive whole number of
+  micrometres, or over the printer-side pixel limits, and it gives more than
+  1,000 pages the job's count error without reading them. One limit is new:
+  the packed pixels of all the pages of one `plan` call together are at most
+  50 MB (`PlanLimits::max_total_pixels`), which the batch call that renders
+  and plans in one go does not have; a batch of 255 labels of 62 x 200 mm at
+  300 dpi reaches it. Each input stays within 16 MiB: each document in its
+  own `renderMonoPage` call, the options in `plan`. Neither export lets a
+  JavaScript exception from a getter, a proxy or a subclass cross
+  WebAssembly. `parseStatus(model, frames)`
   takes the frames as `Uint8Array`s and returns the model's protocol, the
   Brother or Phomemo status and, for a Brother printer, the matched media
   preset, as the editor composes it today from `parseBrotherStatus`,

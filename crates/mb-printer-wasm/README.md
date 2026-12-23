@@ -28,6 +28,7 @@ plans such pages, each with its own media, with the same options plus `batch`
 for a Brother native batch, and returns the same plan JSON.
 `parseStatus(modelId, frames)` decodes the `Uint8Array` status replies of a
 `statusPlan` and names the matched media of a Brother printer.
+
 The authoritative Draft 2020-12 document schema is published at
 `@makersbrain/printer-sdk/schema.json`; generated structural declarations remain
 available from `@makersbrain/printer-sdk/schema`.

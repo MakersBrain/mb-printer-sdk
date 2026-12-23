@@ -124,7 +124,17 @@ halves (story E2-09):
   options JSON of the print exports plus `batch`, read as
   `page::JobOptions::from_json` reads it. It returns today's plan JSON, the
   writes as JSON arrays of numbers, until story E2-37 turns them into
-  `Uint8Array`s. It refuses a page that is not `mono`. It wraps
+  `Uint8Array`s. It refuses `pages` that is not an array, and a page that
+  is not `mono`, whose `pixels` is not a `Uint8Array` packed to its width and
+  height, or whose media size is not a positive whole number of micrometres.
+  More than 1,000 pages get the job's count error, as the batch call gave
+  it, without being read. Each input is held to 16 MiB as before: each
+  document in its own `renderMonoPage` call, the options in `plan`. One
+  limit is new, which the batch call that renders and plans in one go does
+  not have: the packed pixels of all the pages of one `plan` call together
+  are at most 50 MB (`PlanLimits::max_total_pixels`, 400 million dots), so
+  that the bindings never copy more out of JavaScript. A batch of 255 long
+  labels, 62 x 200 mm at 300 dpi, reaches it. It wraps
   `mb_printer_wasm::plan_json`, which calls `page::plan_pages`.
 - `parseStatus(model, frames)` takes the frames as `Uint8Array`s and returns
   JSON: the model's `protocol`, the status (`protocol::brother_parse_status`
@@ -220,7 +230,7 @@ has this shape (`code`, a fixed `message`, `details.page` and
 `details.field`). Today only
 five functions return structured errors (`materializeRecord`, `planZoneBatch`,
 `materializeZoneBatch`, `planSheet`, `buildSheetPdf`) and `executePlan` an
-`Error` with a `code`; 25 throw the Rust error's text as a string, which can
+`Error` with a `code`; 24 throw the Rust error's text as a string, which can
 hold document data. E2 replaces those. Codes the contract itself uses:
 `resource.hash_mismatch`, `resource.too_large`, `resource.missing`, and
 `engine.cancelled` for a call whose `AbortSignal` fired. The page reports a
