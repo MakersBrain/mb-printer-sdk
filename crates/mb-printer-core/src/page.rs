@@ -136,6 +136,7 @@ pub struct ContinuousJobOptions {
 /// [`JobOptions::from_json`] reads the options JSON the print exports have
 /// always taken, plus `batch`.
 #[derive(Debug, Clone, Default)]
+#[non_exhaustive]
 pub struct JobOptions {
     /// The protocol options. Copies are the copies of each page.
     pub options: protocol::Options,

@@ -340,7 +340,10 @@ fn every_recorded_case_plans_from_its_pages_alone() {
 
 /// The plan of the record `batch-copies-2 thermal-plan/dk-near-62x29
 /// ql-1110nwb` of `fixtures/thermal-plan/records.json`: today's batch call
-/// with that one document and two copies.
+/// with that one document and two copies. It is copied here because this
+/// test also runs from the packaged crate, which holds no copy of
+/// `records.json`; the records test in `mb-printer-wasm` keeps that record
+/// equal to today's output.
 const DK_NEAR_BATCH_OF_ONE: (usize, &str) = (
     41_360,
     "ba80520e29c632e954dcfca04c20607fcac9dd0e5c693250606fdf56c7b5cdf0",
@@ -612,8 +615,8 @@ fn job_options_read_the_options_json_of_the_print_exports_and_batch() {
     assert!(job.options.continuous);
     assert_eq!(job.continuous, None);
 
-    // Unknown fields are refused, in the options and in the continuous job,
-    // with the texts the print exports gave.
+    // Unknown fields and wrong types are refused, in the options and in the
+    // continuous job, with the texts the print exports gave.
     for (text, error) in [
         (
             r#"{"copies":1,"retry":true}"#,
