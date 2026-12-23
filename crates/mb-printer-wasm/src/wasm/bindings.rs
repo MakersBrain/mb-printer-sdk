@@ -191,10 +191,6 @@ pub fn printer_capabilities() -> String {
 pub fn build_info() -> String {
     super::build_info_json()
 }
-#[wasm_bindgen(js_name=importV3)]
-pub fn import_v3(input: &str) -> Result<String, JsValue> {
-    super::import_v3_json(input).map_err(|e| JsValue::from_str(&e))
-}
 #[wasm_bindgen(js_name=evaluateTemplate)]
 pub fn evaluate_template(input: &str, fields_json: &str) -> Result<String, JsValue> {
     super::evaluate_template_json(input, fields_json).map_err(|e| JsValue::from_str(&e))

@@ -9,6 +9,9 @@ authors.workspace = true
 repository.workspace = true
 homepage.workspace = true
 rust-version.workspace = true
+# Not released: the agent crates serve the native agent session only, so
+# cargo publish and the release workflow leave them out (E2-04, question 8).
+publish = false
 include = ["/src/**", "/tests/**", "/Cargo.toml"]
 
 [lints]

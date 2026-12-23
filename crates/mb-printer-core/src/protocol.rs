@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 use crate::{
     capabilities::{PrinterDefinition, Protocol},
-    limits::ProcessingLimits,
+    limits::PlanLimits,
 };
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -200,18 +200,47 @@ pub fn status_plan(printer: &PrinterDefinition) -> Result<Plan, PlanError> {
 }
 
 pub fn plan(printer: &PrinterDefinition, r: &Raster, o: &Options) -> Result<Plan, PlanError> {
-    plan_with_limits(printer, r, o, &ProcessingLimits::default())
+    plan_with(printer, r, o, &PlanLimits::default())
 }
 
-pub fn plan_with_limits(
+/// Plans one job within `limits`.
+pub fn plan_with(
     printer: &PrinterDefinition,
     r: &Raster,
     o: &Options,
-    limits: &ProcessingLimits,
+    limits: &PlanLimits,
 ) -> Result<Plan, PlanError> {
     let plan = plan_inner(printer, r, o, limits)?;
     enforce_plan_limits(&plan.actions, limits)?;
     Ok(plan)
+}
+
+/// [`plan_with`] within the printer part of `limits`
+/// ([`ProcessingLimits::plan_limits`](crate::limits::ProcessingLimits::plan_limits)).
+///
+/// It stays for the callers that hold document limits, such as the CLI,
+/// until the document code moves out of this crate.
+pub fn plan_with_limits(
+    printer: &PrinterDefinition,
+    r: &Raster,
+    o: &Options,
+    limits: &crate::limits::ProcessingLimits,
+) -> Result<Plan, PlanError> {
+    plan_with(printer, r, o, &limits.plan_limits())
+}
+
+/// [`plan_batch_with`] within the printer part of `limits`
+/// ([`ProcessingLimits::plan_limits`](crate::limits::ProcessingLimits::plan_limits)).
+///
+/// It stays for the callers that hold document limits, such as the CLI,
+/// until the document code moves out of this crate.
+pub fn plan_batch_with_limits(
+    printer: &PrinterDefinition,
+    rasters: &[Raster],
+    options: &Options,
+    limits: &crate::limits::ProcessingLimits,
+) -> Result<Plan, PlanError> {
+    plan_batch_with(printer, rasters, options, &limits.plan_limits())
 }
 
 /// Builds one physical Brother raster job containing multiple, potentially
@@ -219,11 +248,11 @@ pub fn plan_with_limits(
 /// every subsequent page carries only its page-specific print information and
 /// raster payload. This is intentionally narrower than concatenating complete
 /// jobs, because batch-level cutting must share one firmware cut counter.
-pub fn plan_batch_with_limits(
+pub fn plan_batch_with(
     printer: &PrinterDefinition,
     rasters: &[Raster],
     options: &Options,
-    limits: &ProcessingLimits,
+    limits: &PlanLimits,
 ) -> Result<Plan, PlanError> {
     if rasters.is_empty() {
         return Err(PlanError::Range("batch documents"));
@@ -269,7 +298,7 @@ fn plan_inner(
     printer: &PrinterDefinition,
     r: &Raster,
     o: &Options,
-    limits: &ProcessingLimits,
+    limits: &PlanLimits,
 ) -> Result<Plan, PlanError> {
     let expected_raster_len = usize::from(r.width_bytes)
         .checked_mul(usize::try_from(r.height).map_err(|_| PlanError::Limit("raster bytes"))?)
@@ -631,7 +660,7 @@ fn plan_owned_bytes(actions: &[Action]) -> Result<usize, PlanError> {
     })
 }
 
-fn enforce_plan_limits(actions: &[Action], limits: &ProcessingLimits) -> Result<(), PlanError> {
+fn enforce_plan_limits(actions: &[Action], limits: &PlanLimits) -> Result<(), PlanError> {
     if actions.len() > limits.max_plan_actions {
         return Err(PlanError::Limit("actions"));
     }

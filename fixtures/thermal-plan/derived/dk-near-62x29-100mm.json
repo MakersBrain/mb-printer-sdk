@@ -1,0 +1,73 @@
+{
+  "coordinateSystem": {
+    "origin": "top-left",
+    "rounding": "half-away-from-zero",
+    "unit": "micrometre"
+  },
+  "elements": [
+    {
+      "fill": false,
+      "id": "frame",
+      "strokeWidth": 300,
+      "transform": {
+        "height": 27500,
+        "rotationMillidegrees": 0,
+        "width": 59500,
+        "x": 1000,
+        "y": 1000
+      },
+      "type": "rectangle",
+      "zOrder": 0
+    },
+    {
+      "fontSize": 1400,
+      "horizontalAlign": "left",
+      "id": "title",
+      "overflow": "word-wrap",
+      "text": "MB DK NEAR 62 X 29",
+      "transform": {
+        "height": 23500,
+        "rotationMillidegrees": 0,
+        "width": 32000,
+        "x": 3000,
+        "y": 3000
+      },
+      "type": "text",
+      "verticalAlign": "middle",
+      "zOrder": 1
+    },
+    {
+      "data": "makersbrain:62x29",
+      "errorCorrection": "M",
+      "id": "code",
+      "transform": {
+        "height": 23500,
+        "rotationMillidegrees": 0,
+        "width": 22000,
+        "x": 37000,
+        "y": 3000
+      },
+      "type": "qr-code",
+      "zOrder": 1
+    }
+  ],
+  "extensions": {},
+  "fields": [],
+  "media": {
+    "dpi": 300,
+    "height": 100000,
+    "orientation": "portrait",
+    "printableBounds": {
+      "height": 100000,
+      "width": 61500,
+      "x": 0,
+      "y": 0
+    },
+    "shape": "rectangle",
+    "unit": "micrometre",
+    "width": 61500
+  },
+  "name": "dk-near-62x29",
+  "resources": [],
+  "version": 4
+}

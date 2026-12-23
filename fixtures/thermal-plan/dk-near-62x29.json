@@ -1,0 +1,22 @@
+{
+  "version": 4,
+  "name": "dk-near-62x29",
+  "media": {
+    "width": 61500,
+    "height": 29500,
+    "unit": "micrometre",
+    "dpi": 300,
+    "orientation": "portrait",
+    "printableBounds": {"x": 0, "y": 0, "width": 61500, "height": 29500},
+    "shape": "rectangle"
+  },
+  "coordinateSystem": {"unit": "micrometre", "origin": "top-left", "rounding": "half-away-from-zero"},
+  "elements": [
+    {"type": "rectangle", "id": "frame", "transform": {"x": 1000, "y": 1000, "width": 59500, "height": 27500, "rotationMillidegrees": 0}, "zOrder": 0, "strokeWidth": 300, "fill": false},
+    {"type": "text", "id": "title", "transform": {"x": 3000, "y": 3000, "width": 32000, "height": 23500, "rotationMillidegrees": 0}, "zOrder": 1, "text": "MB DK NEAR 62 X 29", "fontSize": 1400, "horizontalAlign": "left", "verticalAlign": "middle", "overflow": "word-wrap"},
+    {"type": "qr-code", "id": "code", "transform": {"x": 37000, "y": 3000, "width": 22000, "height": 23500, "rotationMillidegrees": 0}, "zOrder": 1, "data": "makersbrain:62x29", "errorCorrection": "M"}
+  ],
+  "resources": [],
+  "fields": [],
+  "extensions": {}
+}
