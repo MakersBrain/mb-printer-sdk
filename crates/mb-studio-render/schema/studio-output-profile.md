@@ -87,7 +87,7 @@ The functions cited are `capabilities::by_id`
 | `media.continuous.batchLength` | `per-record` or `uniform-longest`, default `per-record` | | |
 | `printer` | closed: only `model` and `density`, "a printer model, never a device" | | |
 | `printer.model` | a string of 1 to 64 characters | rule 10: not checked here | an id that `capabilities::by_id` finds. See "Allowed values" |
-| `printer.density` | an integer from 1 to 15 | | `protocol::plan` accepts 1 to 8 (`protocol.rs:280-281`, `PlanError::Range("density")`), so 9 to 15 pass the schema and fail the job. The editor sets no density today, and the SDK's default is 6 (`protocol.rs:135`) |
+| `printer.density` | an integer from 1 to 8 (S11 of the stories' Appendix C.4; it was 1 to 15, which let 9 to 15 pass the schema and fail the job) | | `protocol::plan` accepts the same 1 to 8 (`protocol.rs:280-281`, `PlanError::Range("density")`) and maps them onto each model's own scale. The editor sets no density today, and the SDK's default is 6 (`protocol.rs:135`) |
 
 ## Allowed values of the printer fields
 

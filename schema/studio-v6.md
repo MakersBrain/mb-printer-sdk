@@ -333,3 +333,9 @@ and wide-gamut colours.
 5. Done on 2026-12-21: story E1-05 wrote the rule checks above and the
    document limits as `model::validate`.
 6. Write the one-time v5 converter (D6).
+7. Done on 2026-12-23: the schema follows S9 to S13 of the E1 stories'
+   Appendix C.3 and C.4. Two bounds change: `printer.density` is 1 to 8, as
+   `protocol::plan` of mb-printer-core accepts (S11), and a data field key,
+   a derived column's name and `quantityField` may have 1,024 characters,
+   as the editor's table headers do (S13). The descriptions of
+   `colour.spots` (S9), `outputs` (S10) and `colour.icc` (S12) change.

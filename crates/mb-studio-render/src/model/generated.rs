@@ -354,8 +354,8 @@ impl ::std::convert::TryFrom<&str> for DataFieldKey {
         if value.chars().count() < 1usize {
             return Err("shorter than 1 characters".into());
         }
-        if value.chars().count() > 128usize {
-            return Err("longer than 128 characters".into());
+        if value.chars().count() > 1024usize {
+            return Err("longer than 1024 characters".into());
         }
         Ok(Self(value.to_string()))
     }
@@ -477,8 +477,8 @@ impl ::std::convert::TryFrom<&str> for DataQuantityField {
         if value.chars().count() < 1usize {
             return Err("shorter than 1 characters".into());
         }
-        if value.chars().count() > 128usize {
-            return Err("longer than 128 characters".into());
+        if value.chars().count() > 1024usize {
+            return Err("longer than 1024 characters".into());
         }
         Ok(Self(value.to_string()))
     }
@@ -680,8 +680,8 @@ impl ::std::convert::TryFrom<&str> for DerivedFieldName {
         if value.chars().count() < 1usize {
             return Err("shorter than 1 characters".into());
         }
-        if value.chars().count() > 128usize {
-            return Err("longer than 128 characters".into());
+        if value.chars().count() > 1024usize {
+            return Err("longer than 1024 characters".into());
         }
         Ok(Self(value.to_string()))
     }
@@ -3133,6 +3133,7 @@ impl<'de> ::serde::Deserialize<'de> for OutputProfileName {
 )]
 #[serde(deny_unknown_fields)]
 pub struct OutputProfilePrinter {
+    ///1 to 8, which mb-printer-core maps onto each model's own scale.
     #[serde(
         default,
         deserialize_with = "::json_serde::deserialize_some",

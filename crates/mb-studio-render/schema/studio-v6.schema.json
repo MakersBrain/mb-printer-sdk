@@ -851,7 +851,7 @@
           "description": "A printer model, never a device.",
           "properties": {
             "model": { "type": "string", "minLength": 1, "maxLength": 64 },
-            "density": { "type": "integer", "minimum": 1, "maximum": 15 }
+            "density": { "type": "integer", "minimum": 1, "maximum": 8, "description": "1 to 8, which mb-printer-core maps onto each model's own scale." }
           }
         }
       },
@@ -874,7 +874,7 @@
             "type": "object",
             "additionalProperties": false,
             "required": ["key"],
-            "properties": { "key": { "type": "string", "minLength": 1, "maxLength": 128 }, "label": { "type": "string", "maxLength": 256 } }
+            "properties": { "key": { "type": "string", "minLength": 1, "maxLength": 1024 }, "label": { "type": "string", "maxLength": 256 } }
           }
         },
         "derived": {
@@ -884,10 +884,10 @@
             "type": "object",
             "additionalProperties": false,
             "required": ["name", "expression"],
-            "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 128 }, "expression": { "type": "string", "minLength": 1, "maxLength": 4096 } }
+            "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 1024 }, "expression": { "type": "string", "minLength": 1, "maxLength": 4096 } }
           }
         },
-        "quantityField": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "quantityField": { "type": "string", "minLength": 1, "maxLength": 1024 },
         "records": {
           "type": "array",
           "description": "Data rows saved with the design (decision W13). The app decides when rows are left out, for example for a template or before a shared save. Absent and empty mean the same: no rows are saved. The 1,000 limit applies to a job, not to the stored rows.",
