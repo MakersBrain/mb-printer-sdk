@@ -5,6 +5,16 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 
 ## Unreleased
 
+- The printer side has its own limits (story E2-06). `limits::PlanLimits`
+  holds the copies, actions and owned bytes of a plan, the page and total
+  pixels of the head fitting and the frames and bytes of a status reply,
+  with the values `ProcessingLimits` has today. `protocol::plan_with` and
+  `protocol::plan_batch_with` take it. `plan_with_limits` and
+  `plan_batch_with_limits` keep their `&ProcessingLimits` signature, now
+  through the new `ProcessingLimits::plan_limits`, until the document code
+  leaves `mb-printer-core`, which deletes the three. The WebAssembly exports
+  apply the same limits as before, and no plan, status or label changes.
+
 - Add qualified, allowlisted SNMP writes for system contact and location with
   a pre-write read, a single no-retry `SET`, and read-back verification.
 

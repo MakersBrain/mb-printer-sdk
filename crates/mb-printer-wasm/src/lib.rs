@@ -203,10 +203,22 @@ fn document_render_options(document: &Document) -> render::RenderOptions {
     render::options_for_document(document)
 }
 
+/// The document-side limits of the exports: parsing, validating, rendering
+/// and exporting a document.
 fn processing_limits() -> mb_printer_core::limits::ProcessingLimits {
-    let mut limits = mb_printer_core::limits::ProcessingLimits::default();
+    mb_printer_core::limits::ProcessingLimits::default()
+}
+
+/// The largest JSON a printer-side export returns, as
+/// `ProcessingLimits::max_output_bytes` caps a document-side one.
+const PLAN_OUTPUT_BYTES: usize = 128 * 1024 * 1024;
+
+/// The printer-side limits of the exports: planning, the head fitting and
+/// the status parsers.
+fn plan_limits() -> mb_printer_core::limits::PlanLimits {
+    let mut limits = mb_printer_core::limits::PlanLimits::default();
     // JSON byte arrays can expand each binary byte to four encoded bytes.
-    limits.max_plan_bytes = limits.max_plan_bytes.min(limits.max_output_bytes / 4);
+    limits.max_plan_bytes = limits.max_plan_bytes.min(PLAN_OUTPUT_BYTES / 4);
     limits
 }
 
@@ -222,12 +234,9 @@ fn enforce_json_wire(inputs: &[&str]) -> Result<(), String> {
     }
 }
 
-fn bounded_json<T: serde::Serialize>(
-    value: &T,
-    limits: &mb_printer_core::limits::ProcessingLimits,
-) -> Result<String, String> {
+fn bounded_json<T: serde::Serialize>(value: &T, max_output_bytes: usize) -> Result<String, String> {
     let encoded = serde_json::to_string(value).map_err(|error| error.to_string())?;
-    if encoded.len() > limits.max_output_bytes {
+    if encoded.len() > max_output_bytes {
         Err("encoded output exceeds processing limit".into())
     } else {
         Ok(encoded)
@@ -452,7 +461,7 @@ pub fn extract_laposte_json(
     )
     .map_err(|e| e.to_string())?;
     let values:Vec<_>=stamps.into_iter().map(|s|serde_json::json!({"page":s.page,"sourcePage":s.page,"slot":s.slot,"widthUm":s.width_um,"heightUm":s.height_um,"rasterWidth":s.raster.width,"rasterHeight":s.raster.height,"pixels":s.raster.pixels})).collect();
-    bounded_json(&values, &limits)
+    bounded_json(&values, limits.max_output_bytes)
 }
 pub fn protocol_plan_json(
     model: &str,
@@ -461,14 +470,14 @@ pub fn protocol_plan_json(
     bytes_json: &str,
 ) -> Result<String, String> {
     enforce_json_wire(&[bytes_json])?;
-    let limits = processing_limits();
+    let limits = plan_limits();
     let printer = capabilities::by_id(model).ok_or_else(|| format!("unknown model: {model}"))?;
     let data: Vec<u8> = serde_json::from_str(bytes_json).map_err(|e| e.to_string())?;
     let pixels = u64::from(width_bytes)
         .checked_mul(8)
         .and_then(|width| width.checked_mul(u64::from(height)))
         .ok_or_else(|| "raster dimensions exceed processing limit".to_owned())?;
-    if pixels > limits.max_canvas_pixels || data.len() > limits.max_plan_bytes {
+    if pixels > limits.max_page_pixels || data.len() > limits.max_plan_bytes {
         return Err("raster dimensions exceed processing limit".into());
     }
     let raster = protocol::Raster {
@@ -487,9 +496,9 @@ pub fn protocol_plan_json(
         ),
         ..Default::default()
     };
-    let plan = protocol::plan_with_limits(&printer, &raster, &options, &limits)
-        .map_err(|e| e.to_string())?;
-    bounded_json(&plan, &limits)
+    let plan =
+        protocol::plan_with(&printer, &raster, &options, &limits).map_err(|e| e.to_string())?;
+    bounded_json(&plan, PLAN_OUTPUT_BYTES)
 }
 pub fn render_packed(input: &str) -> Result<Vec<u8>, String> {
     let limits = processing_limits();
@@ -515,7 +524,7 @@ pub fn measure_document_json(input: &str) -> Result<String, String> {
     let limits = processing_limits();
     let doc = parse_document(input, &limits)?;
     let measurement = render::measure_with_limits(&doc, &limits).map_err(|e| e.to_string())?;
-    bounded_json(&measurement, &limits)
+    bounded_json(&measurement, limits.max_output_bytes)
 }
 pub fn render_pdf(input: &str) -> Result<Vec<u8>, String> {
     let limits = processing_limits();
@@ -655,7 +664,7 @@ pub fn normalize_pdf_json(
             })
         })
         .collect();
-    bounded_json(&values, &limits)
+    bounded_json(&values, limits.max_output_bytes)
 }
 pub fn extract_laposte_pdf_json(code: &str, bytes: Vec<u8>, dpi: u16) -> Result<String, String> {
     if bytes.len() > mb_printer_core::limits::WireLimits::default().max_input_bytes {
@@ -669,7 +678,7 @@ pub fn extract_laposte_pdf_json(code: &str, bytes: Vec<u8>, dpi: u16) -> Result<
         pdf_import::normalize_with_limits(bytes, dpi, false, &limits).map_err(|e| e.to_string())?;
     let stamps = mb_printer_core::laposte::extract(&pages, code).map_err(|e| e.to_string())?;
     let values:Vec<_>=stamps.into_iter().map(|s|serde_json::json!({"page":s.page,"sourcePage":s.page,"slot":s.slot,"widthUm":s.width_um,"heightUm":s.height_um,"rasterWidth":s.raster.width,"rasterHeight":s.raster.height,"pixels":s.raster.pixels})).collect();
-    bounded_json(&values, &limits)
+    bounded_json(&values, limits.max_output_bytes)
 }
 /// Every media a model can carry, already filtered by head width and tape width.
 pub fn media_presets_json(model: &str) -> Result<String, String> {
@@ -694,12 +703,12 @@ pub fn status_plan_json(model: &str) -> Result<String, String> {
 pub fn parse_phomemo_status_json(frames_json: &str) -> Result<String, String> {
     enforce_json_wire(&[frames_json])?;
     let frames: Vec<Vec<u8>> = serde_json::from_str(frames_json).map_err(|e| e.to_string())?;
-    let limits = processing_limits();
+    let limits = plan_limits();
     let bytes = frames
         .iter()
         .try_fold(0usize, |total, frame| total.checked_add(frame.len()));
-    if frames.len() > limits.max_plan_actions
-        || bytes.is_none_or(|bytes| bytes > limits.max_resource_bytes)
+    if frames.len() > limits.max_status_frames
+        || bytes.is_none_or(|bytes| bytes > limits.max_status_bytes)
     {
         return Err("status frames exceed processing limit".into());
     }
@@ -707,7 +716,7 @@ pub fn parse_phomemo_status_json(frames_json: &str) -> Result<String, String> {
 }
 /// Decodes the 32-byte reply a Brother printer returns to `ESC i S`.
 pub fn parse_brother_status_json(data: &[u8]) -> Result<String, String> {
-    if data.len() > processing_limits().max_resource_bytes {
+    if data.len() > plan_limits().max_status_bytes {
         return Err("status frame exceeds processing limit".into());
     }
     let status = protocol::brother_parse_status(data).map_err(|e| e.to_owned())?;
@@ -796,9 +805,9 @@ pub fn render_protocol_plan_with_options(
             });
         }
     }
-    let plan = protocol::plan_with_limits(&printer, &raster, &options, &limits)
+    let plan = protocol::plan_with(&printer, &raster, &options, &plan_limits())
         .map_err(|e| e.to_string())?;
-    bounded_json(&plan, &limits)
+    bounded_json(&plan, PLAN_OUTPUT_BYTES)
 }
 
 pub fn render_protocol_batch_plan_with_options(
@@ -895,9 +904,9 @@ pub fn render_protocol_batch_plan_with_options(
             });
         }
     }
-    let plan = protocol::plan_batch_with_limits(&printer, &rasters, &options, &limits)
+    let plan = protocol::plan_batch_with(&printer, &rasters, &options, &plan_limits())
         .map_err(|e| e.to_string())?;
-    bounded_json(&plan, &limits)
+    bounded_json(&plan, PLAN_OUTPUT_BYTES)
 }
 
 fn protocol_options(
@@ -978,6 +987,24 @@ fn validate_continuous_document<'a>(
 #[cfg(target_arch = "wasm32")]
 #[path = "wasm/bindings.rs"]
 mod bindings;
+
+#[cfg(test)]
+mod limit_tests {
+    use super::*;
+
+    #[test]
+    fn printer_output_cap_matches_the_document_one() {
+        assert_eq!(PLAN_OUTPUT_BYTES, processing_limits().max_output_bytes);
+    }
+
+    #[test]
+    fn printer_limits_keep_the_values_the_exports_had() {
+        let mut before = mb_printer_core::limits::ProcessingLimits::default();
+        before.max_plan_bytes = before.max_plan_bytes.min(before.max_output_bytes / 4);
+        assert_eq!(plan_limits(), before.plan_limits());
+        assert_eq!(plan_limits().max_plan_bytes, 32 * 1024 * 1024);
+    }
+}
 
 #[cfg(test)]
 mod render_option_tests {
