@@ -11,8 +11,8 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
   `opt-level = "s"`) and runs `wasm-opt -Oz` from binaryen 129, which it
   installs into `.tools/binaryen` from the release archive after a SHA-256
   check, and prints the module's raw and brotli sizes. The module goes from
-  9,509,562 to 5,972,641 bytes (2,301,711 to 1,994,818 brotli) and no
-  longer carries a name section; the API and every output are unchanged.
+  9,509,562 to 5,972,641 bytes (about 2.30 to 1.99 MB brotli) and no longer
+  carries a name section; the API and every output are unchanged.
   Native release builds keep the `release` profile. `npm run test:wasm-node`
   now tests the module in `pkg/` and so needs `npm run build` first, as
   `npm run test:wasm-browser` does.
