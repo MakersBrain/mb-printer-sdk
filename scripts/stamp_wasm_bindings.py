@@ -12,6 +12,7 @@ for path in sorted((*root.glob("web/*.*s"), *root.glob("node/*.*s"))):
         path.write_text(header + text)
 provenance = {
     "generator": "wasm-bindgen-cli 0.2.127",
+    "optimizer": "wasm-opt -Oz, binaryen 129",
     "license": "AGPL-3.0-or-later",
     "source": "https://github.com/MakersBrain/mb-printer-sdk",
     "artifacts": ["web/mb_printer_wasm.js", "web/mb_printer_wasm_bg.wasm", "node/mb_printer_wasm.cjs"],

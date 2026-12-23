@@ -22,3 +22,8 @@ inventory is in `THIRD_PARTY_LICENSES.md`; release artifacts additionally includ
 an SPDX JSON SBOM. Current dependencies declare permissive or weak-copyleft
 licenses compatible with distribution of this AGPL work. No dependency license
 is relicensed by this notice.
+
+The WebAssembly packages are built with wasm-bindgen-cli 0.2.127 (MIT OR
+Apache-2.0) and binaryen 129's wasm-opt (Apache-2.0), which
+`scripts/build_wasm_packages.sh` installs into `.tools/`. They are build tools
+that run in development and CI only; neither is shipped in a package.
