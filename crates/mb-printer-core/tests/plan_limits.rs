@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! The printer-side limits: their defaults, the printer part of the document
-//! limits and the plan calls that read them.
-use mb_printer_core::{
-    capabilities,
-    limits::{PlanLimits, ProcessingLimits},
-    protocol,
-};
+//! The printer-side limits: their defaults and the plan calls that read them.
+//!
+//! The document limits, `ProcessingLimits`, and the wrappers that planned
+//! within their printer part left this crate with the document code (story
+//! E2-11). The tests named for them check what is left of what they checked.
+use mb_printer_core::{capabilities, limits::PlanLimits, protocol};
 
+/// The defaults are the values the printer part of `ProcessingLimits` had.
 #[test]
 fn defaults_keep_the_values_of_the_processing_limits() {
-    let processing = ProcessingLimits::default();
     let expected = PlanLimits {
         max_copies: 1_000,
         max_plan_actions: 100_000,
@@ -20,34 +19,7 @@ fn defaults_keep_the_values_of_the_processing_limits() {
         max_status_bytes: 8 * 1024 * 1024,
         max_batch_pages: 1_000,
     };
-    assert_eq!(processing.plan_limits(), expected);
     assert_eq!(PlanLimits::default(), expected);
-}
-
-#[test]
-fn plan_limits_take_each_field_from_its_processing_limit() {
-    let processing = ProcessingLimits {
-        max_copies: 7,
-        max_plan_actions: 11,
-        max_plan_bytes: 13,
-        max_canvas_pixels: 17,
-        max_total_pixels: 19,
-        max_resource_bytes: 23,
-        ..ProcessingLimits::default()
-    };
-    assert_eq!(
-        processing.plan_limits(),
-        PlanLimits {
-            max_copies: 7,
-            max_plan_actions: 11,
-            max_plan_bytes: 13,
-            max_page_pixels: 17,
-            max_total_pixels: 19,
-            max_status_frames: 11,
-            max_status_bytes: 23,
-            max_batch_pages: 1_000,
-        }
-    );
 }
 
 fn raster() -> protocol::Raster {
@@ -133,31 +105,26 @@ fn brother_batch() -> (
     (printer, rasters, options)
 }
 
+/// Named for `plan_batch_with_limits`, gone with the document limits: the
+/// batch plans within the default limits and a tight action limit refuses it.
 #[test]
 fn plan_batch_with_limits_wraps_plan_batch_with() {
     let (printer, rasters, options) = brother_batch();
-    let processing = ProcessingLimits::default();
     let plan = protocol::plan_batch_with(&printer, &rasters, &options, &PlanLimits::default());
     assert!(plan.is_ok(), "{plan:?}");
-    assert_eq!(
-        protocol::plan_batch_with_limits(&printer, &rasters, &options, &processing),
-        plan
-    );
 
-    let tight = ProcessingLimits {
+    let tight = PlanLimits {
         max_plan_actions: 3,
-        ..ProcessingLimits::default()
+        ..PlanLimits::default()
     };
     assert_eq!(
-        protocol::plan_batch_with_limits(&printer, &rasters, &options, &tight),
-        Err(protocol::PlanError::Limit("actions"))
-    );
-    assert_eq!(
-        protocol::plan_batch_with(&printer, &rasters, &options, &tight.plan_limits()),
+        protocol::plan_batch_with(&printer, &rasters, &options, &tight),
         Err(protocol::PlanError::Limit("actions"))
     );
 }
 
+/// Named for `plan_with_limits`, gone with the document limits: a copy limit
+/// refuses the job, and the default limits plan as `plan` does.
 #[test]
 fn plan_with_limits_wraps_plan_with() {
     let printer = capabilities::by_id("m03").unwrap();
@@ -165,17 +132,17 @@ fn plan_with_limits_wraps_plan_with() {
         copies: 3,
         ..Default::default()
     };
-    let processing = ProcessingLimits {
+    let limits = PlanLimits {
         max_copies: 2,
-        ..ProcessingLimits::default()
+        ..PlanLimits::default()
     };
     assert_eq!(
-        protocol::plan_with_limits(&printer, &raster(), &options, &processing),
-        protocol::plan_with(&printer, &raster(), &options, &processing.plan_limits())
+        protocol::plan_with(&printer, &raster(), &options, &limits),
+        Err(protocol::PlanError::Limit("copies"))
     );
     let options = protocol::Options::default();
     assert_eq!(
-        protocol::plan_with_limits(&printer, &raster(), &options, &ProcessingLimits::default()),
+        protocol::plan_with(&printer, &raster(), &options, &PlanLimits::default()),
         protocol::plan(&printer, &raster(), &options)
     );
 }

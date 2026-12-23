@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 use base64::{Engine, engine::general_purpose::STANDARD};
 use image::ImageEncoder;
-use mb_printer_core::{document::Resource, resources};
+use mb_studio_render::v5::{document::Resource, resources};
 fn resource(media: &str, bytes: &[u8]) -> Resource {
     Resource {
         id: "r".into(),

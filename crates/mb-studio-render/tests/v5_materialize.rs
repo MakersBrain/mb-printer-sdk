@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-use mb_printer_core::{
+use mb_studio_render::v5::{
     Document,
     limits::ProcessingLimits,
     materialize::{self, MaterializeError, MaterializeOptions},
@@ -15,9 +15,9 @@ fn values(document: &Document) -> Vec<&str> {
         .elements
         .iter()
         .filter_map(|element| match element {
-            mb_printer_core::document::Element::Text { text, .. } => Some(text.as_str()),
-            mb_printer_core::document::Element::Barcode { data, .. }
-            | mb_printer_core::document::Element::QrCode { data, .. } => Some(data.as_str()),
+            mb_studio_render::v5::document::Element::Text { text, .. } => Some(text.as_str()),
+            mb_studio_render::v5::document::Element::Barcode { data, .. }
+            | mb_studio_render::v5::document::Element::QrCode { data, .. } => Some(data.as_str()),
             _ => None,
         })
         .collect()
@@ -117,7 +117,7 @@ fn batch_errors_are_typed_and_limits_are_checked_before_output_growth() {
 fn template_errors_report_only_the_bounded_element_index() {
     let fixture = fixture();
     let mut document: Document = serde_json::from_value(fixture["document"].clone()).unwrap();
-    if let mb_printer_core::document::Element::Text { text, .. } = &mut document.elements[1] {
+    if let mb_studio_render::v5::document::Element::Text { text, .. } = &mut document.elements[1] {
         *text = "{{secret}}".into();
     }
     let error = materialize::materialize_record(&document, &BTreeMap::new(), Default::default())

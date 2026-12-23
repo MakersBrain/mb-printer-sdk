@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-use crate::document::{
+use crate::v5::document::{
     BarcodeSymbology, Bounds, Common, Document, Element, FontStyle, HorizontalAlign, TextOverflow,
     VerticalAlign,
 };
-use crate::raster::{Dither, GrayRaster, MonoRaster};
-use crate::{capabilities::PrinterDefinition, limits::ProcessingLimits, page, protocol};
+use crate::v5::limits::ProcessingLimits;
+use crate::v5::raster::{Dither, GrayRaster, MonoRaster};
 use font8x8::{BASIC_FONTS, UnicodeFonts};
 use qrcode::{EcLevel, QrCode};
 use serde::Serialize;
@@ -26,34 +26,6 @@ pub enum RenderError {
     Qr,
     #[error("embedded font is invalid: {0}")]
     Font(String),
-}
-/// The text [`render_for_printer`] gave for each head fitting error before
-/// the fitting moved to [`page`].
-impl From<page::PageError> for RenderError {
-    fn from(error: page::PageError) -> Self {
-        match error {
-            page::PageError::InvalidPage | page::PageError::TooLarge => Self::TooLarge,
-            page::PageError::MediaDependentHeadWidth => Self::Resource(error.to_string()),
-            // `page::fit_to_head` fails with the three above only; these are
-            // `page::plan_pages`' and never reach a render. They are listed,
-            // so that a new fitting error has to be given its text here.
-            page::PageError::SinglePageCount
-            | page::PageError::BatchPageCount
-            | page::PageError::BatchUnsupported
-            | page::PageError::MixedBatch
-            | page::PageError::BatchLabelCount
-            | page::PageError::ContinuousMediaUnsupported
-            | page::PageError::ContinuousLength
-            | page::PageError::ContinuousOptionsWithoutContinuousMedia
-            | page::PageError::CutModeUnsupported
-            | page::PageError::ChainedRasterUnsupported
-            | page::PageError::ExtraFeedOutOfRange
-            | page::PageError::CutEveryRange
-            | page::PageError::TsplMediaRange
-            | page::PageError::BrotherMediaRange
-            | page::PageError::Plan(_) => Self::Resource(error.to_string()),
-        }
-    }
 }
 #[derive(Debug, Clone, Copy)]
 pub struct RenderOptions {
@@ -168,8 +140,8 @@ pub fn render_with_limits(
         .media
         .background
         .as_deref()
-        .and_then(crate::document::parse_hex_colour)
-        .map_or(255, crate::resources::rec709_luma);
+        .and_then(crate::v5::document::parse_hex_colour)
+        .map_or(255, crate::v5::resources::rec709_luma);
     let mut canvas = GrayRaster::try_new(width, height, paper, options.max_pixels)
         .map_err(|_| RenderError::TooLarge)?;
     let mut elements: Vec<_> = doc.elements.iter().collect();
@@ -524,40 +496,6 @@ fn effective_zone<'a>(element: &'a Element, doc: &'a Document) -> Option<&'a str
     }
     None
 }
-/// Render, apply model rotation/head alignment, and pack for protocol planning.
-///
-/// This and [`render_for_printer_with_limits`] are the last calls from the
-/// document code into the printer code: a render followed by
-/// [`page::fit_to_head`]. They go when the document code leaves this crate,
-/// and the WebAssembly glue composes the two itself.
-pub fn render_for_printer(
-    doc: &Document,
-    printer: &PrinterDefinition,
-    options: RenderOptions,
-) -> Result<protocol::Raster, RenderError> {
-    render_for_printer_with_limits(doc, printer, options, &ProcessingLimits::default())
-}
-
-pub fn render_for_printer_with_limits(
-    doc: &Document,
-    printer: &PrinterDefinition,
-    options: RenderOptions,
-    limits: &ProcessingLimits,
-) -> Result<protocol::Raster, RenderError> {
-    let raster = render_with_limits(doc, options, limits)?;
-    let media = page::MediaSpec {
-        width_um: doc.media.width,
-        height_um: doc.media.height,
-        continuous: doc.media.continuous,
-    };
-    Ok(page::fit_to_head(
-        &raster,
-        printer,
-        &media,
-        &limits.plan_limits(),
-    )?)
-}
-
 fn common(e: &Element) -> &Common {
     match e {
         Element::Text { common, .. }
@@ -812,9 +750,9 @@ impl Ink {
     const BLACK: Self = Self { level: 0 };
     fn from_colour(colour: Option<&String>) -> Self {
         colour
-            .and_then(|value| crate::document::parse_hex_colour(value))
+            .and_then(|value| crate::v5::document::parse_hex_colour(value))
             .map_or(Self::BLACK, |rgb| Self {
-                level: crate::resources::rec709_luma(rgb),
+                level: crate::v5::resources::rec709_luma(rgb),
             })
     }
     /// Barcodes and QR codes must not be dithered: a speckled bar or module may not scan. A dark
@@ -1071,7 +1009,7 @@ fn draw_at(
                 .iter()
                 .find(|r| r.id == *resource)
                 .ok_or_else(|| RenderError::Resource(resource.clone()))?;
-            let image = crate::resources::normalize_with_limits(item, limits)
+            let image = crate::v5::resources::normalize_with_limits(item, limits)
                 .map_err(|e| RenderError::Resource(e.to_string()))?;
             budget.add(u64::from(image.width) * u64::from(image.height))?;
             let mut cropped = if let Some(bounds) = crop {
@@ -1105,7 +1043,7 @@ fn draw_at(
                 .iter()
                 .find(|r| r.id == *resource)
                 .ok_or_else(|| RenderError::Resource(resource.clone()))?;
-            let image = crate::resources::normalize_with_limits(item, limits)
+            let image = crate::v5::resources::normalize_with_limits(item, limits)
                 .map_err(|e| RenderError::Resource(e.to_string()))?;
             budget.add(u64::from(image.width) * u64::from(image.height))?;
             paste_fit(
@@ -1193,7 +1131,7 @@ fn integer_sqrt_ceil(value: u64) -> u64 {
     }
     low
 }
-fn zone_clones(zones: &[crate::document::Zone], candidate: &str, source: &str) -> bool {
+fn zone_clones(zones: &[crate::v5::document::Zone], candidate: &str, source: &str) -> bool {
     let mut next = zones
         .iter()
         .find(|z| z.id == candidate)
@@ -1214,7 +1152,7 @@ fn zone_clones(zones: &[crate::document::Zone], candidate: &str, source: &str) -
 }
 fn crop_source(
     source: &GrayRaster,
-    b: crate::document::Bounds,
+    b: crate::v5::document::Bounds,
     max_pixels: u64,
 ) -> Result<GrayRaster, RenderError> {
     let x = b.x.max(0).min(source.width as i64) as u32;
@@ -1906,15 +1844,15 @@ fn qr(
     w: i32,
     h: i32,
     data: &str,
-    level: crate::document::QrCorrection,
+    level: crate::v5::document::QrCorrection,
     quiet_zone: u8,
     ink: Ink,
 ) -> Result<(), RenderError> {
     let ec = match level {
-        crate::document::QrCorrection::L => EcLevel::L,
-        crate::document::QrCorrection::M => EcLevel::M,
-        crate::document::QrCorrection::Q => EcLevel::Q,
-        crate::document::QrCorrection::H => EcLevel::H,
+        crate::v5::document::QrCorrection::L => EcLevel::L,
+        crate::v5::document::QrCorrection::M => EcLevel::M,
+        crate::v5::document::QrCorrection::Q => EcLevel::Q,
+        crate::v5::document::QrCorrection::H => EcLevel::H,
     };
     let q =
         QrCode::with_error_correction_level(data.as_bytes(), ec).map_err(|_| RenderError::Qr)?;

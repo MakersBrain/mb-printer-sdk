@@ -161,7 +161,7 @@ fn invented_fields_are_absent_for_files_without_editor_state() {
     }
 }
 
-/// The dither as `format!("{:?}", mb_printer_core::raster::Dither)` names
+/// The dither as `format!("{:?}", mb_studio_render::v5::raster::Dither)` names
 /// it in the thermal records.
 fn record_name(dither: Dither) -> String {
     match dither.algorithm {

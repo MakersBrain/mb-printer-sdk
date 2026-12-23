@@ -89,7 +89,8 @@ fn packed(raster: &Raster) -> PackedMonoRaster {
 }
 
 /// The text the editor's print path gives for a page error: a head fitting
-/// error as `render::render_for_printer` maps it, the others as they are.
+/// error as the glue of mb-printer-wasm maps it (`print_path_error`), the
+/// others as they are.
 fn print_path_text(error: &PageError) -> String {
     match error {
         PageError::MediaDependentHeadWidth => format!("unsupported resource element: {error}"),

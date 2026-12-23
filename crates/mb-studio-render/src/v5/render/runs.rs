@@ -9,8 +9,10 @@ use super::{
     BASIC_FONTS, Ink, RenderError, TextLayout, embedded_advance, micrometres_to_dots, paint,
     sfnt_bytes, slant, underline_rule,
 };
-use crate::document::{Document, FontStyle, HorizontalAlign, TextOverflow, TextRun, VerticalAlign};
-use crate::limits::ProcessingLimits;
+use crate::v5::document::{
+    Document, FontStyle, HorizontalAlign, TextOverflow, TextRun, VerticalAlign,
+};
+use crate::v5::limits::ProcessingLimits;
 use font8x8::UnicodeFonts;
 
 /// What a text element contributes beyond its box: the defaults every run falls back to.

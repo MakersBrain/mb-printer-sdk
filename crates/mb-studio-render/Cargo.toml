@@ -13,10 +13,12 @@ readme = "README.md"
 # Not released with the printer SDK: phase 2 moves this crate to mb-studio-sdk,
 # which versions and publishes it on its own.
 publish = false
-# The catalogue test needs mb-printer-core, a dev-dependency that the archive
-# leaves out (see [dev-dependencies]), so the archive leaves the test out too.
+# The catalogue test and the two v5 test files that still hold printer tests
+# (until story E2-43 splits them) need mb-printer-core, a dev-dependency that
+# the archive leaves out (see [dev-dependencies]), so the archive leaves those
+# tests out too.
 # Rule: exclude every test that needs mb-printer-core; CI tests the archive.
-exclude = ["/tests/catalogue.rs", "/tests/support/"]
+exclude = ["/tests/catalogue.rs", "/tests/support/", "/tests/v5_core.rs", "/tests/v5_render.rs"]
 
 [lints]
 workspace = true
@@ -36,6 +38,29 @@ model = [
 # hand-written schema check of `validate` to. Native only: on wasm32 it adds
 # nothing, so the engine never carries jsonschema.
 schema = ["model", "dep:jsonschema"]
+# The v5 documents the editor prints today, in the `v5` module: their types
+# and validation, templates, records, the renderer, the PNG and PDF exports,
+# sheets and La Poste stamps (story E2-11).
+v5 = [
+    "dep:barcoders",
+    "dep:base64",
+    "dep:font8x8",
+    "dep:fontdue",
+    "dep:image",
+    "dep:png",
+    "dep:qrcode",
+    "dep:resvg",
+    "dep:rustybuzz",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:sha2",
+    "dep:thiserror",
+    "dep:tracing",
+    "dep:wuff",
+]
+# The PDF import of v5, `v5::pdf_import`, with hayro, the largest part of
+# the renderer's WebAssembly module.
+import-pdf = ["v5", "dep:hayro"]
 
 # The crates the generated types in src/model/generated.rs name: serde for the
 # derives, serde_json for the values of `extensions`, regress for the string
@@ -43,25 +68,45 @@ schema = ["model", "dep:jsonschema"]
 # schema never allows. The validation adds base64 and sha2, which check a flat
 # file's resources; it checks the schema itself, with regress for its
 # patterns. All are optional, so a build without `model` compiles none.
+#
+# The v5 code takes the crates it used in mb-printer-core, at the same
+# versions, all optional too: serde, serde_json, sha2, base64, thiserror and
+# tracing, the PNG encoder, the QR and barcode encoders, font8x8, fontdue and
+# rustybuzz for text, wuff for WOFF fonts, image and resvg for the images and
+# drawings, and hayro for `import-pdf`.
 [dependencies]
+barcoders = { version = "2", default-features = false, optional = true }
 base64 = { version = "0.22", optional = true }
+font8x8 = { version = "0.3", optional = true }
+fontdue = { version = "=0.9.4", optional = true }
+hayro = { version = "=0.7.1", default-features = false, features = ["embed-cmaps", "embed-fonts"], optional = true }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"], optional = true }
 json-serde = { version = "1.1.1", optional = true }
+png = { version = "0.18", optional = true }
+qrcode = { version = "0.14", default-features = false, optional = true }
 regress = { version = "0.12.0", optional = true }
+resvg = { version = "0.45", default-features = false, features = ["raster-images"], optional = true }
+rustybuzz = { version = "=0.20.1", optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 sha2 = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
+tracing = { workspace = true, optional = true }
+wuff = { version = "=0.2.9", optional = true }
 
 # jsonschema, for feature `schema`, is never built for wasm32: there its ahash
 # would need getrandom's JavaScript source of randomness.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 jsonschema = { version = "0.33", default-features = false, optional = true }
 
-# mb-printer-core only for tests/catalogue.rs, which checks the printer models
-# and media presets of the fixtures against its catalogue (plan 3.2 allows a
-# dev-dependency for tests; neither crate depends on the other otherwise). It
-# is a path without a version, which `cargo package` drops from the archive's
-# manifest and lock file, so the archive never names mb-printer-core; `exclude`
-# above leaves out the test that would need it.
+# mb-printer-core for tests/catalogue.rs, which checks the printer models and
+# media presets of the fixtures against its catalogue, and for the printer
+# tests that tests/v5_core.rs and tests/v5_render.rs hold until story E2-43
+# splits them (plan 3.2 allows a dev-dependency for tests; neither crate
+# depends on the other otherwise). It is a path without a version, which
+# `cargo package` drops from the archive's manifest and lock file, so the
+# archive never names mb-printer-core; `exclude` above leaves out the tests
+# that would need it.
 [dev-dependencies]
 mb-printer-core = { path = "../mb-printer-core" }
 serde_json.workspace = true
@@ -76,3 +121,65 @@ zip = { version = "9.10", default-features = false }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 jsonschema = { version = "0.33", default-features = false }
+
+# The v5 tests, moved from mb-printer-core (story E2-11), build only with the
+# feature of the code they test.
+[[test]]
+name = "v5_colour"
+required-features = ["v5"]
+
+[[test]]
+name = "v5_core"
+required-features = ["v5"]
+
+[[test]]
+name = "v5_laposte"
+required-features = ["v5"]
+
+[[test]]
+name = "v5_limits"
+required-features = ["v5"]
+
+[[test]]
+name = "v5_materialize"
+required-features = ["v5"]
+
+[[test]]
+name = "v5_pdf_import"
+required-features = ["import-pdf"]
+
+[[test]]
+name = "v5_render"
+required-features = ["v5"]
+
+[[test]]
+name = "v5_resources"
+required-features = ["v5"]
+
+[[test]]
+name = "v5_schema"
+required-features = ["v5"]
+
+[[test]]
+name = "v5_schema_projection"
+required-features = ["v5"]
+
+[[test]]
+name = "v5_semantic"
+required-features = ["v5"]
+
+[[test]]
+name = "v5_template_corpus"
+required-features = ["v5"]
+
+[[test]]
+name = "v5_text_runs"
+required-features = ["v5"]
+
+[[test]]
+name = "v5_text_style"
+required-features = ["v5"]
+
+[[test]]
+name = "v5_wasm_fixture"
+required-features = ["v5"]

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-use mb_printer_core::Document;
+use mb_studio_render::v5::Document;
 #[test]
 fn shared_corpus_matches_json_schema_and_serde() {
     let schema: serde_json::Value =
@@ -106,6 +106,6 @@ fn version_5_schema_accepts_v4_and_v5_and_agrees_with_serde() {
             .validate()
             .unwrap_err()
             .iter()
-            .any(|error| matches!(error, mb_printer_core::ValidationError::TextRuns(_)))
+            .any(|error| matches!(error, mb_studio_render::v5::ValidationError::TextRuns(_)))
     );
 }

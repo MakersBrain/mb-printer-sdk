@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Deterministic template materialization and zone-batch placement.
 
-use crate::document::{Constraints, Document, Element, TextRun, ValidationError, Zone};
-use crate::limits::ProcessingLimits;
-use crate::template::{self, TemplateError};
+use crate::v5::document::{Constraints, Document, Element, TextRun, ValidationError, Zone};
+use crate::v5::limits::ProcessingLimits;
+use crate::v5::template::{self, TemplateError};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use thiserror::Error;

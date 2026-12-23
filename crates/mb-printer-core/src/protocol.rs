@@ -215,34 +215,6 @@ pub fn plan_with(
     Ok(plan)
 }
 
-/// [`plan_with`] within the printer part of `limits`
-/// ([`ProcessingLimits::plan_limits`](crate::limits::ProcessingLimits::plan_limits)).
-///
-/// It stays for the callers that hold document limits, such as the CLI,
-/// until the document code moves out of this crate.
-pub fn plan_with_limits(
-    printer: &PrinterDefinition,
-    r: &Raster,
-    o: &Options,
-    limits: &crate::limits::ProcessingLimits,
-) -> Result<Plan, PlanError> {
-    plan_with(printer, r, o, &limits.plan_limits())
-}
-
-/// [`plan_batch_with`] within the printer part of `limits`
-/// ([`ProcessingLimits::plan_limits`](crate::limits::ProcessingLimits::plan_limits)).
-///
-/// It stays for the callers that hold document limits, such as the CLI,
-/// until the document code moves out of this crate.
-pub fn plan_batch_with_limits(
-    printer: &PrinterDefinition,
-    rasters: &[Raster],
-    options: &Options,
-    limits: &crate::limits::ProcessingLimits,
-) -> Result<Plan, PlanError> {
-    plan_batch_with(printer, rasters, options, &limits.plan_limits())
-}
-
 /// Builds one physical Brother raster job containing multiple, potentially
 /// different-length pages. Setup and cutter configuration are emitted once;
 /// every subsequent page carries only its page-specific print information and

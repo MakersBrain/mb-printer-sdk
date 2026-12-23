@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Deterministic imposition of physical label documents onto paper sheets.
 
-use crate::document::{Document, ValidationError};
-use crate::export::{self, ExportError, PackedPdfPage};
-use crate::limits::ProcessingLimits;
-use crate::raster::{MonoRaster, PackedMonoRaster, RasterError};
-use crate::render::{self, RenderError};
+use crate::v5::document::{Document, ValidationError};
+use crate::v5::export::{self, ExportError, PackedPdfPage};
+use crate::v5::limits::ProcessingLimits;
+use crate::v5::raster::{MonoRaster, PackedMonoRaster, RasterError};
+use crate::v5::render::{self, RenderError};
 use serde::{Deserialize, Serialize};
 use std::num::NonZeroU16;
 use thiserror::Error;

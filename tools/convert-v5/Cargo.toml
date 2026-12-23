@@ -21,8 +21,8 @@ include = ["/src/**", "/Cargo.toml", "/README.md"]
 [lints]
 workspace = true
 
-# mb-printer-core reads and validates the v5 file (Document::from_json and
-# validate), mb-studio-render's model gives the v6 types the output is
+# mb-studio-render's v5 code reads and validates the v5 file
+# (Document::from_json and validate), its model gives the v6 types the output is
 # serialised from, sha2 derives the id of a file without editor state and
 # keys resources by hash, base64, the SDK's own decoder at the SDK's
 # version, writes each resource's bytes as standard base64 (row M17),
@@ -32,13 +32,18 @@ workspace = true
 # WOFF or WOFF2 font whose family only its name table gives (row T3).
 # The command line is parsed with std::env alone. The tests need nothing more:
 # they validate outputs with mb-studio-render, and tests/thermal_records.rs
-# renders the corpus with mb-printer-core and hashes each raster with sha2.
+# renders the corpus with the v5 code and hashes each raster with sha2.
 [dependencies]
-mb-printer-core = { version = "=0.1.0", path = "../../crates/mb-printer-core" }
-mb-studio-render = { version = "=0.1.0", path = "../../crates/mb-studio-render", default-features = false, features = ["model"] }
+mb-studio-render = { version = "=0.1.0", path = "../../crates/mb-studio-render", default-features = false, features = ["model", "v5"] }
 base64 = "0.22"
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 svgtypes = "0.15"
 wuff = "=0.2.9"
+
+# tests/output.rs checks each output's printer model and media preset with
+# mb-studio-render's tests/support/catalogue.rs, which reads them from
+# mb-printer-core's catalogue.
+[dev-dependencies]
+mb-printer-core = { path = "../../crates/mb-printer-core" }

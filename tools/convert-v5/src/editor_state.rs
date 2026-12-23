@@ -49,8 +49,8 @@
 
 use std::collections::BTreeMap;
 
-use mb_printer_core::Document;
-use mb_printer_core::document::Element as CoreElement;
+use mb_studio_render::v5::Document;
+use mb_studio_render::v5::document::Element as CoreElement;
 
 use crate::editor_view::common_of;
 use crate::editor_view::{

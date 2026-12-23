@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-use crate::{
+use crate::v5::{
     limits::ProcessingLimits,
     raster::{MonoRaster, PackedMonoRaster, RasterError},
 };
