@@ -14,6 +14,11 @@ readme = "README.md"
 keywords = ["thermal-printer", "label", "wasm", "webassembly"]
 categories = ["wasm", "graphics"]
 include = ["/src/**", "/tests/**", "/build.rs", "/Cargo.toml", "/README.md", "/LICENSE"]
+# Not published while it takes the v5 document code from mb-studio-render
+# (story E2-11), which is never published: cargo cannot package a crate whose
+# dependency no registry holds. The npm package is built from it as before.
+# Story E2-22 removes that dependency, and with it this line.
+publish = false
 
 [lints]
 workspace = true

@@ -131,8 +131,10 @@ jobs:
           # which publish = false keeps out of the registry cargo package builds,
           # so it cannot be packaged and is never released. For the same reason
           # mb-printer-agent cannot be packaged without mb-printer-agent-proto;
-          # both have publish = false and are never released.
-          cargo package --workspace --exclude convert-v5 --exclude mb-printer-agent --exclude mb-printer-agent-proto --locked --no-verify
+          # both have publish = false and are never released. mb-printer-wasm has
+          # publish = false until story E2-22 for the same reason: it depends on
+          # mb-studio-render for the v5 document code.
+          cargo package --workspace --exclude convert-v5 --exclude mb-printer-agent --exclude mb-printer-agent-proto --exclude mb-printer-wasm --locked --no-verify
       - name: Test unpacked core crate archive
         run: cd target/package/mb-printer-core-$(cat VERSION) && cargo test --locked
       - name: Test unpacked Studio render crate archive

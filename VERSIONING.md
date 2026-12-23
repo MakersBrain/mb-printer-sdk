@@ -8,6 +8,12 @@ lockstep SemVer version recorded in the workspace manifest, npm manifest, and
 packaging or publishing. `mb-printer-agent` and `mb-printer-agent-proto` share the
 workspace version but have `publish = false` and are never released.
 
+From story E2-11 until story E2-22, `mb-printer-wasm` takes the v5 document
+code from `mb-studio-render`, which is not published, so cargo cannot package
+it: it has `publish = false` too, and the release workflow neither packages
+nor publishes it. `@makersbrain/printer-sdk` is built from it as before and
+keeps the lockstep version.
+
 Breaking Rust APIs, JavaScript exports, v4 schema semantics, or protocol-plan
 contracts require a major version. Backward-compatible additions require a minor
 version. Fixes that preserve public contracts use a patch version. Prereleases
