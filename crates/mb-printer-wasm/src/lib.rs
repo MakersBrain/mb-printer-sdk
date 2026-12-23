@@ -3,8 +3,7 @@
 //! core and shared asynchronous executor.
 #![forbid(unsafe_code)]
 use mb_printer_core::{
-    Document, capabilities, export, importer, ipp, materialize, media, pdf_import, protocol,
-    render, template,
+    Document, capabilities, export, ipp, materialize, media, pdf_import, protocol, render, template,
 };
 use std::collections::BTreeMap;
 use std::num::NonZeroU16;
@@ -300,12 +299,6 @@ pub const BUILD_INFO: BuildInfo = BuildInfo {
 pub fn build_info_json() -> String {
     serde_json::to_string(&BUILD_INFO)
         .unwrap_or_else(|_| "{\"name\":\"mb-printer-wasm\",\"version\":\"unknown\"}".into())
-}
-pub fn import_v3_json(input: &str) -> Result<String, String> {
-    enforce_json_wire(&[input])?;
-    let limits = processing_limits();
-    let value = importer::import_v3(input).map_err(|error| error.to_string())?;
-    bounded_json(&value, &limits)
 }
 pub fn evaluate_template_json(input: &str, fields_json: &str) -> Result<String, String> {
     enforce_json_wire(&[input, fields_json])?;
