@@ -63,7 +63,8 @@ impl Default for ProcessingLimits {
 
 impl ProcessingLimits {
     /// The printer limits of these limits, field by field, as the plan, the
-    /// head fitting and the status parsers read them today.
+    /// head fitting and the status parsers read them today. No processing
+    /// limit holds the pages of a batch, which keeps its default.
     ///
     /// It keeps `protocol::plan_with_limits` and
     /// `protocol::plan_batch_with_limits` working until the document code
@@ -77,6 +78,7 @@ impl ProcessingLimits {
             max_total_pixels: self.max_total_pixels,
             max_status_frames: self.max_plan_actions,
             max_status_bytes: self.max_resource_bytes,
+            max_batch_pages: PlanLimits::default().max_batch_pages,
         }
     }
 }
@@ -101,6 +103,10 @@ pub struct PlanLimits {
     pub max_status_frames: usize,
     /// Bytes one status reply may hold, all frames together.
     pub max_status_bytes: usize,
+    /// Pages in one batch job. It is the 1,000 documents
+    /// ([`WireLimits::max_request_documents`]) the batch print export took
+    /// before it planned from pages.
+    pub max_batch_pages: usize,
 }
 
 impl Default for PlanLimits {
@@ -113,6 +119,7 @@ impl Default for PlanLimits {
             max_total_pixels: 400_000_000,
             max_status_frames: 100_000,
             max_status_bytes: 8 * 1024 * 1024,
+            max_batch_pages: 1_000,
         }
     }
 }

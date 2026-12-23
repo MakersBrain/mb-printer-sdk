@@ -3,7 +3,8 @@
 //! core and shared asynchronous executor.
 #![forbid(unsafe_code)]
 use mb_printer_core::{
-    Document, capabilities, export, ipp, materialize, media, pdf_import, protocol, render, template,
+    Document, capabilities, export, ipp, materialize, media, page, pdf_import, protocol,
+    raster::PackedMonoRaster, render, template,
 };
 use std::collections::BTreeMap;
 use std::num::NonZeroU16;
@@ -140,15 +141,6 @@ struct ZoneBatchOptionsWire {
     zone_ids: Vec<String>,
     locale: String,
     current_date: String,
-}
-
-#[derive(Debug, serde::Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-struct ContinuousJobOptionsWire {
-    cut_mode: capabilities::ContinuousCutMode,
-    extra_feed_before_um: i64,
-    extra_feed_after_um: i64,
-    chain_copies: bool,
 }
 
 impl Default for ZoneBatchOptionsWire {
@@ -756,58 +748,9 @@ pub fn render_protocol_plan_with_options(
     let limits = processing_limits();
     let doc = parse_document(input, &limits)?;
     let printer = capabilities::by_id(model).ok_or_else(|| format!("unknown model: {model}"))?;
-    let raster = render::render_for_printer_with_limits(
-        &doc,
-        &printer,
-        document_render_options(&doc),
-        &limits,
-    )
-    .map_err(|e| e.to_string())?;
-    let mut options = protocol_options(options_json, &doc, &printer)?;
-    if printer.protocol == capabilities::Protocol::Tspl {
-        let tenths_mm = |value: i64| {
-            u16::try_from(value.saturating_add(50) / 100)
-                .map_err(|_| "TSPL media dimension is outside range".to_owned())
-        };
-        if options.label_width_tenths_mm.is_none() {
-            options.label_width_tenths_mm = Some(tenths_mm(doc.media.width)?);
-        }
-        if options.label_height_tenths_mm.is_none() {
-            options.label_height_tenths_mm = Some(tenths_mm(doc.media.height)?);
-        }
-    }
-    if printer.protocol == capabilities::Protocol::Brother {
-        let brother_62x29 = (doc.media.width.abs_diff(62_000) <= 1_500
-            && doc.media.height.abs_diff(29_000) <= 1_500)
-            || (doc.media.width.abs_diff(29_000) <= 1_500
-                && doc.media.height.abs_diff(62_000) <= 1_500);
-        let millimetres = |value: i64| {
-            u8::try_from(value.saturating_add(500) / 1000)
-                .map_err(|_| "Brother media dimension is outside range".to_owned())
-        };
-        options.continuous = doc.media.continuous;
-        if options.brother_media.is_none() {
-            options.brother_media = Some(protocol::BrotherMedia {
-                width_mm: if brother_62x29 {
-                    62
-                } else {
-                    millimetres(doc.media.width)?
-                },
-                length_mm: if doc.media.continuous {
-                    0
-                } else if brother_62x29 {
-                    29
-                } else {
-                    millimetres(doc.media.height)?
-                },
-                continuous: doc.media.continuous,
-                feed_margin: 0,
-            });
-        }
-    }
-    let plan = protocol::plan_with(&printer, &raster, &options, &plan_limits())
-        .map_err(|e| e.to_string())?;
-    bounded_json(&plan, PLAN_OUTPUT_BYTES)
+    let page = render_page(&doc, &limits)?;
+    let job = job_options(options_json, false)?;
+    plan_pages_json(&printer, &[page], &job)
 }
 
 pub fn render_protocol_batch_plan_with_options(
@@ -818,171 +761,78 @@ pub fn render_protocol_batch_plan_with_options(
     enforce_json_wire(&[input, options_json])?;
     let limits = processing_limits();
     let documents: Vec<Document> = serde_json::from_str(input).map_err(|e| e.to_string())?;
-    let maximum_documents =
-        usize::try_from(mb_printer_core::limits::WireLimits::default().max_request_documents)
-            .unwrap_or(usize::MAX);
-    if documents.is_empty() || documents.len() > maximum_documents {
-        return Err("batch document count exceeds processing limit".into());
+    // Counted before any render, as `page::plan_pages` counts the pages.
+    if documents.is_empty() || documents.len() > plan_limits().max_batch_pages {
+        return Err(page::PageError::BatchPageCount.to_string());
     }
     let printer = capabilities::by_id(model).ok_or_else(|| format!("unknown model: {model}"))?;
+    // Refused before any render, as `page::plan_pages` refuses it, so that
+    // a batch to another printer does not render its documents first.
     if printer.protocol != capabilities::Protocol::Brother {
-        return Err("printer protocol does not support native variable-raster batches".into());
+        return Err(page::PageError::BatchUnsupported.to_string());
     }
-    let first = &documents[0];
-    if documents.iter().any(|document| {
-        document.media.continuous != first.media.continuous
-            || document.media.width != first.media.width
-            || document.media.dpi != first.media.dpi
-    }) {
-        return Err("batch documents must use the same roll width, DPI, and media mode".into());
-    }
-    for document in &documents {
-        validate_continuous_document(document, &printer)?;
-    }
+    let job = job_options(options_json, true)?;
+    let pages = documents
+        .iter()
+        .map(|document| render_page(document, &limits))
+        .collect::<Result<Vec<_>, _>>()?;
+    plan_pages_json(&printer, &pages, &job)
+}
 
-    let mut options_value: serde_json::Value =
-        serde_json::from_str(options_json).map_err(|error| error.to_string())?;
-    let copies = options_value
-        .get("copies")
-        .and_then(serde_json::Value::as_u64)
-        .unwrap_or(1);
-    let labels = copies
-        .checked_mul(documents.len() as u64)
-        .ok_or_else(|| "batch label count exceeds range".to_owned())?;
-    if labels == 0 || labels > u64::from(u8::MAX) {
-        return Err("batch label count exceeds cut-every range".into());
-    }
-    let batch_continuous = options_value
-        .get("continuous")
-        .cloned()
-        .map(serde_json::from_value::<ContinuousJobOptionsWire>)
-        .transpose()
-        .map_err(|error| error.to_string())?;
-    options_value["copies"] = serde_json::Value::from(labels);
-    let options_text = serde_json::to_string(&options_value).map_err(|e| e.to_string())?;
-    let mut options = protocol_options(&options_text, first, &printer)?;
-    if batch_continuous.as_ref().is_some_and(|job| {
-        job.chain_copies && matches!(job.cut_mode, capabilities::ContinuousCutMode::AfterEach)
-    }) {
-        options.cut_every =
-            u8::try_from(copies).map_err(|_| "copy count exceeds cut-every range".to_owned())?;
-    }
-    options.copies = 1;
-
-    if printer.protocol == capabilities::Protocol::Brother {
-        let millimetres = |value: i64| {
-            u8::try_from(value.saturating_add(500) / 1000)
-                .map_err(|_| "Brother media dimension is outside range".to_owned())
-        };
-        options.continuous = first.media.continuous;
-        options.brother_media = Some(protocol::BrotherMedia {
-            width_mm: millimetres(first.media.width)?,
-            length_mm: if first.media.continuous {
-                0
-            } else {
-                millimetres(first.media.height)?
-            },
-            continuous: first.media.continuous,
-            feed_margin: 0,
-        });
-    }
-
-    let mut rasters = Vec::with_capacity(usize::try_from(labels).unwrap_or(0));
-    for document in &documents {
-        let raster = render::render_for_printer_with_limits(
-            document,
-            &printer,
-            document_render_options(document),
-            &limits,
-        )
+/// The page the print exports plan from: the document rendered and dithered
+/// with its own setting, packed, with its dpi and its media.
+fn render_page(
+    document: &Document,
+    limits: &mb_printer_core::limits::ProcessingLimits,
+) -> Result<page::Page, String> {
+    let raster = render::render_with_limits(document, document_render_options(document), limits)
         .map_err(|e| e.to_string())?;
-        for _ in 0..copies {
-            rasters.push(protocol::Raster {
-                width_bytes: raster.width_bytes,
-                height: raster.height,
-                data: raster.data.clone(),
-            });
-        }
-    }
-    let plan = protocol::plan_batch_with(&printer, &rasters, &options, &plan_limits())
-        .map_err(|e| e.to_string())?;
+    // The render is a valid one-bit raster within the document limits, so
+    // packing it cannot fail; the head fitting refused an invalid one with
+    // this text.
+    let raster = PackedMonoRaster::from_mono(&raster, u64::MAX)
+        .map_err(|_| print_path_error(page::PageError::InvalidPage))?;
+    Ok(page::Page {
+        raster,
+        dpi: document.media.dpi,
+        media: page::MediaSpec {
+            width_um: document.media.width,
+            height_um: document.media.height,
+            continuous: document.media.continuous,
+        },
+    })
+}
+
+/// The options JSON of a print export, planned as one page or as a batch
+/// whatever its `batch` says.
+fn job_options(options_json: &str, batch: bool) -> Result<page::JobOptions, String> {
+    let mut job = page::JobOptions::from_json(options_json).map_err(|e| e.to_string())?;
+    job.batch = batch;
+    Ok(job)
+}
+
+/// Plans pages with the printer-side limits, as plan JSON within the output
+/// cap.
+fn plan_pages_json(
+    printer: &capabilities::PrinterDefinition,
+    pages: &[page::Page],
+    job: &page::JobOptions,
+) -> Result<String, String> {
+    let plan = page::plan_pages(printer, pages, job, &plan_limits()).map_err(print_path_error)?;
     bounded_json(&plan, PLAN_OUTPUT_BYTES)
 }
 
-fn protocol_options(
-    options_json: &str,
-    document: &Document,
-    printer: &capabilities::PrinterDefinition,
-) -> Result<protocol::Options, String> {
-    let mut value: serde_json::Value =
-        serde_json::from_str(options_json).map_err(|error| error.to_string())?;
-    let continuous = value
-        .as_object_mut()
-        .and_then(|options| options.get("continuous"))
-        .filter(|value| value.is_object())
-        .cloned();
-    if continuous.is_some()
-        && let Some(options) = value.as_object_mut()
-    {
-        options.remove("continuous");
-    }
-    let mut options: protocol::Options =
-        serde_json::from_value(value).map_err(|error| error.to_string())?;
-    let capabilities = validate_continuous_document(document, printer)?;
-    let Some(value) = continuous else {
-        return Ok(options);
-    };
-    let job: ContinuousJobOptionsWire =
-        serde_json::from_value(value).map_err(|error| error.to_string())?;
-    let capabilities = capabilities
-        .ok_or_else(|| "continuous print options require continuous media".to_owned())?;
-    if !capabilities.cut_modes.contains(&job.cut_mode) {
-        return Err("requested continuous cut mode is unsupported by this printer".into());
-    }
-    if job.chain_copies && !capabilities.supports_chained_raster {
-        return Err("printer does not support chained continuous rasters".into());
-    }
-    let feeds = [job.extra_feed_before_um, job.extra_feed_after_um];
-    if feeds.iter().any(|feed| *feed < 0)
-        || feeds.iter().any(|feed| {
-            (*feed as f64) < capabilities.minimum_extra_feed_mm * 1_000.0
-                || (*feed as f64) > capabilities.maximum_extra_feed_mm * 1_000.0
-        })
-    {
-        return Err("continuous extra feed is outside the printer capability range".into());
-    }
-    options.cut = !matches!(job.cut_mode, capabilities::ContinuousCutMode::None);
-    options.cut_every = match job.cut_mode {
-        capabilities::ContinuousCutMode::AfterEach if job.chain_copies => {
-            u8::try_from(options.copies)
-                .map_err(|_| "copy count exceeds cut-every range".to_owned())?
+/// The text of a page error on the print path: the head fitting's as
+/// `render::render_for_printer` gave it (`RenderError::TooLarge` and
+/// `RenderError::Resource`), the others as they are.
+fn print_path_error(error: page::PageError) -> String {
+    match error {
+        page::PageError::InvalidPage | page::PageError::TooLarge => "canvas is too large".into(),
+        page::PageError::MediaDependentHeadWidth => {
+            format!("unsupported resource element: {error}")
         }
-        capabilities::ContinuousCutMode::AfterEach => 1,
-        capabilities::ContinuousCutMode::AfterJob => u8::try_from(options.copies)
-            .map_err(|_| "copy count exceeds cut-every range".to_owned())?,
-        capabilities::ContinuousCutMode::None => 1,
-    };
-    options.continuous = true;
-    Ok(options)
-}
-
-fn validate_continuous_document<'a>(
-    document: &Document,
-    printer: &'a capabilities::PrinterDefinition,
-) -> Result<Option<&'a capabilities::ContinuousMediaCapabilities>, String> {
-    if !document.media.continuous {
-        return Ok(None);
+        error => error.to_string(),
     }
-    let capabilities = printer
-        .continuous_media
-        .as_ref()
-        .filter(|capabilities| capabilities.supported)
-        .ok_or_else(|| "printer does not support qualified continuous-media jobs".to_owned())?;
-    let length_mm = document.media.height as f64 / 1_000.0;
-    if length_mm < capabilities.minimum_length_mm || length_mm > capabilities.maximum_length_mm {
-        return Err("continuous document length is outside the printer capability range".into());
-    }
-    Ok(Some(capabilities))
 }
 #[cfg(target_arch = "wasm32")]
 #[path = "wasm/bindings.rs"]

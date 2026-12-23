@@ -154,7 +154,7 @@ impl Default for Options {
         }
     }
 }
-#[derive(Debug, Error, PartialEq)]
+#[derive(Debug, Clone, Error, PartialEq, Eq)]
 pub enum PlanError {
     #[error("raster length does not equal width_bytes * height")]
     RasterLength,

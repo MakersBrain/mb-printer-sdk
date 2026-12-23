@@ -34,6 +34,24 @@ impl From<page::PageError> for RenderError {
         match error {
             page::PageError::InvalidPage | page::PageError::TooLarge => Self::TooLarge,
             page::PageError::MediaDependentHeadWidth => Self::Resource(error.to_string()),
+            // `page::fit_to_head` fails with the three above only; these are
+            // `page::plan_pages`' and never reach a render. They are listed,
+            // so that a new fitting error has to be given its text here.
+            page::PageError::SinglePageCount
+            | page::PageError::BatchPageCount
+            | page::PageError::BatchUnsupported
+            | page::PageError::MixedBatch
+            | page::PageError::BatchLabelCount
+            | page::PageError::ContinuousMediaUnsupported
+            | page::PageError::ContinuousLength
+            | page::PageError::ContinuousOptionsWithoutContinuousMedia
+            | page::PageError::CutModeUnsupported
+            | page::PageError::ChainedRasterUnsupported
+            | page::PageError::ExtraFeedOutOfRange
+            | page::PageError::CutEveryRange
+            | page::PageError::TsplMediaRange
+            | page::PageError::BrotherMediaRange
+            | page::PageError::Plan(_) => Self::Resource(error.to_string()),
         }
     }
 }
