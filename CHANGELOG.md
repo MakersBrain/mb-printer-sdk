@@ -5,6 +5,17 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 
 ## Unreleased
 
+- The head fitting lives in the new module `mb_printer_core::page` (story
+  E2-07). `page::fit_to_head` takes a mono page, the printer, a `MediaSpec`
+  (the media's width and height in micrometres and whether it is
+  continuous) and `PlanLimits`, and fails with a `PageError`; the module reads
+  no document code. It also holds `Page`, a packed mono page with its dpi
+  and media, and `PackedMonoRaster::unpack` gives the rows back one byte a
+  pixel. `render::render_for_printer` and `render_for_printer_with_limits`
+  keep their signatures and errors, now as a render followed by
+  `fit_to_head`, until the document code leaves `mb-printer-core`. No plan,
+  head raster or error text changes.
+
 - The npm package's WebAssembly module is built small, as spike S3
   measured (story E2-05): `scripts/build_wasm_packages.sh` compiles the
   cdylib alone with the new `wasm-release` profile (LTO, one codegen unit,
