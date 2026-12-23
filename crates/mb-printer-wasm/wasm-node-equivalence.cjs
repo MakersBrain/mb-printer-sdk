@@ -94,4 +94,42 @@ a4.media = {width:210000,height:297000,unit:"micrometre",dpi:36,orientation:"por
 a4.elements[0].transform = {x:0,y:0,width:210000,height:297000};
 const stamps = JSON.parse(wasm.extractLaPostePdf("L24A", wasm.renderPdf(JSON.stringify(a4)), 36));
 if (stamps.length !== 24 || stamps[0].sourcePage !== 1 || stamps[0].slot !== 1 || stamps[23].slot !== 24) throw new Error("WASM La Poste PDF extraction diverged");
+// Story E2-02: the WebAssembly build plans ten of the native plan records
+// (fixtures/thermal-plan/records.json) to the same bytes, or fails with the
+// same text: one case for each protocol, and the Brother continuous roll and
+// both batch kinds.
+const planRecords = JSON.parse(fs.readFileSync(path.join(__dirname, "../../fixtures/thermal-plan/records.json"), "utf8")).records;
+const planDocument = id => {
+  const [set, name] = id.split("/");
+  if (set === "v5") return fs.readFileSync(path.join(__dirname, "../../tools/convert-v5/fixtures/v5", `${name}.thermal-input.json`), "utf8");
+  if (set === "thermal-plan") return fs.readFileSync(path.join(__dirname, "../../fixtures/thermal-plan", `${name}.json`), "utf8");
+  if (set === "golden") return JSON.stringify(renderGoldens.cases.find(test => test.name === name).document);
+  throw new Error(`unknown plan record document ${id}`);
+};
+const planCases = [
+  "defaults thermal-plan/tape-12mm p12",
+  "copies-3-density-8 v5/example-label m02-pro",
+  "defaults v5/product-label m03",
+  "copies-3-density-8 golden/text m04s-53",
+  "defaults v5/atelier-products m110",
+  "copies-3-density-8 v5/media-rectangle pm241",
+  "defaults v5/example-label d-series",
+  "after-each-chained v5/media-continuous-fixed ql-1100",
+  "batch-copies-2 v5/example-label+v5/atelier-products ql-1110nwb",
+  "batch-copies-2-after-job v5/media-continuous-fixed+v5/media-continuous-fixed ql-1100",
+];
+for (const name of planCases) {
+  const record = planRecords.find(item => item.name === name);
+  if (!record) throw new Error(`no plan record ${name}`);
+  let expected;
+  try {
+    const text = record.call === "batch"
+      ? wasm.renderProtocolBatchPlanWithOptions(JSON.stringify(record.documents.map(id => JSON.parse(planDocument(id)))), record.model, record.options)
+      : wasm.renderProtocolPlanWithOptions(planDocument(record.documents[0]), record.model, record.options);
+    expected = {length: Buffer.byteLength(text), sha256: require("node:crypto").createHash("sha256").update(text).digest("hex")};
+  } catch (error) {
+    expected = {error: String(error)};
+  }
+  if (expected.error !== record.plan.error || expected.length !== record.plan.length || expected.sha256 !== record.plan.sha256) throw new Error(`WASM plan record diverged: ${name}: ${JSON.stringify(expected)}`);
+}
 console.log("Node/WASM shared fixture equivalence passed");
