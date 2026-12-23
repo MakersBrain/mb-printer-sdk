@@ -367,6 +367,20 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
   notifications, apply its `02 <limit-le16>` payload limit, and keep those
   control frames out of status responses.
 
+### Removed
+
+- The v3 import (story E2-03, decision D6). `mb_printer_core::importer` with
+  `import_v3` and `ImportError`, the `importV3` export of `mb-printer-wasm`
+  with the `import_v3_json` function it wrapped, the v3 fixtures
+  (`fixtures/v3` and its copy in `mb-printer-core`) and their tests are
+  gone. This breaks the Rust API and the JavaScript exports. The editor no
+  longer calls `importV3`; the one-time v5 to v6 converter replaces the v3
+  and v5 imports. `docs/engine-api.md` lists `importV3` under "Removed in
+  E2" and maps the 30 exports that remain. `mb-printer-cli` calls
+  `import_v3` until its story E2-19 lands, so it cannot pin this commit or a
+  later one before then. Nothing in the v4 or v6 label formats, the plan
+  bytes or the other exports changes.
+
 ## 0.1.0 - 2026-08-29
 
 - Initial v4 document/schema, validation, v3 import, deterministic rendering,

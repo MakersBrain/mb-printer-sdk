@@ -10,7 +10,7 @@ The TypeScript side is
 in mb-studio: `Engine`, `PrinterClient`, their request and result types, the
 worker message envelope and `EngineError`. This file is the Rust side: the
 function E2 exports for each method, the resource store, which calls are
-synchronous, what crosses as bytes, and what becomes of each of today's 31
+synchronous, what crosses as bytes, and what becomes of each of today's 30
 WebAssembly functions. Section 3.3 of the
 [universal editor plan](https://github.com/MakersBrain/mb-studio/blob/main/docs/universal-editor-plan.md#33-engine-api-across-wasm)
 shows the API. Nothing implements it yet, and it may change until E2 ships it.
@@ -215,10 +215,10 @@ is.
 
 ## Today's functions
 
-Each of the 31 functions that `crates/mb-printer-wasm/src/wasm/bindings.rs`
-exports today (`executePlan` at line 365), in the order of that file, and the
+Each of the 30 functions that `crates/mb-printer-wasm/src/wasm/bindings.rs`
+exports today (`executePlan` at line 361), in the order of that file, and the
 methods that replace it. A row whose last column starts with **Dropped:** or
-**Stays outside:** gives the reason. 30 of the 31 wrap a plain function of
+**Stays outside:** gives the reason. 29 of the 30 wrap a plain function of
 `crates/mb-printer-wasm/src/lib.rs`; `executePlan` calls
 `mb_printer_executor` itself. The editor calls 21 of them through
 `PrinterSdkWasm` (mb-studio `packages/studio-editor/src/engine/printer-sdk-adapter.ts:43`).
@@ -231,7 +231,6 @@ methods that replace it. A row whose last column starts with **Dropped:** or
 | `validateDocument` | editor | `Engine.validate` |
 | `printerCapabilities` | editor | `PrinterClient.definitions` |
 | `buildInfo` | editor | `Engine.buildInfo` and `PrinterClient.buildInfo`, one per module |
-| `importV3` | equivalence | **Dropped:** decision D6 replaces the v3 and v5 imports with the one-time converter, the editor no longer calls it, and phase 2 leaves `import_v3` out of both repositories (plan 8, phase 2) |
 | `evaluateTemplate` | equivalence | `Engine.evaluate`, with a context of the record only |
 | `evaluateTemplateContext` | equivalence | `Engine.evaluate`; the editor evaluates in TypeScript today (`core/template/evaluate.ts`), which E3 deletes |
 | `materializeRecord` | editor | `Engine.materialize` |
@@ -259,3 +258,12 @@ methods that replace it. A row whose last column starts with **Dropped:** or
 | `renderProtocolPlanWithOptions` | editor | `Engine.renderPage`, then `PrinterClient.plan` |
 | `renderProtocolBatchPlanWithOptions` | editor | `Engine.renderPage` for each page, then one `PrinterClient.plan` |
 | `executePlan` | editor | `PrinterClient.execute` |
+
+### Removed in E2
+
+Functions that `bindings.rs` exported before E2 and no longer does:
+
+- `importV3`, removed by story E2-03 with `mb_printer_core::importer` and the
+  v3 fixtures: decision D6 replaces the v3 and v5 imports with the one-time
+  converter, the editor no longer calls it, and phase 2 leaves `import_v3`
+  out of both repositories (plan 8, phase 2).
