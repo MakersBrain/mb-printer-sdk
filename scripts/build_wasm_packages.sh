@@ -92,6 +92,7 @@ cp "$sdk_root/fixtures/hardware/README.md" \
   "$sdk_root/fixtures/hardware/report-template.json" \
   "$crate/dist/hardware-acceptance/"
 # Brotli at quality 11 with a 16 MiB window, as `brotli -q 11` compresses.
+# shellcheck disable=SC2016
 node -e '
 const fs = require("node:fs");
 const zlib = require("node:zlib");
