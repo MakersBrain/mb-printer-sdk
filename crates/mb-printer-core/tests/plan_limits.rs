@@ -18,6 +18,7 @@ fn defaults_keep_the_values_of_the_processing_limits() {
         max_total_pixels: 400_000_000,
         max_status_frames: 100_000,
         max_status_bytes: 8 * 1024 * 1024,
+        max_batch_pages: 1_000,
     };
     assert_eq!(processing.plan_limits(), expected);
     assert_eq!(PlanLimits::default(), expected);
@@ -44,6 +45,7 @@ fn plan_limits_take_each_field_from_its_processing_limit() {
             max_total_pixels: 19,
             max_status_frames: 11,
             max_status_bytes: 23,
+            max_batch_pages: 1_000,
         }
     );
 }

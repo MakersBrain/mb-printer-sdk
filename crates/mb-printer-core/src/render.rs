@@ -34,6 +34,9 @@ impl From<page::PageError> for RenderError {
         match error {
             page::PageError::InvalidPage | page::PageError::TooLarge => Self::TooLarge,
             page::PageError::MediaDependentHeadWidth => Self::Resource(error.to_string()),
+            // `page::fit_to_head` fails with the three above only; the
+            // others are `page::plan_pages`' and never reach a render.
+            _ => Self::Resource(error.to_string()),
         }
     }
 }
