@@ -63,8 +63,10 @@ jobs:
           cargo package -p mb-printer-core --locked
           # convert-v5 is a development tool that depends on mb-studio-render,
           # which publish = false keeps out of the registry cargo package builds,
-          # so it cannot be packaged and is never released.
-          cargo package --workspace --exclude convert-v5 --locked --no-verify
+          # so it cannot be packaged and is never released. For the same reason
+          # mb-printer-agent cannot be packaged without mb-printer-agent-proto;
+          # both have publish = false and are never released.
+          cargo package --workspace --exclude convert-v5 --exclude mb-printer-agent --exclude mb-printer-agent-proto --locked --no-verify
       - run: cd target/package/mb-printer-core-$(cat VERSION) && cargo test --locked
       - run: npm ci && npm run build && npm run test:schema && npm run test:wasm-node
         working-directory: crates/mb-printer-wasm
