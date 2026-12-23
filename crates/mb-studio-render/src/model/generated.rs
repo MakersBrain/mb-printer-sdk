@@ -2519,7 +2519,7 @@ pub struct OutputProfile {
 )]
 #[serde(deny_unknown_fields)]
 pub struct OutputProfileColour {
-    ///Name of a bundled output profile, for example FOGRA39. CMYK only.
+    ///Name of a bundled output profile, for example FOGRA39.
     #[serde(
         default,
         deserialize_with = "::json_serde::deserialize_some",
@@ -2527,11 +2527,11 @@ pub struct OutputProfileColour {
     )]
     pub icc: ::std::option::Option<OutputProfileColourIcc>,
     pub space: OutputProfileColourSpace,
-    ///separate: keep spot channels (PDF separations, cutter layers). process: print them with their process colour. omit: leave them out.
+    ///separate: keep spot channels (PDF separations, cutter layers). process: print each ink spot with its fallback colour, the swatch's cmyk on a cmyk output and its color otherwise, and leave out the spots of the special roles cut, white, varnish, foil, score, perforation and engrave. omit: leave them out.
     #[serde(default = "defaults::output_profile_colour_spots")]
     pub spots: OutputProfileColourSpots,
 }
-///Name of a bundled output profile, for example FOGRA39. CMYK only.
+///Name of a bundled output profile, for example FOGRA39.
 #[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[serde(transparent)]
 pub struct OutputProfileColourIcc(::std::string::String);
@@ -2654,7 +2654,7 @@ impl ::std::str::FromStr for OutputProfileColourSpace {
         }
     }
 }
-///separate: keep spot channels (PDF separations, cutter layers). process: print them with their process colour. omit: leave them out.
+///separate: keep spot channels (PDF separations, cutter layers). process: print each ink spot with its fallback colour, the swatch's cmyk on a cmyk output and its color otherwise, and leave out the spots of the special roles cut, white, varnish, foil, score, perforation and engrave. omit: leave them out.
 #[derive(
     ::serde::Deserialize,
     ::serde::Serialize,
@@ -5039,7 +5039,7 @@ pub struct StudioDocument {
     pub id: Id,
     #[serde(rename = "modifiedAt")]
     pub modified_at: ::std::string::String,
-    ///At least one (decision W10). Home creates a pdf profile for a blank design and a thermal profile for a label.
+    ///At least one (decision W10). Home creates a pdf profile for a blank design, a thermal profile for a label and a label-sheet profile for a label sheet.
     pub outputs: ::std::vec::Vec<OutputProfile>,
     pub pages: ::std::vec::Vec<Page>,
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]

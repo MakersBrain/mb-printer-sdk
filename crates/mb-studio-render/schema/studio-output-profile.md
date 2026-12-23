@@ -56,7 +56,7 @@ The functions cited are `capabilities::by_id`
 | Field | Schema | Rules | Job |
 | --- | --- | --- | --- |
 | the profile object | closed (`additionalProperties: false`), so a device field such as `printer.transport` is refused (fixture `invalid/device-in-profile.json`); requires `id`, `name`, `kind`, `colour` | | |
-| `outputs` (document) | an array of at least one profile (W10) | | |
+| `outputs` (document) | an array of at least one profile (W10). Home creates a `pdf` profile for a blank design, a `thermal` profile for a label and a `label-sheet` profile for a label sheet (S10 of the stories' Appendix C.3) | | |
 | `defaultOutput` (document) | an id | rule 2: names a profile | |
 | `id` | the id pattern | rule 1: unique among the document's profiles; rule 2: what `defaultOutput` names | |
 | `name` | 1 to 128 characters | | |
@@ -64,8 +64,8 @@ The functions cited are `capabilities::by_id`
 | `pages` | at least one id, no repeats; absent means every page | rule 2: each names a page of the document | `sheet::plan` refuses a page whose size is not the slot's (`sheet.label_size_mismatch`). That a label sheet prints exactly one page (U4) is the editor's to keep (E6a, E7) |
 | `colour`, `raster`, `marks`, `media`, `media.continuous` | closed objects; `colour` is required | | |
 | `colour.space` | `mono`, `grey`, `srgb` or `cmyk`; `mono` for `thermal` | | |
-| `colour.icc` | a string of at most 128 characters | | nothing yet: there is no bundled profile list; CMYK and output intents are epic E9. The schema says "CMYK only" in its description and does not refuse it on another space |
-| `colour.spots` | `separate`, `process` (the default) or `omit` | | nothing beyond the schema. The U1 to U6 review changes what `process` means (S9 of the stories' Appendix C.3: ink spots print as their fallback colour, special roles are left out); the schema's description still says otherwise |
+| `colour.icc` | a string of at most 128 characters, on any colour space (S12 of the stories' Appendix C.4: grey profiles and RGB output intents exist) | | nothing yet: there is no bundled profile list; CMYK and output intents are epic E9, which decides what the name may be |
+| `colour.spots` | `separate`, `process` (the default) or `omit`. `process` prints each ink spot with its fallback colour, the swatch's `cmyk` on a `cmyk` output and its `color` otherwise, and leaves out the spots of the special roles `cut`, `white`, `varnish`, `foil`, `score`, `perforation` and `engrave` (S9 of the stories' Appendix C.3) | | nothing beyond the schema |
 | `dpi` | an integer from 72 to 2,400; required for `thermal` and `image` | | with a model, it should be the model's `dpi` in `printers.json`, but little checks this today. mb-printer-core has no check of the DPI against the model: it refuses only a DPI of 0 when it exports (`ExportError::InvalidDpi`, `export.rs:154-155`). The editor refuses a DPI that differs from the printer's (`current-label.ts:20-21`) only on a `web-*` route, for a label that is not continuous, and when the printer states `printableWidthDots`: `current-label.ts:17` hands every other job to its route unchecked |
 | `raster.dither` | `auto`, `threshold`, `bayer`, `floyd-steinberg` or `atkinson`; default `auto` | | nothing beyond the schema: the job maps it to `raster::Dither` for `mono` outputs; other spaces ignore it, and an image's `rasterHint` overrides it |
 | `raster.threshold` | an integer from 0 to 255; default 128 | | as `raster.dither` |

@@ -30,7 +30,7 @@
     "outputs": {
       "type": "array",
       "minItems": 1,
-      "description": "At least one (decision W10). Home creates a pdf profile for a blank design and a thermal profile for a label.",
+      "description": "At least one (decision W10). Home creates a pdf profile for a blank design, a thermal profile for a label and a label-sheet profile for a label sheet.",
       "items": { "$ref": "#/$defs/outputProfile" }
     },
     "defaultOutput": { "$ref": "#/$defs/id", "description": "Profile used when the user prints or exports without choosing. Absent: the first profile." },
@@ -796,8 +796,8 @@
           "required": ["space"],
           "properties": {
             "space": { "enum": ["mono", "grey", "srgb", "cmyk"] },
-            "icc": { "type": "string", "maxLength": 128, "description": "Name of a bundled output profile, for example FOGRA39. CMYK only." },
-            "spots": { "enum": ["separate", "process", "omit"], "default": "process", "description": "separate: keep spot channels (PDF separations, cutter layers). process: print them with their process colour. omit: leave them out." }
+            "icc": { "type": "string", "maxLength": 128, "description": "Name of a bundled output profile, for example FOGRA39." },
+            "spots": { "enum": ["separate", "process", "omit"], "default": "process", "description": "separate: keep spot channels (PDF separations, cutter layers). process: print each ink spot with its fallback colour, the swatch's cmyk on a cmyk output and its color otherwise, and leave out the spots of the special roles cut, white, varnish, foil, score, perforation and engrave. omit: leave them out." }
           }
         },
         "dpi": { "type": "integer", "minimum": 72, "maximum": 2400 },
