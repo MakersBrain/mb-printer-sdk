@@ -16,13 +16,16 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
   today's texts, and `protocol::PlanError` derives `Clone` and `Eq`.
   `renderProtocolPlanWithOptions` and `renderProtocolBatchPlanWithOptions`
   now render, pack and call `plan_pages`; every recorded plan and error
-  text is unchanged. When an input has two faults, an error of the options
-  JSON, and in a batch a render error, now comes before the checks of the
-  pages, and the batch call reads the options as the single call does: a
-  `copies` that is not a whole number up to 65,535, or `null` options, are
-  refused instead of read as one copy or as the defaults, a boolean
-  `continuous` is the protocol option, and options that are not an object
-  no longer panic.
+  text is unchanged. Both exports now accept a `batch` key and ignore its
+  value: the export called decides. When an input has two faults, an error
+  of the options JSON, and in a batch a render error, now comes before the
+  checks of the pages; a batch to a printer that is not a Brother is still
+  refused first, before any render. The batch call reads the options as
+  the single call does: a `copies` that is not a whole number up to 65,535,
+  or `null` options, are refused instead of read as one copy or as the
+  defaults, and a boolean `continuous` is the protocol option. Options that
+  are not an object no longer panic the batch call: `[]` plans with the
+  defaults, as the single call already did, and the others are refused.
 
 - The head fitting lives in the new module `mb_printer_core::page` (story
   E2-07). `page::fit_to_head` takes a mono page, the printer, a `MediaSpec`
