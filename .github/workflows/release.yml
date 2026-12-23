@@ -86,7 +86,8 @@ jobs:
       - run: python3 scripts/generate_dependency_inventory.py && git diff --exit-code -- THIRD_PARTY_LICENSES.md
       # The org allows only the sub-actions of anchore/sbom-action, so
       # download-syft installs Syft and the next step runs it. syft-version
-      # pins the Syft release that this sbom-action release defaults to.
+      # pins the Syft release that this sbom-action release defaults to; the
+      # installer script it runs still comes from anchore/syft main, unpinned.
       - id: syft
         uses: anchore/sbom-action/download-syft@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
         with:
@@ -99,7 +100,10 @@ jobs:
       - name: Collect release artifacts and checksums
         run: |
           mkdir release-artifacts
-          cp target/package/*.crate release-artifacts/
+          # Only the crates that publish; mb-studio-render (publish = false) stays out.
+          for crate in mb-printer-core mb-printer-executor mb-printer-native mb-printer-wasm; do
+            cp target/package/"$crate"-[0-9]*.crate release-artifacts/
+          done
           cp crates/mb-printer-wasm/makersbrain-printer-sdk-*.tgz release-artifacts/
           cp LICENSE CHANGELOG.md VERSIONING.md NOTICE.md THIRD_PARTY_LICENSES.md mb-printer-sdk.spdx.json release-artifacts/
           cd release-artifacts

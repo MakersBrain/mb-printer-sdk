@@ -13,7 +13,7 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
   packaged. The SBOM comes from Syft v1.42.3, installed with the allowed
   `anchore/sbom-action/download-syft`. The registry steps run only when the
   repository variable `PUBLISH_TO_REGISTRIES` is `true`, so a tag makes the
-  GitHub release only. Nothing in the crates or the npm package changes.
+  GitHub release only. Nothing in the published crates or the npm package changes.
 
 - Add qualified, allowlisted SNMP writes for system contact and location with
   a pre-write read, a single no-retry `SET`, and read-back verification.
