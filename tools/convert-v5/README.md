@@ -392,7 +392,11 @@ editor has a template, its data, both read from the `EditorView`.
   thermal output draws no marks (S5); only SVG export ever drew them.
 - O6: no `printer`, as the file holds no printer model or density, so
   neither is guessed; the catalogue check of E1-08
-  (`unknown_catalogue_ids`) has nothing to report on any output.
+  (`unknown_catalogue_ids`) has nothing to report on any output. v5 has no
+  density field at all, neither in the file (the v5 schema's root is closed)
+  nor in the editor state, so no v5 density can reach `printer.density`,
+  whose maximum is 8 since S11, and a density another program left in the
+  editor state is ignored with the state's other unknown fields.
 
 The profile's name is `Thermal <width> × <height> mm, <dpi> dpi`, for
 example `Thermal 50 × 30 mm, 203 dpi`, English copy (D7) and the only text
@@ -430,10 +434,11 @@ again, as `restoreTemplate` does.
 A file without a template has no `data`. A template value v6 cannot hold
 refuses the file, with indices and lengths in the message and never the
 value: more than 512 fields, a key or derived name that is empty or longer
-than 128 characters, an empty expression or one longer than 4,096, a derived name used twice, a quantity field that names
-no field and no derived column (another program changed the fields), or a
-record value longer than 65,536 characters. None of these can be cut or
-dropped without changing the data the label prints.
+than 1,024 characters, an empty expression or one longer than 4,096, a
+derived name used twice, a quantity field that names no field and no
+derived column (another program changed the fields), or a record value
+longer than 65,536 characters. None of these can be cut or dropped without
+changing the data the label prints.
 
 Derived expressions, like texts and barcode and QR data, are checked by
 `model::validate` at the end (rule 8 of `studio-v6.md`: both template

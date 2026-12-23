@@ -30,7 +30,9 @@
 //! - O5: registration marks shown become `marks.registration: generic`. A
 //!   thermal output draws no marks (S5), as v5 printing never drew them; only
 //!   SVG export did (`formats/svg-export.ts:29`).
-//! - O6: no `printer`: the file holds no printer model or density.
+//! - O6: no `printer`: the file holds no printer model or density. v5 has no
+//!   density field, in the file or in the editor state, so none can exceed
+//!   the 8 that `printer.density` allows (S11).
 //!
 //! The name is `Thermal <width> × <height> mm, <dpi> dpi`, the page's width
 //! and height in millimetres as JavaScript's `String(number)` writes them
@@ -63,12 +65,12 @@
 //!
 //! A file without a template has no `data`. A template value v6 cannot hold
 //! refuses the file ([`Refusal::NotRepresentable`]): more than 512 fields, a
-//! key or derived name that is empty or longer than 128 characters, an empty
-//! expression or one longer than 4,096, a derived
-//! name used twice, a quantity field that names no field and no derived
-//! column, or a record value longer than 65,536 characters. Cutting or
-//! dropping any of them would change the data the label prints. The messages
-//! give indices and lengths, never the values.
+//! key or derived name that is empty or longer than 1,024 characters, an
+//! empty expression or one longer than 4,096, a derived name used twice, a
+//! quantity field that names no field and no derived column, or a record
+//! value longer than 65,536 characters. Cutting or dropping any of them would
+//! change the data the label prints. The messages give indices and lengths,
+//! never the values.
 //!
 //! Whether a derived expression parses (rule 8 of `studio-v6.md`) is not
 //! checked yet, as E1-14 does not check barcode and QR data: an expression
@@ -97,7 +99,7 @@ const MAX_UM: i64 = 100_000_000;
 const MAX_FIELDS: usize = 512;
 
 /// The longest field key, derived name or quantity field, in characters.
-const NAME_CHARACTERS: usize = 128;
+const NAME_CHARACTERS: usize = 1024;
 
 /// The longest field label, in characters.
 const LABEL_CHARACTERS: usize = 256;
