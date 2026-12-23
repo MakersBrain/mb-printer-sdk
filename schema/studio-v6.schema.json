@@ -797,7 +797,7 @@
           "properties": {
             "space": { "enum": ["mono", "grey", "srgb", "cmyk"] },
             "icc": { "type": "string", "maxLength": 128, "description": "Name of a bundled output profile, for example FOGRA39." },
-            "spots": { "enum": ["separate", "process", "omit"], "default": "process", "description": "separate: keep spot channels (PDF separations, cutter layers). process: print each ink spot with its fallback colour, the swatch's cmyk on a cmyk output and its color otherwise, and leave out the spots of the special roles cut, white, varnish, foil, score, perforation and engrave. omit: leave them out." }
+            "spots": { "enum": ["separate", "process", "omit"], "default": "process", "description": "separate: keep spot channels (PDF separations, cutter layers). process: print each ink spot with its fallback colour, the swatch's cmyk on a cmyk output when it has one, and its color otherwise, and leave out the spots of the special roles cut, white, varnish, foil, score, perforation and engrave. omit: leave them out." }
           }
         },
         "dpi": { "type": "integer", "minimum": 72, "maximum": 2400 },
@@ -851,7 +851,7 @@
           "description": "A printer model, never a device.",
           "properties": {
             "model": { "type": "string", "minLength": 1, "maxLength": 64 },
-            "density": { "type": "integer", "minimum": 1, "maximum": 8, "description": "1 to 8, which mb-printer-core maps onto each model's own scale." }
+            "density": { "type": "integer", "minimum": 1, "maximum": 8, "description": "1 to 8. mb-printer-core maps it onto each protocol's own density or heat setting; P12 and Brother printers ignore it." }
           }
         }
       },

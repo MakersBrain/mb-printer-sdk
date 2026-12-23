@@ -2527,7 +2527,7 @@ pub struct OutputProfileColour {
     )]
     pub icc: ::std::option::Option<OutputProfileColourIcc>,
     pub space: OutputProfileColourSpace,
-    ///separate: keep spot channels (PDF separations, cutter layers). process: print each ink spot with its fallback colour, the swatch's cmyk on a cmyk output and its color otherwise, and leave out the spots of the special roles cut, white, varnish, foil, score, perforation and engrave. omit: leave them out.
+    ///separate: keep spot channels (PDF separations, cutter layers). process: print each ink spot with its fallback colour, the swatch's cmyk on a cmyk output when it has one, and its color otherwise, and leave out the spots of the special roles cut, white, varnish, foil, score, perforation and engrave. omit: leave them out.
     #[serde(default = "defaults::output_profile_colour_spots")]
     pub spots: OutputProfileColourSpots,
 }
@@ -2654,7 +2654,7 @@ impl ::std::str::FromStr for OutputProfileColourSpace {
         }
     }
 }
-///separate: keep spot channels (PDF separations, cutter layers). process: print each ink spot with its fallback colour, the swatch's cmyk on a cmyk output and its color otherwise, and leave out the spots of the special roles cut, white, varnish, foil, score, perforation and engrave. omit: leave them out.
+///separate: keep spot channels (PDF separations, cutter layers). process: print each ink spot with its fallback colour, the swatch's cmyk on a cmyk output when it has one, and its color otherwise, and leave out the spots of the special roles cut, white, varnish, foil, score, perforation and engrave. omit: leave them out.
 #[derive(
     ::serde::Deserialize,
     ::serde::Serialize,
@@ -3133,7 +3133,7 @@ impl<'de> ::serde::Deserialize<'de> for OutputProfileName {
 )]
 #[serde(deny_unknown_fields)]
 pub struct OutputProfilePrinter {
-    ///1 to 8, which mb-printer-core maps onto each model's own scale.
+    ///1 to 8. mb-printer-core maps it onto each protocol's own density or heat setting; P12 and Brother printers ignore it.
     #[serde(
         default,
         deserialize_with = "::json_serde::deserialize_some",

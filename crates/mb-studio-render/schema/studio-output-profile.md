@@ -65,7 +65,7 @@ The functions cited are `capabilities::by_id`
 | `colour`, `raster`, `marks`, `media`, `media.continuous` | closed objects; `colour` is required | | |
 | `colour.space` | `mono`, `grey`, `srgb` or `cmyk`; `mono` for `thermal` | | |
 | `colour.icc` | a string of at most 128 characters, on any colour space (S12 of the stories' Appendix C.4: grey profiles and RGB output intents exist) | | nothing yet: there is no bundled profile list; CMYK and output intents are epic E9, which decides what the name may be |
-| `colour.spots` | `separate`, `process` (the default) or `omit`. `process` prints each ink spot with its fallback colour, the swatch's `cmyk` on a `cmyk` output and its `color` otherwise, and leaves out the spots of the special roles `cut`, `white`, `varnish`, `foil`, `score`, `perforation` and `engrave` (S9 of the stories' Appendix C.3) | | nothing beyond the schema |
+| `colour.spots` | `separate`, `process` (the default) or `omit`. `process` prints each ink spot with its fallback colour, the swatch's `cmyk` on a `cmyk` output when it has one, and its `color` otherwise, and leaves out the spots of the special roles `cut`, `white`, `varnish`, `foil`, `score`, `perforation` and `engrave` (S9 of the stories' Appendix C.3) | | nothing beyond the schema |
 | `dpi` | an integer from 72 to 2,400; required for `thermal` and `image` | | with a model, it should be the model's `dpi` in `printers.json`, but little checks this today. mb-printer-core has no check of the DPI against the model: it refuses only a DPI of 0 when it exports (`ExportError::InvalidDpi`, `export.rs:154-155`). The editor refuses a DPI that differs from the printer's (`current-label.ts:20-21`) only on a `web-*` route, for a label that is not continuous, and when the printer states `printableWidthDots`: `current-label.ts:17` hands every other job to its route unchecked |
 | `raster.dither` | `auto`, `threshold`, `bayer`, `floyd-steinberg` or `atkinson`; default `auto` | | nothing beyond the schema: the job maps it to `raster::Dither` for `mono` outputs; other spaces ignore it, and an image's `rasterHint` overrides it |
 | `raster.threshold` | an integer from 0 to 255; default 128 | | as `raster.dither` |
@@ -87,7 +87,7 @@ The functions cited are `capabilities::by_id`
 | `media.continuous.batchLength` | `per-record` or `uniform-longest`, default `per-record` | | |
 | `printer` | closed: only `model` and `density`, "a printer model, never a device" | | |
 | `printer.model` | a string of 1 to 64 characters | rule 10: not checked here | an id that `capabilities::by_id` finds. See "Allowed values" |
-| `printer.density` | an integer from 1 to 8 (S11 of the stories' Appendix C.4; it was 1 to 15, which let 9 to 15 pass the schema and fail the job) | | `protocol::plan` accepts the same 1 to 8 (`protocol.rs:280-281`, `PlanError::Range("density")`) and maps them onto each model's own scale. The editor sets no density today, and the SDK's default is 6 (`protocol.rs:135`) |
+| `printer.density` | an integer from 1 to 8 (S11 of the stories' Appendix C.4; it was 1 to 15, which let 9 to 15 pass the schema and fail the job) | | `protocol::plan` accepts the same 1 to 8 (`protocol.rs:280-281`, `PlanError::Range("density")`) and maps them onto each protocol's own density or heat setting; P12 and Brother printers ignore it. The editor sets no density today, and the SDK's default is 6 (`protocol.rs:135`) |
 
 ## Allowed values of the printer fields
 
