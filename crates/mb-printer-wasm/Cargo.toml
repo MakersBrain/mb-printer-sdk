@@ -28,7 +28,7 @@ serde.workspace = true
 # rasters of fixtures/protocol/page-plans.json as base64. Both crates are
 # already in the workspace, through mb-printer-core.
 [dev-dependencies]
-base64 = "0.22"
+base64.workspace = true
 sha2.workspace = true
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "=0.2.127"

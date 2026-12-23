@@ -4703,6 +4703,131 @@
       }
     },
     {
+      "name": "streaming thermal-plan/tape-12mm p12",
+      "call": "single",
+      "documents": [
+        "thermal-plan/tape-12mm"
+      ],
+      "model": "p12",
+      "options": "{\"copies\":1,\"streaming\":true,\"lzo\":false}",
+      "head": {
+        "widthBytes": 12,
+        "height": 320,
+        "sha256": "8e207a9b3f27f9464cfd73ac362a15c7cd38cc426a3c567bfc84e2d99f528686"
+      },
+      "plan": {
+        "length": 11323,
+        "sha256": "11bf630111145811723a86edc39a6792330992d0342ae6d8f90fe36f4655a76c"
+      }
+    },
+    {
+      "name": "streaming thermal-plan/tape-12mm m02-pro",
+      "call": "single",
+      "documents": [
+        "thermal-plan/tape-12mm"
+      ],
+      "model": "m02-pro",
+      "options": "{\"copies\":1,\"streaming\":true,\"lzo\":false}",
+      "head": {
+        "widthBytes": 78,
+        "height": 96,
+        "sha256": "7a9d5454444d96e1e5d74ead674439a9b5538f498b77f5fcf7f3ca09eb8bc588"
+      },
+      "plan": {
+        "length": 18360,
+        "sha256": "cda72ed31bffc19f4a55308534d7ce0623ce09259a72e51469df644f0ec6b689"
+      }
+    },
+    {
+      "name": "streaming thermal-plan/tape-12mm m03",
+      "call": "single",
+      "documents": [
+        "thermal-plan/tape-12mm"
+      ],
+      "model": "m03",
+      "options": "{\"copies\":1,\"streaming\":true,\"lzo\":false}",
+      "head": {
+        "widthBytes": 54,
+        "height": 96,
+        "sha256": "3a73da8896e33fe26fcc0fce881eb0fe071d8f0c01dcbb86557d957366596105"
+      },
+      "plan": {
+        "length": 13756,
+        "sha256": "cdfe963c1e1b3c295c0fc668e8f892bae98b882cc6c5af9732760f3d5222308d"
+      }
+    },
+    {
+      "name": "streaming thermal-plan/tape-12mm m04s-53",
+      "call": "single",
+      "documents": [
+        "thermal-plan/tape-12mm"
+      ],
+      "model": "m04s-53",
+      "options": "{\"copies\":1,\"streaming\":true,\"lzo\":false}",
+      "head": {
+        "widthBytes": 75,
+        "height": 96,
+        "sha256": "dc0a804c24369ad5d73d4d84d260cb1bcff67a6948df3038def658b8a7a0d850"
+      },
+      "plan": {
+        "length": 18055,
+        "sha256": "71f083e2bfc708a3ad402acaf45cbe30dd3a1007f062302a379d5eb60ef53662"
+      }
+    },
+    {
+      "name": "streaming thermal-plan/tape-12mm m110",
+      "call": "single",
+      "documents": [
+        "thermal-plan/tape-12mm"
+      ],
+      "model": "m110",
+      "options": "{\"copies\":1,\"streaming\":true,\"lzo\":false}",
+      "head": {
+        "widthBytes": 48,
+        "height": 96,
+        "sha256": "89353dcd7f5adf6a9f3f5f1eeb26e64edc4f8ce319d50b47e483b1d3616ee36a"
+      },
+      "plan": {
+        "length": 12615,
+        "sha256": "b2f9b8bcce409f27dfee2edeca5c640e50083367f9633f236bb4ee5690f9b2d3"
+      }
+    },
+    {
+      "name": "streaming thermal-plan/tape-12mm pm241",
+      "call": "single",
+      "documents": [
+        "thermal-plan/tape-12mm"
+      ],
+      "model": "pm241",
+      "options": "{\"copies\":1,\"streaming\":true,\"lzo\":false}",
+      "head": {
+        "widthBytes": 102,
+        "height": 96,
+        "sha256": "f421ab0a9a6d9edfdfe7702311788ba49a64f567ee1ca6ca3d67ed7a0b8be3ea"
+      },
+      "plan": {
+        "length": 39985,
+        "sha256": "0eeabf29d14ca1d1048b1893da2115fb96a44e66f9df5673788820fc8b458b4a"
+      }
+    },
+    {
+      "name": "lzo thermal-plan/tape-12mm m110",
+      "call": "single",
+      "documents": [
+        "thermal-plan/tape-12mm"
+      ],
+      "model": "m110",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":true}",
+      "head": {
+        "widthBytes": 48,
+        "height": 96,
+        "sha256": "89353dcd7f5adf6a9f3f5f1eeb26e64edc4f8ce319d50b47e483b1d3616ee36a"
+      },
+      "plan": {
+        "error": "protocol does not support this operation: LZO compression is not qualified for bundled printers"
+      }
+    },
+    {
       "name": "streaming v5/example-label ql-1100",
       "call": "single",
       "documents": [
@@ -6551,6 +6676,94 @@
       ],
       "plan": {
         "error": "batch documents must use the same roll width, DPI, and media mode"
+      }
+    },
+    {
+      "name": "batch-copies-2 thermal-plan/dk-near-62x29+derived/dk-near-62x29-100mm ql-1100",
+      "call": "batch",
+      "documents": [
+        "thermal-plan/dk-near-62x29",
+        "derived/dk-near-62x29-100mm"
+      ],
+      "model": "ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false}",
+      "heads": [
+        {
+          "widthBytes": 162,
+          "height": 271,
+          "sha256": "614d2f21a051865819bd0919cdd7318a22e9722c8e024f5bc8ccc3566e2dad99"
+        },
+        {
+          "widthBytes": 162,
+          "height": 1109,
+          "sha256": "05e54740e9094ae4872e6f7567135d636e102aa519f9d4fbf62f8d5ec7e59c9e"
+        }
+      ],
+      "plan": {
+        "length": 125828,
+        "sha256": "62d4130185b112685ac7a85566dacf92fbed2063f03f0b45f20f30f356bd9296"
+      }
+    },
+    {
+      "name": "defaults derived/dk-near-62x29-203dpi ql-1100",
+      "call": "single",
+      "documents": [
+        "derived/dk-near-62x29-203dpi"
+      ],
+      "model": "ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "head": {
+        "widthBytes": 162,
+        "height": 271,
+        "sha256": "2d0ebf09367f97256877c578e9d3aa5d536d8da6e673e44bc11e709670182a43"
+      },
+      "plan": {
+        "length": 21673,
+        "sha256": "7022568c8126546376ee552b408da0c9915ebcbce7f85cfe0a5b6089e7524fd4"
+      }
+    },
+    {
+      "name": "batch-copies-2 thermal-plan/dk-near-62x29+derived/dk-near-62x29-100mm ql-1110nwb",
+      "call": "batch",
+      "documents": [
+        "thermal-plan/dk-near-62x29",
+        "derived/dk-near-62x29-100mm"
+      ],
+      "model": "ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false}",
+      "heads": [
+        {
+          "widthBytes": 162,
+          "height": 271,
+          "sha256": "614d2f21a051865819bd0919cdd7318a22e9722c8e024f5bc8ccc3566e2dad99"
+        },
+        {
+          "widthBytes": 162,
+          "height": 1109,
+          "sha256": "05e54740e9094ae4872e6f7567135d636e102aa519f9d4fbf62f8d5ec7e59c9e"
+        }
+      ],
+      "plan": {
+        "length": 125828,
+        "sha256": "62d4130185b112685ac7a85566dacf92fbed2063f03f0b45f20f30f356bd9296"
+      }
+    },
+    {
+      "name": "defaults derived/dk-near-62x29-203dpi ql-1110nwb",
+      "call": "single",
+      "documents": [
+        "derived/dk-near-62x29-203dpi"
+      ],
+      "model": "ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "head": {
+        "widthBytes": 162,
+        "height": 271,
+        "sha256": "2d0ebf09367f97256877c578e9d3aa5d536d8da6e673e44bc11e709670182a43"
+      },
+      "plan": {
+        "length": 21673,
+        "sha256": "7022568c8126546376ee552b408da0c9915ebcbce7f85cfe0a5b6089e7524fd4"
       }
     },
     {

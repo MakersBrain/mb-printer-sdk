@@ -22,19 +22,24 @@
 //! and the two labels of `fixtures/thermal-plan`: `tape-12mm.json`, which
 //! fits the P12's 12 mm tape as none of the others does, and
 //! `dk-near-62x29.json`, 61.5 x 29.5 mm, which the single-label call plans
-//! as a 62 x 29 mm DK label and the batch call as 62 x 30 mm. Five
-//! `derived/` documents, corpus files with one media value changed in the
-//! test, cover the per-document checks of the batch call and of the Brother
-//! media fit (see `derived`).
+//! as a 62 x 29 mm DK label and the batch call as 62 x 30 mm. Seven
+//! `derived/` documents, each one of those with one media value changed by
+//! the test and written to `fixtures/thermal-plan/derived/`, cover the
+//! per-document checks of the batch call and of the Brother media fit (see
+//! `derived`).
 //!
 //! `fixtures/protocol/page-plans.json`, mirrored in
-//! `crates/mb-printer-core/fixtures/protocol/`, holds nine of the cases, one
-//! for each protocol and the Brother continuous roll, with the page raster
-//! itself: the dithered page before any printer fitting, packed eight dots to
-//! a byte, most significant bit first, as base64. The printer side keeps it
-//! to check page to plan after the split, without the renderer.
+//! `crates/mb-printer-core/fixtures/protocol/`, holds twelve of the cases
+//! (see `PAGE_CASES`) with each document's page raster itself: the dithered
+//! page before any printer fitting, packed eight dots to a byte, most
+//! significant bit first, as base64, with its dpi and its document's media.
+//! The printer side keeps it to check page to plan after the split, without
+//! the renderer.
 //!
-//! Run with `UPDATE_THERMAL_PLANS=1` to rewrite both files after a change
+//! `wasm-node-equivalence.cjs` replays every record in the Node WebAssembly
+//! build and compares the plan hash or the error text.
+//!
+//! Run with `UPDATE_THERMAL_PLANS=1` to rewrite the files after a change
 //! that is meant to change what prints; without it the test compares and
 //! names every case that differs.
 use base64::Engine as _;
@@ -49,6 +54,7 @@ use std::{
 };
 
 const UPDATE: &str = "UPDATE_THERMAL_PLANS";
+const DERIVED: &str = "fixtures/thermal-plan/derived";
 
 /// One model for each protocol of `crates/mb-printer-core/data/printers.json`,
 /// with the 300 dpi M02 Pro and both Brother models.
@@ -66,9 +72,12 @@ const MODELS: [&str; 9] = [
 const BROTHER: [&str; 2] = ["ql-1100", "ql-1110nwb"];
 const CUT_MODES: [&str; 3] = ["after-each", "after-job", "none"];
 
-/// The cases `page-plans.json` keeps: one for each protocol, the Brother
-/// die-cut label and the Brother continuous roll.
-const PAGE_CASES: [&str; 9] = [
+/// The cases `page-plans.json` keeps: one for each of the 8 protocols, a
+/// second Brother die-cut label (resampled to the DK printable strip and
+/// planned with the 62 x 29 mm inference), the Brother continuous roll, and
+/// the two mixed batches that plan: die-cut labels of two heights and
+/// continuous labels of two lengths.
+const PAGE_CASES: [&str; 12] = [
     "defaults thermal-plan/tape-12mm p12",
     "defaults v5/sdk-v5-text m02-pro",
     "defaults v5/product-label m03",
@@ -77,7 +86,10 @@ const PAGE_CASES: [&str; 9] = [
     "defaults v5/media-rectangle pm241",
     "defaults v5/example-label d-series",
     "defaults v5/template ql-1110nwb",
+    "defaults thermal-plan/dk-near-62x29 ql-1110nwb",
     "after-each-chained v5/media-continuous-fixed ql-1100",
+    "batch-copies-2 thermal-plan/dk-near-62x29+derived/dk-near-62x29-100mm ql-1110nwb",
+    "batch-copies-2-after-each v5/media-continuous-fixed+derived/media-continuous-fixed-60mm ql-1100",
 ];
 
 fn workspace() -> PathBuf {
@@ -138,13 +150,17 @@ fn sources() -> Vec<Source> {
     sources
 }
 
-/// Corpus documents with one media value changed, for the per-document
-/// checks of the batch call and the Brother media fit, which a page-based
-/// plan with one media for the whole job must keep: a second DPI and a
-/// die-cut copy of a continuous label beside the same width (the batch
-/// refuses both), a longer continuous label of the same roll width (a batch
-/// of mixed lengths), a continuous width no DK roll has (no media fit), and
-/// a label wider than the Brother head.
+/// Documents with one media value changed, for the per-document checks of
+/// the batch call and the Brother media fit, which a page-based plan with one
+/// media for the whole job must keep: a second DPI and a die-cut copy of a
+/// continuous label beside the same width (the batch refuses both), a longer
+/// continuous label of the same roll width (a batch of mixed lengths), a
+/// continuous width no DK roll has (no media fit), a label wider than the
+/// Brother head, a 100 mm high copy of the near-62 x 29 label (a die-cut
+/// batch of two heights, each matched to its own DK label) and a 203 dpi copy
+/// of it (the DK fit scales up). The test writes each to
+/// `fixtures/thermal-plan/derived/<name>.json`, so that the Node check reads
+/// the same documents.
 fn derived(sources: &[Source]) -> Vec<Source> {
     let base = |id: &str| -> Value {
         let source = sources.iter().find(|source| source.id == id).unwrap();
@@ -155,7 +171,7 @@ fn derived(sources: &[Source]) -> Vec<Source> {
         edit(&mut document["media"]);
         Source {
             id: format!("derived/{name}"),
-            text: serde_json::to_string(&document).unwrap(),
+            text: pretty(&document),
         }
     };
     vec![
@@ -190,6 +206,21 @@ fn derived(sources: &[Source]) -> Vec<Source> {
             media["printableBounds"]["width"] = 120_000.into();
             media["dpi"] = 300.into();
         }),
+        derive(
+            "dk-near-62x29-100mm",
+            "thermal-plan/dk-near-62x29",
+            &|media| {
+                media["height"] = 100_000.into();
+                media["printableBounds"]["height"] = 100_000.into();
+            },
+        ),
+        derive(
+            "dk-near-62x29-203dpi",
+            "thermal-plan/dk-near-62x29",
+            &|media| {
+                media["dpi"] = 203.into();
+            },
+        ),
     ]
 }
 
@@ -254,7 +285,9 @@ fn case(
 
 fn cases(sources: &[Source]) -> Vec<Case> {
     let mut cases = Vec::new();
-    // What the editor sends by default: one copy, the printer's density.
+    // What the editor sends by default on the Bluetooth route: one copy, the
+    // printer's density, and no streaming, which the editor turns on for
+    // every other transport (`streaming = kind !== 'bluetooth'`).
     for source in sources
         .iter()
         .filter(|source| !source.id.starts_with("derived/"))
@@ -287,6 +320,28 @@ fn cases(sources: &[Source]) -> Vec<Case> {
             ));
         }
     }
+    // Streaming, as the editor sends it on USB, serial and the network: it
+    // drops the per-chunk delay, which is 0 on Brother anyway, so the
+    // other protocols show it. One LZO record, refused today, on the M110.
+    for model in MODELS
+        .into_iter()
+        .filter(|model| *model != "d-series" && !BROTHER.contains(model))
+    {
+        cases.push(case(
+            "streaming",
+            &["thermal-plan/tape-12mm"],
+            model,
+            false,
+            options(1, None, true, false, None),
+        ));
+    }
+    cases.push(case(
+        "lzo",
+        &["thermal-plan/tape-12mm"],
+        "m110",
+        false,
+        options(1, None, false, true, None),
+    ));
     // The transport switches on Brother.
     for document in [
         "v5/example-label",
@@ -422,9 +477,26 @@ fn cases(sources: &[Source]) -> Vec<Case> {
             options(2, None, false, false, None),
         ));
     }
-    // The per-document Brother media fit: continuous labels of mixed lengths
-    // on one roll, a continuous width no DK roll has, a die-cut label no DK
-    // label matches, and a label wider than the head.
+    // The per-document Brother media fit: die-cut labels of two heights,
+    // continuous labels of mixed lengths on one roll, a continuous width no
+    // DK roll has, a die-cut label no DK label matches, a label the DK fit
+    // scales up, and a label wider than the head.
+    for model in BROTHER {
+        cases.push(case(
+            "batch-copies-2",
+            &["thermal-plan/dk-near-62x29", "derived/dk-near-62x29-100mm"],
+            model,
+            true,
+            options(2, None, false, false, None),
+        ));
+        cases.push(case(
+            "defaults",
+            &["derived/dk-near-62x29-203dpi"],
+            model,
+            false,
+            editor_defaults(),
+        ));
+    }
     for documents in [
         &[
             "v5/media-continuous-fixed",
@@ -571,33 +643,43 @@ struct Record {
     plan: Outcome<PlanText>,
 }
 
+/// The document's media, in micrometres, as the printer side's `MediaSpec`
+/// will carry it.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Media {
     width_um: i64,
     height_um: i64,
-    dpi: u16,
     continuous: bool,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Page {
+struct Raster {
     width: u32,
     height: u32,
     sha256: String,
     packed_msb_base64: String,
 }
 
+/// One document's page: the dithered render before any printer fitting, its
+/// dpi and media, and the head raster the exports fit it to.
+#[derive(Serialize)]
+struct Page {
+    document: String,
+    dpi: u16,
+    media: Media,
+    raster: Raster,
+    head: Outcome<Head>,
+}
+
 #[derive(Serialize)]
 struct PageRecord {
     name: String,
-    document: String,
+    call: &'static str,
     model: &'static str,
     options: String,
-    media: Media,
-    page: Page,
-    head: Outcome<Head>,
+    pages: Vec<Page>,
     plan: Outcome<PlanText>,
 }
 
@@ -701,37 +783,52 @@ impl<'a> Run<'a> {
     }
 }
 
-/// The page-to-plan record of a single-document case: the page raster before
-/// any printer fitting, the media the printer side needs, and the record's
-/// head and plan.
+/// The page-to-plan record of a case: for each document the page raster
+/// before any printer fitting, its dpi and media, and its head raster, then
+/// the record's plan.
 fn page_record(run: &Run, case: &Case, record: &Record) -> PageRecord {
-    assert!(!case.batch, "{}: page records are single labels", case.name);
-    let document = Document::from_json(run.text(&case.documents[0])).unwrap();
-    let page = render::render_with_limits(
-        &document,
-        render::options_for_document(&document),
-        &limits(),
-    )
-    .unwrap_or_else(|error| panic!("{}: {error}", case.name));
-    let packed = page.pack_msb().unwrap();
+    let heads: Vec<Outcome<Head>> = match (&record.head, &record.heads) {
+        (Some(head), None) => vec![head.clone()],
+        (None, Some(heads)) => heads.clone(),
+        _ => unreachable!("a record has a head or heads"),
+    };
+    let pages = case
+        .documents
+        .iter()
+        .zip(heads)
+        .map(|(id, head)| {
+            let document = Document::from_json(run.text(id)).unwrap();
+            let page = render::render_with_limits(
+                &document,
+                render::options_for_document(&document),
+                &limits(),
+            )
+            .unwrap_or_else(|error| panic!("{}: {error}", case.name));
+            let packed = page.pack_msb().unwrap();
+            Page {
+                document: id.clone(),
+                dpi: document.media.dpi,
+                media: Media {
+                    width_um: document.media.width,
+                    height_um: document.media.height,
+                    continuous: document.media.continuous,
+                },
+                raster: Raster {
+                    width: page.width,
+                    height: page.height,
+                    sha256: sha256(&packed),
+                    packed_msb_base64: base64::engine::general_purpose::STANDARD.encode(&packed),
+                },
+                head,
+            }
+        })
+        .collect();
     PageRecord {
         name: case.name.clone(),
-        document: case.documents[0].clone(),
+        call: record.call,
         model: case.model,
         options: case.options.clone(),
-        media: Media {
-            width_um: document.media.width,
-            height_um: document.media.height,
-            dpi: document.media.dpi,
-            continuous: document.media.continuous,
-        },
-        page: Page {
-            width: page.width,
-            height: page.height,
-            sha256: sha256(&packed),
-            packed_msb_base64: base64::engine::general_purpose::STANDARD.encode(&packed),
-        },
-        head: record.head.clone().expect("a single label has one head"),
+        pages,
         plan: record.plan.clone(),
     }
 }
@@ -740,9 +837,19 @@ fn pretty(value: &impl Serialize) -> String {
     serde_json::to_string_pretty(value).unwrap() + "\n"
 }
 
+/// A document's media as the coverage checks read it.
+#[derive(Clone, Copy)]
+struct MediaFacts {
+    height_um: i64,
+    continuous: bool,
+}
+
 struct Recorded {
     records: Vec<Record>,
     pages: Vec<PageRecord>,
+    /// The derived documents, by file name, and their text.
+    derived: Vec<(String, String)>,
+    media: BTreeMap<String, MediaFacts>,
 }
 
 fn record_all() -> Recorded {
@@ -760,7 +867,30 @@ fn record_all() -> Recorded {
             page_record(&run, &cases[index], &records[index])
         })
         .collect();
-    Recorded { records, pages }
+    let derived = sources
+        .iter()
+        .filter_map(|source| {
+            let name = source.id.strip_prefix("derived/")?;
+            Some((format!("{name}.json"), source.text.clone()))
+        })
+        .collect();
+    let media = sources
+        .iter()
+        .map(|source| {
+            let document = Document::from_json(&source.text).unwrap();
+            let facts = MediaFacts {
+                height_um: document.media.height,
+                continuous: document.media.continuous,
+            };
+            (source.id.clone(), facts)
+        })
+        .collect();
+    Recorded {
+        records,
+        pages,
+        derived,
+        media,
+    }
 }
 
 #[derive(Serialize)]
@@ -786,7 +916,7 @@ fn records_file(records: &[Record]) -> String {
 fn pages_file(pages: &[PageRecord]) -> String {
     pretty(&File {
         spdx_license: "AGPL-3.0-or-later",
-        description: "Page raster to head raster to protocol plan, one case for each protocol and the Brother continuous roll (story E2-02). A page is the dithered render before any printer fitting, packed eight dots to a byte, most significant bit first. Written by crates/mb-printer-wasm/tests/thermal_plan_records.rs, with fixtures/thermal-plan/records.json; run it with UPDATE_THERMAL_PLANS=1 to rewrite.",
+        description: "Page raster to head raster to protocol plan: one case for each protocol, a second Brother die-cut label, the Brother continuous roll and two mixed Brother batches (story E2-02). A page is the dithered render before any printer fitting, packed eight dots to a byte, most significant bit first, with its dpi and its document's media in micrometres. Written by crates/mb-printer-wasm/tests/thermal_plan_records.rs, with fixtures/thermal-plan/records.json; run it with UPDATE_THERMAL_PLANS=1 to rewrite.",
         records: None,
         cases: Some(pages),
     })
@@ -844,7 +974,7 @@ fn plan_records_match_what_the_editor_prints_today() {
         .map(|record| serde_json::to_value(record).unwrap())
         .collect();
     let pages = pages_file(&recorded.pages);
-    check_coverage(&records, &pages);
+    check_coverage(&records, &recorded.media, &pages);
     let files = [
         (
             "fixtures/thermal-plan/records.json",
@@ -858,17 +988,57 @@ fn plan_records_match_what_the_editor_prints_today() {
             pages,
         ),
     ];
+    let derived_folder = workspace().join(DERIVED);
     if std::env::var_os(UPDATE).is_some() {
         for (file, _, text) in &files {
             let path = workspace().join(file);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, text).unwrap();
         }
+        if derived_folder.is_dir() {
+            fs::remove_dir_all(&derived_folder).unwrap();
+        }
+        fs::create_dir_all(&derived_folder).unwrap();
+        for (name, text) in &recorded.derived {
+            fs::write(derived_folder.join(name), text).unwrap();
+        }
         return;
     }
     let mut problems = Vec::new();
     for (file, key, text) in &files {
         compare(file, key, text, &mut problems);
+    }
+    // The derived documents, which the Node check reads, must be the ones
+    // the records were made from.
+    let mut written: Vec<String> = fs::read_dir(&derived_folder)
+        .map(|entries| {
+            entries
+                .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+                .collect()
+        })
+        .unwrap_or_default();
+    written.sort();
+    let mut expected: Vec<String> = recorded
+        .derived
+        .iter()
+        .map(|(name, _)| name.clone())
+        .collect();
+    expected.sort();
+    if written != expected {
+        problems.push(format!(
+            "{DERIVED} holds {written:?}, the test derives {expected:?}"
+        ));
+    }
+    for (name, text) in &recorded.derived {
+        if fs::read_to_string(derived_folder.join(name))
+            .ok()
+            .as_deref()
+            != Some(text.as_str())
+        {
+            problems.push(format!(
+                "{DERIVED}/{name} differs from the derived document"
+            ));
+        }
     }
     assert!(
         problems.is_empty(),
@@ -879,8 +1049,24 @@ fn plan_records_match_what_the_editor_prints_today() {
 
 /// The coverage story E2-02 asks for, checked on every run and before a
 /// rewrite, so that a rewrite cannot drop it unnoticed.
-fn check_coverage(records: &[Value], pages: &str) {
+fn check_coverage(records: &[Value], media: &BTreeMap<String, MediaFacts>, pages: &str) {
     assert!(records.len() >= 250, "{} records", records.len());
+    let mut names: Vec<&str> = records
+        .iter()
+        .map(|record| record["name"].as_str().unwrap())
+        .collect();
+    names.sort_unstable();
+    let count = names.len();
+    names.dedup();
+    assert_eq!(names.len(), count, "record names repeat");
+    let facts = |record: &Value| -> Vec<MediaFacts> {
+        record["documents"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|id| media[id.as_str().unwrap()])
+            .collect()
+    };
     let planned = |record: &&Value| record["plan"].get("sha256").is_some();
     let mut protocols: Vec<String> = records
         .iter()
@@ -930,20 +1116,39 @@ fn check_coverage(records: &[Value], pages: &str) {
             );
         }
     }
+    // Both batch kinds plan, each also with documents of two heights.
     for continuous in [false, true] {
+        let kind = if continuous { "continuous" } else { "die-cut" };
+        let batches: Vec<Vec<MediaFacts>> = records
+            .iter()
+            .filter(|record| record["call"] == "batch")
+            .filter(planned)
+            .map(facts)
+            .filter(|documents| documents.iter().all(|media| media.continuous == continuous))
+            .collect();
+        assert!(!batches.is_empty(), "no batch plan on {kind} media");
         assert!(
-            records
+            batches.iter().any(|documents| documents
                 .iter()
-                .filter(|record| record["call"] == "batch")
-                .filter(|record| {
-                    let first = record["documents"][0].as_str().unwrap();
-                    first.contains("continuous") == continuous
-                })
-                .any(|record| planned(&record)),
-            "no batch plan on {} media",
-            if continuous { "continuous" } else { "die-cut" }
+                .any(|media| media.height_um != documents[0].height_um)),
+            "no {kind} batch of two heights plans"
         );
     }
+    // The batch refuses documents of two roll widths, DPIs or media modes.
+    assert!(records.iter().any(|record| record["plan"]["error"]
+        == "batch documents must use the same roll width, DPI, and media mode"));
+    // Streaming shows on a protocol that paces its chunks.
+    assert!(
+        records
+            .iter()
+            .filter(planned)
+            .filter(|record| !BROTHER.contains(&record["model"].as_str().unwrap()))
+            .any(|record| record["options"]
+                .as_str()
+                .unwrap()
+                .contains("\"streaming\":true")),
+        "no streaming plan outside Brother"
+    );
     // MakersBrain/mb-printer-sdk#31: the small crop is refused today.
     let crop: Vec<&Value> = records
         .iter()
