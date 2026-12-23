@@ -14,6 +14,15 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
   `anchore/sbom-action/download-syft`. The registry steps run only when the
   repository variable `PUBLISH_TO_REGISTRIES` is `true`, so a tag makes the
   GitHub release only. Nothing in the published crates or the npm package changes.
+- The printer side has its own limits (story E2-06). `limits::PlanLimits`
+  holds the copies, actions and owned bytes of a plan, the page and total
+  pixels of the head fitting and the frames and bytes of a status reply,
+  with the values `ProcessingLimits` has today. `protocol::plan_with` and
+  `protocol::plan_batch_with` take it. `plan_with_limits` and
+  `plan_batch_with_limits` keep their `&ProcessingLimits` signature, now
+  through the new `ProcessingLimits::plan_limits`, until the document code
+  leaves `mb-printer-core`, which deletes the three. The WebAssembly exports
+  apply the same limits as before, and no plan, status or label changes.
 
 - Add qualified, allowlisted SNMP writes for system contact and location with
   a pre-write read, a single no-retry `SET`, and read-back verification.
@@ -333,6 +342,20 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 - Gate M110s WebBluetooth and native GATT writes on the printer's `01 <credits>`
   notifications, apply its `02 <limit-le16>` payload limit, and keep those
   control frames out of status responses.
+
+### Removed
+
+- The v3 import (story E2-03, decision D6). `mb_printer_core::importer` with
+  `import_v3` and `ImportError`, the `importV3` export of `mb-printer-wasm`
+  with the `import_v3_json` function it wrapped, the v3 fixtures
+  (`fixtures/v3` and its copy in `mb-printer-core`) and their tests are
+  gone. This breaks the Rust API and the JavaScript exports. The editor no
+  longer calls `importV3`; the one-time v5 to v6 converter replaces the v3
+  and v5 imports. `docs/engine-api.md` lists `importV3` under "Removed in
+  E2" and maps the 30 exports that remain. `mb-printer-cli` calls
+  `import_v3` until its story E2-19 lands, so it cannot pin this commit or a
+  later one before then. Nothing in the v4 or v6 label formats, the plan
+  bytes or the other exports changes.
 
 ## 0.1.0 - 2026-08-29
 
