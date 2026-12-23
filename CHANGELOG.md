@@ -5,6 +5,17 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 
 ## Unreleased
 
+- The head fitting lives in the new module `mb_printer_core::page` (story
+  E2-07). `page::fit_to_head` takes a mono page, the printer, a `MediaSpec`
+  (the media's width and height in micrometres and whether it is
+  continuous) and `PlanLimits`, and returns a `PageError`; the module reads
+  no document code. It also holds `Page`, a packed mono page with its dpi
+  and media, and `PackedMonoRaster::unpack` gives the rows back one byte a
+  pixel. `render::render_for_printer` and `render_for_printer_with_limits`
+  keep their signatures and errors, now as a render followed by
+  `fit_to_head`, until the document code leaves `mb-printer-core`. No plan,
+  head raster or error text changes.
+
 - The printer side has its own limits (story E2-06). `limits::PlanLimits`
   holds the copies, actions and owned bytes of a plan, the page and total
   pixels of the head fitting and the frames and bytes of a status reply,
