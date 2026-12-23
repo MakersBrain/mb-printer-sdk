@@ -172,6 +172,9 @@ for (const [pages, expected] of [
   [[{...goodPage, width: 1.5}], "page 0: width must be a whole number of dots"],
   [[{...goodPage, dpi: 0}], "page 0: dpi must be a whole number from 1 to 65535"],
   [[{...goodPage, media: {...goodPage.media, continuous: 1}}], "page 0: media.continuous must be a boolean"],
+  [[{...goodPage, media: {...goodPage.media, widthUm: 0}}], "page 0: media.widthUm must be a positive whole number of micrometres"],
+  [[{...goodPage, media: {...goodPage.media, heightUm: -5}}], "page 0: media.heightUm must be a positive whole number of micrometres"],
+  [[{...goodPage, media: null}], "page 0: media.widthUm must be a positive whole number of micrometres"],
   [[goodPage, null], "page 1: not an object"],
   [[goodPage, goodPage], "a job that is not a batch plans exactly one page"],
   [Array(1500).fill(goodPage), "a job that is not a batch plans exactly one page"],
@@ -179,6 +182,57 @@ for (const [pages, expected] of [
   if (planError(pages) !== expected) throw new Error(`plan page check diverged: ${planError(pages)}`);
 }
 if (planError(Array(1500).fill(goodPage), '{"batch":true}') !== "batch document count exceeds processing limit") throw new Error("plan batch count diverged");
+// Past the batch count, the pages are not read: the count error comes even
+// when they are too large together, after the options' errors.
+const largePage = {...goodPage, width: 8000, height: 1000, pixels: new Uint8Array(1000 * 1000)};
+if (planError(Array(1001).fill(largePage), '{"batch":true}') !== "batch document count exceeds processing limit") throw new Error("plan batch count of large pages diverged");
+if (planError(Array(1001).fill(largePage), '{"retry":true}') !== planError([goodPage], '{"retry":true}')) throw new Error("plan options error before the count diverged");
+if (planError(Array(60).fill(largePage), '{"batch":true}') !== "pages exceed processing limit") throw new Error("plan total pixel limit diverged");
+// Whatever JavaScript passes, plan and parseStatus refuse it with a string
+// and never throw through WebAssembly: values that are not arrays, and
+// getters, proxy traps and subclasses that throw.
+const throwing = () => { throw new Error("getter"); };
+const throwingIndex = value => { const array = [value]; Object.defineProperty(array, 0, {get: throwing}); return array; };
+const throwingLength = value => new Proxy([value], {get(target, key) { if (key === "length") throwing(); return target[key]; }});
+class LyingBytes extends Uint8Array { get length() { throwing(); } }
+const revoked = Proxy.revocable([], {}); revoked.revoke();
+for (const [pages, expected] of [
+  [null, "pages must be an array"],
+  [undefined, "pages must be an array"],
+  [{}, "pages must be an array"],
+  [42, "pages must be an array"],
+  [revoked.proxy, "pages must be an array"],
+  [throwingLength(goodPage), "pages must be an array"],
+  [throwingIndex(goodPage), "page 0: not an object"],
+  [[{...goodPage, get kind() { return throwing(); }}], "page 0: only a mono page can be planned"],
+  [[{...goodPage, pixels: new LyingBytes(goodPage.pixels)}], "page 0: pixels must be a Uint8Array"],
+  [[{...goodPage, pixels: new Proxy(goodPage.pixels, {getPrototypeOf: throwing})}], "page 0: pixels must be a Uint8Array"],
+  [[{...goodPage, pixels: new Proxy(goodPage.pixels, {get(target, key) { if (key === "length") return target.length; throwing(); }})}], "page 0: pixels must be a Uint8Array"],
+]) {
+  if (planError(pages) !== expected) throw new Error(`plan robustness diverged: ${planError(pages)} != ${expected}`);
+}
+const statusError = frames => { try { wasm.parseStatus("m110", frames); } catch (error) { return String(error); } throw new Error("parseStatus accepted invalid frames"); };
+const frame = Uint8Array.of(0x1a, 0x05, 0x99);
+for (const [frames, expected] of [
+  [null, "status frames must be an array"],
+  [undefined, "status frames must be an array"],
+  [{}, "status frames must be an array"],
+  [42, "status frames must be an array"],
+  [throwingLength(frame), "status frames must be an array"],
+  [throwingIndex(frame), "status frame 0 must be a Uint8Array"],
+  [[new LyingBytes(frame)], "status frame 0 must be a Uint8Array"],
+  [[[0x1a, 0x05, 0x99]], "status frame 0 must be a Uint8Array"],
+  [Array(100001).fill(frame), "status frames exceed processing limit"],
+]) {
+  if (statusError(frames) !== expected) throw new Error(`parseStatus robustness diverged: ${statusError(frames)} != ${expected}`);
+}
+// Refusals leave nothing behind in the module: many of them, then a valid
+// call still plans.
+for (let index = 0; index < 20000; index += 1) {
+  planError(null);
+  statusError(null);
+  planError(throwingIndex(goodPage));
+}
 if (wasm.plan("m03", [goodPage], "{}") !== wasm.renderProtocolPlanWithOptions(documentJson, "m03", "{}")) throw new Error("plan of one page diverged");
 // Story E2-09: parseStatus decodes each reply of tests/fixtures/status-frames.json
 // as the editor composes parseBrotherStatus or parsePhomemoStatus with
@@ -206,7 +260,4 @@ for (const test of statusFixture.cases) {
   if (actual.includes('"media":{')) namedMedia += 1;
 }
 if (namedMedia < 2) throw new Error(`parseStatus named the media of only ${namedMedia} replies`);
-let statusError;
-try { wasm.parseStatus("m110", [[0x1a, 0x05, 0x99]]); } catch (error) { statusError = String(error); }
-if (statusError !== "status frame 0 must be a Uint8Array") throw new Error(`parseStatus frame check diverged: ${statusError}`);
 console.log("Node/WASM shared fixture equivalence passed");
