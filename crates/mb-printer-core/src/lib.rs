@@ -18,6 +18,7 @@ pub mod laposte;
 pub mod limits;
 pub mod materialize;
 pub mod media;
+pub mod page;
 pub mod pdf_import;
 pub mod probe;
 pub mod protocol;
