@@ -1,10 +1,19 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 name: CI
 on:
+  # Pull requests get CI from the pull_request event, so a branch push only
+  # runs it for main. Tags need no CI here: release.yml runs its own checks.
   push:
+    branches: [main]
   pull_request:
 permissions:
   contents: read
+concurrency:
+  # One group per pull request, where a newer push cancels the older run. Each
+  # push to main gets a group of its own, so no main run is ever cancelled or
+  # dropped while it waits.
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   rust-and-packages:
     runs-on: ubuntu-latest
