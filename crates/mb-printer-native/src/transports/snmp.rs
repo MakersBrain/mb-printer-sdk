@@ -270,9 +270,10 @@ impl SnmpClient {
         Err(ClientError::WalkLimit)
     }
 
-    /// Dormant protocol primitive for the crate's future confirmed-change
-    /// state machine. It is deliberately not part of the public SDK surface.
-    #[allow(dead_code, reason = "reserved for the confirmed-change state machine")]
+    /// Send one already-authorized, registered value without retrying.
+    ///
+    /// Product callers should use `snmp_properties::PrinterClient::set_property`,
+    /// which performs qualification, a pre-write read, and read-back verification.
     pub(crate) async fn set_once(
         &self,
         endpoint: SocketAddr,
@@ -291,14 +292,18 @@ impl SnmpClient {
                 .map_err(|_| ClientError::AmbiguousWrite)?
                 .map_err(map_write_error)?;
         if !response.anomalies.is_empty() {
-            return Err(ClientError::Protocol(SnmpError::Malformed));
+            return Err(ClientError::AmbiguousWrite);
         }
         let varbinds = response
             .varbinds
             .into_iter()
             .map(from_wire_varbind)
-            .collect::<Result<Vec<_>, _>>()?;
-        enforce_decoded_limits(&varbinds, limits)?;
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|_| ClientError::AmbiguousWrite)?;
+        if varbinds.len() != 1 || varbinds[0].oid != definition.oid {
+            return Err(ClientError::AmbiguousWrite);
+        }
+        enforce_decoded_limits(&varbinds, limits).map_err(|_| ClientError::AmbiguousWrite)?;
         let evidence = structured_evidence(&varbinds, &response.metadata.decode_anomalies);
         Ok(ReadResult { varbinds, evidence })
     }
@@ -400,7 +405,6 @@ fn from_wire_varbind(binding: async_snmp::VarBind) -> Result<VarBind, ClientErro
     Ok(VarBind { oid, value })
 }
 
-#[allow(dead_code, reason = "used only by the dormant private SET primitive")]
 fn to_wire_set_value(value: &SetValue) -> Result<Value, ClientError> {
     Ok(match value {
         SetValue::Integer(value) => Value::Integer(
@@ -473,7 +477,6 @@ fn map_read_error(error: impl AsRef<async_snmp::Error>) -> ClientError {
     }
 }
 
-#[allow(dead_code, reason = "used only by the dormant private SET primitive")]
 fn map_write_error(error: impl AsRef<async_snmp::Error>) -> ClientError {
     match error.as_ref().kind() {
         // These are definitive agent responses, not an unknown write outcome.
@@ -493,11 +496,13 @@ fn map_write_error(error: impl AsRef<async_snmp::Error>) -> ClientError {
 mod tests {
     use super::*;
     use mb_printer_core::snmp::{
-        DeviceQualification, ObjectAccess, ObjectKey, ObjectSyntax, Sensitivity,
+        DeviceQualification, ObjectAccess, ObjectKey, ObjectSyntax, Sensitivity, ValueConstraint,
+        Verification, WriteDefinition, WriteRisk,
     };
+    use std::{net::UdpSocket as StdUdpSocket, thread};
 
     #[tokio::test]
-    async fn dormant_set_rejects_read_only_definition_before_network_io() {
+    async fn set_rejects_read_only_definition_before_network_io() {
         let definition = ObjectDefinition {
             key: ObjectKey::new("printer.system-location").unwrap(),
             oid: ObjectId::parse("1.3.6.1.2.1.1.6.0").unwrap(),
@@ -527,6 +532,125 @@ mod tests {
             error,
             ClientError::Protocol(SnmpError::UnregisteredObject)
         ));
+    }
+
+    #[test]
+    fn set_sends_once_and_accepts_only_the_registered_response_binding() {
+        let server = StdUdpSocket::bind(("127.0.0.1", 0)).unwrap();
+        let endpoint = server.local_addr().unwrap();
+        let responder = thread::spawn(move || {
+            let mut request = [0; 2048];
+            let (length, peer) = server.recv_from(&mut request).unwrap();
+            let response = &mut request[..length];
+            let pdu = response.iter().position(|byte| *byte == 0xa3).unwrap();
+            response[pdu] = 0xa2;
+            server.send_to(response, peer).unwrap();
+        });
+        let definition = ObjectDefinition {
+            key: ObjectKey::new("printer.system-location").unwrap(),
+            oid: ObjectId::parse("1.3.6.1.2.1.1.6.0").unwrap(),
+            syntax: ObjectSyntax::Utf8 {
+                trim_trailing_nul: true,
+            },
+            sensitivity: Sensitivity::Identifier,
+            access: ObjectAccess::ConfirmedWrite {
+                definition: WriteDefinition {
+                    constraint: ValueConstraint::Utf8Length {
+                        minimum: 0,
+                        maximum: 255,
+                    },
+                    risk: WriteRisk::Low,
+                    verification: Verification::ReadBackSameObject,
+                },
+            },
+            qualification: DeviceQualification {
+                manufacturer: "Brother".into(),
+                models: vec!["fixture".into()],
+                firmware: Some("1.0".into()),
+                qualification_id: "fixture".into(),
+            },
+        };
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let result = runtime
+            .block_on(SnmpClient.set_once(
+                endpoint,
+                &definition,
+                &Credentials::V2c(Community::new("private").unwrap()),
+                &SetValue::Text("office".into()),
+                ClientLimits {
+                    timeout: Duration::from_secs(1),
+                    retries: 5,
+                    ..ClientLimits::default()
+                },
+            ))
+            .unwrap();
+        responder.join().unwrap();
+        assert_eq!(result.varbinds.len(), 1);
+        assert_eq!(result.varbinds[0].oid, definition.oid);
+        assert_eq!(
+            result.varbinds[0].value,
+            ObjectValue::Bytes(b"office".to_vec())
+        );
+    }
+
+    #[test]
+    fn set_timeout_is_ambiguous_and_ignores_the_read_retry_setting() {
+        let server = StdUdpSocket::bind(("127.0.0.1", 0)).unwrap();
+        let endpoint = server.local_addr().unwrap();
+        server
+            .set_read_timeout(Some(Duration::from_millis(250)))
+            .unwrap();
+        let responder = thread::spawn(move || {
+            let mut request = [0; 2048];
+            server.recv_from(&mut request).unwrap();
+            server.recv_from(&mut request).is_err()
+        });
+        let definition = ObjectDefinition {
+            key: ObjectKey::new("printer.system-location").unwrap(),
+            oid: ObjectId::parse("1.3.6.1.2.1.1.6.0").unwrap(),
+            syntax: ObjectSyntax::Utf8 {
+                trim_trailing_nul: true,
+            },
+            sensitivity: Sensitivity::Identifier,
+            access: ObjectAccess::ConfirmedWrite {
+                definition: WriteDefinition {
+                    constraint: ValueConstraint::Utf8Length {
+                        minimum: 0,
+                        maximum: 255,
+                    },
+                    risk: WriteRisk::Low,
+                    verification: Verification::ReadBackSameObject,
+                },
+            },
+            qualification: DeviceQualification {
+                manufacturer: "Brother".into(),
+                models: vec!["fixture".into()],
+                firmware: Some("1.0".into()),
+                qualification_id: "fixture".into(),
+            },
+        };
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let error = runtime
+            .block_on(SnmpClient.set_once(
+                endpoint,
+                &definition,
+                &Credentials::V2c(Community::new("private").unwrap()),
+                &SetValue::Text("office".into()),
+                ClientLimits {
+                    timeout: Duration::from_millis(50),
+                    retries: 5,
+                    ..ClientLimits::default()
+                },
+            ))
+            .unwrap_err();
+        assert!(matches!(error, ClientError::AmbiguousWrite));
+        assert!(responder.join().unwrap(), "SET was retried after send");
     }
 
     #[test]

@@ -8,7 +8,10 @@ use mb_printer_core::{
         QualificationMetadata, TransportKind,
     },
     providers::brother::snmp::{FirmwareInventory, mfp_read_catalogue, parse_mfp_inventory},
-    snmp::{DeviceQualification, ObjectKey, ObjectRegistry, ObjectSyntax, ObjectValue},
+    snmp::{
+        DeviceQualification, ObjectAccess, ObjectKey, ObjectRegistry, ObjectSyntax, ObjectValue,
+        SetValue, SnmpError, validate_set_value,
+    },
 };
 use serde::Serialize;
 use std::{
@@ -61,6 +64,33 @@ pub enum ReadPropertyError {
     Client(#[from] ClientError),
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetPropertyOutcome {
+    pub property: ObjectKey,
+    pub requested: SetValue,
+    pub previous: PropertyObservation,
+    pub current: PropertyObservation,
+}
+
+#[derive(Debug, Error)]
+pub enum SetPropertyError {
+    #[error("SNMP property is not registered for confirmed writes")]
+    Unsupported,
+    #[error("printer identity does not match the selected SNMP qualification")]
+    QualificationMismatch,
+    #[error("SNMP property value is invalid")]
+    InvalidValue,
+    #[error("pre-write SNMP read failed: {0}")]
+    PreRead(#[source] ReadPropertyError),
+    #[error("SNMP write failed: {0}")]
+    Write(#[source] ClientError),
+    #[error("SNMP write was accepted but read-back failed: {0}")]
+    ReadBack(#[source] ReadPropertyError),
+    #[error("SNMP read-back did not match the requested value")]
+    VerificationFailed,
+}
+
 pub type FirmwareInspectionError = ReadPropertyError;
 
 #[derive(Debug, Clone)]
@@ -84,6 +114,9 @@ impl PrinterClient {
         qualification: DeviceQualification,
         limits: ClientLimits,
     ) -> Result<Self, mb_printer_core::snmp::SnmpError> {
+        if normalized(&qualification.manufacturer) != "brother" || qualification.models.is_empty() {
+            return Err(mb_printer_core::snmp::SnmpError::InvalidValue);
+        }
         Ok(Self::new(mfp_read_catalogue(qualification)?, limits))
     }
 
@@ -155,6 +188,65 @@ impl PrinterClient {
         }))
     }
 
+    /// Set one semantic property exactly once, then verify it by reading the
+    /// registered property back. The operation is qualified and allowlisted;
+    /// callers cannot supply an OID. A write is never retried after sending.
+    pub async fn set_property(
+        &self,
+        printer: &QualifiedPrinter,
+        property: &ObjectKey,
+        value: SetValue,
+    ) -> Result<SetPropertyOutcome, SetPropertyError> {
+        self.check_qualification(printer)
+            .map_err(|error| match error {
+                ReadPropertyError::QualificationMismatch => SetPropertyError::QualificationMismatch,
+                _ => SetPropertyError::Unsupported,
+            })?;
+        let definition = self
+            .registry
+            .definition(property)
+            .cloned()
+            .ok_or(SetPropertyError::Unsupported)?;
+        if printer.firmware.is_none() || definition.qualification.firmware.is_none() {
+            return Err(SetPropertyError::QualificationMismatch);
+        }
+        if !matches!(definition.access, ObjectAccess::ConfirmedWrite { .. }) {
+            return Err(SetPropertyError::Unsupported);
+        }
+        validate_set_value(&definition, &value).map_err(|error| match error {
+            SnmpError::InvalidValue => SetPropertyError::InvalidValue,
+            _ => SetPropertyError::Unsupported,
+        })?;
+
+        let previous = self
+            .read_property(printer, property)
+            .await
+            .map_err(SetPropertyError::PreRead)?;
+        self.transport
+            .set_once(
+                printer.endpoint,
+                &definition,
+                &printer.credentials,
+                &value,
+                self.limits,
+            )
+            .await
+            .map_err(SetPropertyError::Write)?;
+        let current = self
+            .read_property(printer, property)
+            .await
+            .map_err(SetPropertyError::ReadBack)?;
+        if !property_matches_set_value(&current.value, &value) {
+            return Err(SetPropertyError::VerificationFailed);
+        }
+        Ok(SetPropertyOutcome {
+            property: property.clone(),
+            requested: value,
+            previous,
+            current,
+        })
+    }
+
     fn check_qualification(&self, printer: &QualifiedPrinter) -> Result<(), ReadPropertyError> {
         let selected = self
             .registry
@@ -181,6 +273,19 @@ impl PrinterClient {
         } else {
             Err(ReadPropertyError::QualificationMismatch)
         }
+    }
+}
+
+fn property_matches_set_value(observed: &PropertyValue, requested: &SetValue) -> bool {
+    match (observed, requested) {
+        (PropertyValue::Integer(left), SetValue::Integer(right)) => left == right,
+        (PropertyValue::Octets(left), SetValue::Octets(right)) => left == right,
+        (PropertyValue::Text(left), SetValue::Text(right)) => left == right,
+        (PropertyValue::Ipv4(left), SetValue::IpAddress(right)) => left == right,
+        (PropertyValue::ObjectIdentifier(left), SetValue::ObjectId(right)) => {
+            left == &right.to_string()
+        }
+        _ => false,
     }
 }
 
@@ -294,5 +399,28 @@ mod tests {
             normalized_model("Brother HL-L2375DW"),
             normalized_model("HL-L2375DW")
         );
+    }
+
+    #[test]
+    fn brother_catalogue_rejects_a_caller_declared_as_another_manufacturer() {
+        let qualification = DeviceQualification {
+            manufacturer: "Example".into(),
+            models: vec!["HL-L2375DW".into()],
+            firmware: None,
+            qualification_id: "fixture".into(),
+        };
+        assert!(PrinterClient::brother_mfp(qualification, ClientLimits::default()).is_err());
+    }
+
+    #[test]
+    fn verification_compares_typed_values() {
+        assert!(property_matches_set_value(
+            &PropertyValue::Text("office".into()),
+            &SetValue::Text("office".into())
+        ));
+        assert!(!property_matches_set_value(
+            &PropertyValue::Text("warehouse".into()),
+            &SetValue::Text("office".into())
+        ));
     }
 }
