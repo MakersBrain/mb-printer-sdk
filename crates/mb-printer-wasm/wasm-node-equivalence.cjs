@@ -128,4 +128,87 @@ for (const record of planRecords) {
   }
   if (actual.error !== record.plan.error || actual.length !== record.plan.length || actual.sha256 !== record.plan.sha256) throw new Error(`WASM plan record diverged: ${record.name}: ${JSON.stringify(actual)}`);
 }
+// Story E2-09: renderMonoPage for each document, then plan with the record's
+// options (`batch: true` for the batch call), gives every plan record the
+// same plan text or error text as the export that renders and plans in one
+// call. Each page crosses as a Uint8Array.
+const planText = text => ({length: Buffer.byteLength(text), sha256: require("node:crypto").createHash("sha256").update(text).digest("hex")});
+for (const record of planRecords) {
+  let actual;
+  try {
+    const pages = record.documents.map(id => {
+      const page = wasm.renderMonoPage(planDocument(id));
+      if (page.kind !== "mono" || !(page.pixels instanceof Uint8Array) || page.pixels.length !== Math.ceil(page.width / 8) * page.height || typeof page.media?.continuous !== "boolean") throw new Error(`renderMonoPage page shape: ${record.name}`);
+      return page;
+    });
+    const options = record.call === "batch" ? JSON.stringify({...JSON.parse(record.options), batch: true}) : record.options;
+    actual = planText(wasm.plan(record.model, pages, options));
+  } catch (error) {
+    if (String(error).startsWith("Error: renderMonoPage page shape")) throw error;
+    actual = {error: String(error)};
+  }
+  if (actual.error !== record.plan.error || actual.length !== record.plan.length || actual.sha256 !== record.plan.sha256) throw new Error(`WASM page plan diverged: ${record.name}: ${JSON.stringify(actual)}`);
+}
+// The printer side alone: the recorded pages of fixtures/protocol/page-plans.json
+// plan to the recorded plan, and renderMonoPage gives each page as recorded.
+const pagePlans = JSON.parse(fs.readFileSync(path.join(__dirname, "../../fixtures/protocol/page-plans.json"), "utf8")).cases;
+for (const test of pagePlans) {
+  const pages = test.pages.map(page => {
+    const pixels = new Uint8Array(Buffer.from(page.raster.packedMsbBase64, "base64"));
+    const rendered = wasm.renderMonoPage(planDocument(page.document));
+    if (!Buffer.from(rendered.pixels).equals(Buffer.from(pixels)) || rendered.width !== page.raster.width || rendered.height !== page.raster.height || rendered.dpi !== page.dpi || JSON.stringify(rendered.media) !== JSON.stringify(page.media)) throw new Error(`renderMonoPage diverged from page-plans.json: ${test.name}: ${page.document}`);
+    return {kind: "mono", width: page.raster.width, height: page.raster.height, dpi: page.dpi, pixels, media: page.media};
+  });
+  const options = test.call === "batch" ? JSON.stringify({...JSON.parse(test.options), batch: true}) : test.options;
+  let actual;
+  try { actual = planText(wasm.plan(test.model, pages, options)); } catch (error) { actual = {error: String(error)}; }
+  if (actual.error !== test.plan.error || actual.length !== test.plan.length || actual.sha256 !== test.plan.sha256) throw new Error(`WASM page-plans.json case diverged: ${test.name}: ${JSON.stringify(actual)}`);
+}
+// plan reads each page from JavaScript and refuses what is not a packed mono page.
+const goodPage = wasm.renderMonoPage(documentJson);
+const planError = (pages, options = "{}") => { try { wasm.plan("m03", pages, options); } catch (error) { return String(error); } throw new Error("plan accepted an invalid page"); };
+for (const [pages, expected] of [
+  [[{...goodPage, kind: "grey"}], "page 0: only a mono page can be planned"],
+  [[{...goodPage, pixels: [...goodPage.pixels]}], "page 0: pixels must be a Uint8Array"],
+  [[{...goodPage, pixels: goodPage.pixels.subarray(1)}], "page 0: pixel buffer has the wrong length"],
+  [[{...goodPage, width: 1.5}], "page 0: width must be a whole number of dots"],
+  [[{...goodPage, dpi: 0}], "page 0: dpi must be a whole number from 1 to 65535"],
+  [[{...goodPage, media: {...goodPage.media, continuous: 1}}], "page 0: media.continuous must be a boolean"],
+  [[goodPage, null], "page 1: not an object"],
+  [[goodPage, goodPage], "a job that is not a batch plans exactly one page"],
+  [Array(1500).fill(goodPage), "a job that is not a batch plans exactly one page"],
+]) {
+  if (planError(pages) !== expected) throw new Error(`plan page check diverged: ${planError(pages)}`);
+}
+if (planError(Array(1500).fill(goodPage), '{"batch":true}') !== "batch document count exceeds processing limit") throw new Error("plan batch count diverged");
+if (wasm.plan("m03", [goodPage], "{}") !== wasm.renderProtocolPlanWithOptions(documentJson, "m03", "{}")) throw new Error("plan of one page diverged");
+// Story E2-09: parseStatus decodes each reply of tests/fixtures/status-frames.json
+// as the editor composes parseBrotherStatus or parsePhomemoStatus with
+// matchMedia today (mb-studio printer-sdk-adapter.ts), key order included,
+// without the editor's `raw` frames.
+const definitions = JSON.parse(wasm.printerCapabilities());
+const composeStatus = (model, frames) => {
+  const protocol = definitions.find(printer => printer.id === model).protocol;
+  if (protocol === "brother") {
+    const status = JSON.parse(wasm.parseBrotherStatus(frames[frames.length - 1]));
+    const media = JSON.parse(wasm.matchMedia(model, status.mediaWidthMm ?? 0, status.mediaLengthMm ?? 0));
+    return {protocol, ...status, media: media ?? undefined};
+  }
+  return {protocol, ...JSON.parse(wasm.parsePhomemoStatus(JSON.stringify(frames.map(frame => [...frame]))))};
+};
+const statusFixture = JSON.parse(fs.readFileSync(path.join(__dirname, "tests/fixtures/status-frames.json"), "utf8"));
+let namedMedia = 0;
+for (const test of statusFixture.cases) {
+  const frames = test.frames.map(frame => new Uint8Array(Buffer.from(frame, "hex")));
+  let expected, actual;
+  try { expected = JSON.stringify(composeStatus(test.model, frames)); } catch (error) { expected = String(error); }
+  // Parsed and written again, so that 62.0 from Rust reads as JavaScript's 62.
+  try { actual = JSON.stringify(JSON.parse(wasm.parseStatus(test.model, frames))); } catch (error) { actual = String(error); }
+  if (actual !== expected) throw new Error(`parseStatus diverged: ${test.name}: ${actual} != ${expected}`);
+  if (actual.includes('"media":{')) namedMedia += 1;
+}
+if (namedMedia < 2) throw new Error(`parseStatus named the media of only ${namedMedia} replies`);
+let statusError;
+try { wasm.parseStatus("m110", [[0x1a, 0x05, 0x99]]); } catch (error) { statusError = String(error); }
+if (statusError !== "status frame 0 must be a Uint8Array") throw new Error(`parseStatus frame check diverged: ${statusError}`);
 console.log("Node/WASM shared fixture equivalence passed");

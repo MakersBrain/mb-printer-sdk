@@ -1,0 +1,113 @@
+{
+  "spdxLicense": "AGPL-3.0-or-later",
+  "description": "Status replies as a printer returns them to its status plan, each frame as hex (story E2-09). tests/equivalence.rs and wasm-node-equivalence.cjs check that parseStatus decodes each as the editor composes parseBrotherStatus or parsePhomemoStatus with matchMedia today.",
+  "cases": [
+    {
+      "name": "brother die-cut 62 x 29 mm, captured",
+      "model": "ql-1110nwb",
+      "frames": [
+        "802042344430000000003e0b00000300001d0000000000000000000000000000"
+      ]
+    },
+    {
+      "name": "brother continuous 62 mm",
+      "model": "ql-1100",
+      "frames": [
+        "802042344430000000003e0a0000030000000000000000000000000000000000"
+      ]
+    },
+    {
+      "name": "brother die-cut 29 x 90 mm",
+      "model": "ql-1110nwb",
+      "frames": [
+        "802042344430000000001d0b00000300005a0000000000000000000000000000"
+      ]
+    },
+    {
+      "name": "brother no media, with errors",
+      "model": "ql-1100",
+      "frames": [
+        "8020423444300000011000000000030000000200000000000000000000000000"
+      ]
+    },
+    {
+      "name": "brother die-cut no preset matches",
+      "model": "ql-1100",
+      "frames": [
+        "80204234443000000000280b0000030000280000000000000000000000000000"
+      ]
+    },
+    {
+      "name": "brother last frame read",
+      "model": "ql-1110nwb",
+      "frames": [
+        "00",
+        "802042344430000000003e0a0000030000000101000000000000000000000000"
+      ]
+    },
+    {
+      "name": "brother wrong header",
+      "model": "ql-1100",
+      "frames": [
+        "0000000000000000000000000000000000000000000000000000000000000000"
+      ]
+    },
+    {
+      "name": "brother short reply",
+      "model": "ql-1100",
+      "frames": [
+        "802042344430000000003e0b00000300001d00000000000000000000000000"
+      ]
+    },
+    {
+      "name": "phomemo every notification",
+      "model": "m110",
+      "frames": [
+        "1a04a2",
+        "1a0598",
+        "1a0688",
+        "1a07010203",
+        "1a084d4231",
+        "1a0c26",
+        "1a7f00",
+        "0001"
+      ]
+    },
+    {
+      "name": "phomemo cover open",
+      "model": "m02-pro",
+      "frames": [
+        "1a0599"
+      ]
+    },
+    {
+      "name": "phomemo gap label, battery raw level",
+      "model": "m04s-53",
+      "frames": [
+        "1a0c02",
+        "1a0407",
+        "1a03a8"
+      ]
+    },
+    {
+      "name": "phomemo no frames",
+      "model": "m03",
+      "frames": []
+    },
+    {
+      "name": "phomemo p12 heating",
+      "model": "p12",
+      "frames": [
+        "1a03a9",
+        "1a0698"
+      ]
+    },
+    {
+      "name": "phomemo d-series ready",
+      "model": "d-series",
+      "frames": [
+        "1a03a8"
+      ]
+    }
+  ]
+}

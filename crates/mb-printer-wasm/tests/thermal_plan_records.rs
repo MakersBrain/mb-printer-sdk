@@ -1164,3 +1164,124 @@ fn check_coverage(records: &[Value], media: &BTreeMap<String, MediaFacts>, pages
         pages.len()
     );
 }
+
+/// Story E2-09: the two exports the editor prints through next,
+/// `render_mono_page` for each document and then `plan_json` with the
+/// record's options, `"batch": true` added for the batch call, give every
+/// record of `fixtures/thermal-plan/records.json` its plan text or its error
+/// text, byte for byte. `wasm-node-equivalence.cjs` replays the same in the
+/// Node WebAssembly build.
+#[test]
+fn page_exports_reproduce_every_plan_record() {
+    let sources = sources();
+    let text = |id: &str| -> &str {
+        &sources
+            .iter()
+            .find(|source| source.id == id)
+            .unwrap_or_else(|| panic!("no document {id}"))
+            .text
+    };
+    let file: Value = serde_json::from_str(&read(
+        &workspace().join("fixtures/thermal-plan/records.json"),
+    ))
+    .unwrap();
+    let records = file["records"].as_array().unwrap();
+    assert!(records.len() >= 250, "{} records", records.len());
+    let mut problems = Vec::new();
+    for record in records {
+        let mut options: Value = serde_json::from_str(record["options"].as_str().unwrap()).unwrap();
+        if record["call"] == "batch" {
+            options["batch"] = true.into();
+        }
+        let result = record["documents"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|id| mb_printer_wasm::render_mono_page(text(id.as_str().unwrap())))
+            .collect::<Result<Vec<_>, _>>()
+            .and_then(|pages| {
+                mb_printer_wasm::plan_json(
+                    record["model"].as_str().unwrap(),
+                    &pages,
+                    &options.to_string(),
+                )
+            });
+        let actual = serde_json::to_value(plan(result)).unwrap();
+        if actual != record["plan"] {
+            problems.push(format!(
+                "{}\n  recorded: {}\n  pages:    {actual}",
+                record["name"], record["plan"]
+            ));
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// Story E2-09: `render_mono_page` gives each page of
+/// `fixtures/protocol/page-plans.json` as recorded, and `plan_json` plans
+/// the recorded pages, without the renderer, to the recorded plan.
+#[test]
+fn page_exports_reproduce_every_page_plan() {
+    let sources = sources();
+    let file: Value = serde_json::from_str(&read(
+        &workspace().join("fixtures/protocol/page-plans.json"),
+    ))
+    .unwrap();
+    let cases = file["cases"].as_array().unwrap();
+    assert_eq!(cases.len(), PAGE_CASES.len());
+    for case in cases {
+        let name = case["name"].as_str().unwrap();
+        let mut pages = Vec::new();
+        for recorded in case["pages"].as_array().unwrap() {
+            let id = recorded["document"].as_str().unwrap();
+            let source = sources.iter().find(|source| source.id == id).unwrap();
+            let page = mb_printer_wasm::render_mono_page(&source.text).unwrap();
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(recorded["raster"]["packedMsbBase64"].as_str().unwrap())
+                .unwrap();
+            assert_eq!(page.raster.bytes(), bytes, "{name}: {id}");
+            assert_eq!(
+                serde_json::json!({
+                    "dpi": page.dpi,
+                    "media": page.media,
+                    "width": page.raster.width(),
+                    "height": page.raster.height(),
+                    "sha256": sha256(page.raster.bytes()),
+                }),
+                serde_json::json!({
+                    "dpi": recorded["dpi"],
+                    "media": recorded["media"],
+                    "width": recorded["raster"]["width"],
+                    "height": recorded["raster"]["height"],
+                    "sha256": recorded["raster"]["sha256"],
+                }),
+                "{name}: {id}"
+            );
+            pages.push(mb_printer_core::page::Page {
+                raster: mb_printer_core::raster::PackedMonoRaster::try_new(
+                    page.raster.width(),
+                    page.raster.height(),
+                    bytes,
+                    u64::MAX,
+                )
+                .unwrap(),
+                dpi: serde_json::from_value(recorded["dpi"].clone()).unwrap(),
+                media: serde_json::from_value(recorded["media"].clone()).unwrap(),
+            });
+        }
+        let mut options: Value = serde_json::from_str(case["options"].as_str().unwrap()).unwrap();
+        if case["call"] == "batch" {
+            options["batch"] = true.into();
+        }
+        let actual = plan(mb_printer_wasm::plan_json(
+            case["model"].as_str().unwrap(),
+            &pages,
+            &options.to_string(),
+        ));
+        assert_eq!(
+            serde_json::to_value(actual).unwrap(),
+            case["plan"],
+            "{name}"
+        );
+    }
+}

@@ -36,6 +36,14 @@ try {
   const optionPlan = JSON.parse(wasm.renderProtocolPlanWithOptions(documentJson, "m03", JSON.stringify({copies:2,density:8})));
   if (optionPlan.actions.filter(action => action.action === "command-write" && action.name === "ESC @ init").length !== 2) throw new Error("protocol copies option");
   if (!optionPlan.actions.some(action => action.action === "command-write" && action.name === "GS | density" && action.bytes.join() === "29,124,8")) throw new Error("protocol density option");
+  // Story E2-09: the page render then the page plan give the one-call plan.
+  const monoPage = wasm.renderMonoPage(documentJson);
+  if (monoPage.kind !== "mono" || !(monoPage.pixels instanceof Uint8Array) || typeof monoPage.media.widthUm !== "number") throw new Error("renderMonoPage page shape");
+  const pageOptions = JSON.stringify({copies:2,density:8});
+  if (wasm.plan("m03", [monoPage], pageOptions) !== wasm.renderProtocolPlanWithOptions(documentJson, "m03", pageOptions)) throw new Error("page plan");
+  if (wasm.plan("ql-1110nwb", [monoPage, monoPage], JSON.stringify({copies:2,batch:true})) !== wasm.renderProtocolBatchPlanWithOptions(JSON.stringify([fixture.document, fixture.document]), "ql-1110nwb", JSON.stringify({copies:2}))) throw new Error("page batch plan");
+  const phomemoFrames = [Uint8Array.of(0x1a, 0x05, 0x99), Uint8Array.of(0x1a, 0x04, 0xa2)];
+  if (JSON.stringify(JSON.parse(wasm.parseStatus("m110", phomemoFrames))) !== JSON.stringify({protocol:"m110", ...JSON.parse(wasm.parsePhomemoStatus(JSON.stringify(phomemoFrames.map(frame => [...frame]))))})) throw new Error("parseStatus");
   const pdf = wasm.renderBatchPdf(JSON.stringify([fixture.document, fixture.document]));
   const pages = JSON.parse(wasm.normalizePdf(pdf, 254, false));
   if (pages.length !== 2 || pages[0].rasterWidth !== 80 || pages[0].sourcePage !== 1 || pages[1].sourcePage !== 2) throw new Error("multipage PDF provenance");

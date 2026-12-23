@@ -485,3 +485,189 @@ fn wasm_build_info_reports_package_and_commit() {
         mb_printer_core::protocol::SOURCE_COMMIT
     );
 }
+
+/// The status the editor composes today from `parseBrotherStatus` or
+/// `parsePhomemoStatus` and `matchMedia` (mb-studio
+/// `printer-sdk-adapter.ts`, `parseStatus`), without its `raw` frames: the
+/// protocol, the status and, for a Brother printer, the matched media when
+/// there is one.
+fn composed_status(model: &str, frames: &[Vec<u8>]) -> Result<serde_json::Value, String> {
+    let printer = mb_printer_core::capabilities::by_id(model).unwrap();
+    let mut status = serde_json::json!({ "protocol": printer.protocol });
+    let decoded: serde_json::Value =
+        if printer.protocol == mb_printer_core::capabilities::Protocol::Brother {
+            let decoded: serde_json::Value = serde_json::from_str(
+                &mb_printer_wasm::parse_brother_status_json(frames.last().unwrap())?,
+            )
+            .unwrap();
+            let media: serde_json::Value = serde_json::from_str(
+                &mb_printer_wasm::match_media_json(
+                    model,
+                    decoded["mediaWidthMm"].as_f64().unwrap(),
+                    decoded["mediaLengthMm"].as_f64().unwrap(),
+                )
+                .unwrap(),
+            )
+            .unwrap();
+            if !media.is_null() {
+                status["media"] = media;
+            }
+            decoded
+        } else {
+            serde_json::from_str(&mb_printer_wasm::parse_phomemo_status_json(
+                &serde_json::to_string(frames).unwrap(),
+            )?)
+            .unwrap()
+        };
+    for (key, value) in decoded.as_object().unwrap() {
+        status[key] = value.clone();
+    }
+    Ok(status)
+}
+
+fn hex(text: &str) -> Vec<u8> {
+    (0..text.len())
+        .step_by(2)
+        .map(|index| u8::from_str_radix(&text[index..index + 2], 16).unwrap())
+        .collect()
+}
+
+/// Story E2-09: `parseStatus` decodes every status reply of
+/// `tests/fixtures/status-frames.json` as the editor's composition does,
+/// error texts included.
+#[test]
+fn parse_status_matches_the_editor_composition() {
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/status-frames.json")).unwrap();
+    let cases = fixture["cases"].as_array().unwrap();
+    assert!(cases.len() >= 10);
+    let mut media = 0;
+    for case in cases {
+        let model = case["model"].as_str().unwrap();
+        let frames: Vec<Vec<u8>> = case["frames"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|frame| hex(frame.as_str().unwrap()))
+            .collect();
+        let actual = mb_printer_wasm::parse_status_json(model, &frames)
+            .map(|text| serde_json::from_str::<serde_json::Value>(&text).unwrap());
+        let expected = composed_status(model, &frames);
+        assert_eq!(actual, expected, "{}", case["name"]);
+        media += usize::from(actual.is_ok_and(|status| status.get("media").is_some()));
+    }
+    assert!(media >= 2, "only {media} statuses name their media");
+}
+
+#[test]
+fn parse_status_refuses_what_the_status_plan_refuses() {
+    let status = |model: &str, frames: &[Vec<u8>]| {
+        mb_printer_wasm::parse_status_json(model, frames).unwrap_err()
+    };
+    assert_eq!(status("nope", &[]), "unknown model: nope");
+    // TSPL printers have no status request.
+    assert_eq!(
+        status("pm241", &[vec![0x1a, 0x05, 0x99]]),
+        mb_printer_wasm::status_plan_json("pm241").unwrap_err()
+    );
+    // A Brother reply is the last frame; none is a reply of no bytes.
+    assert_eq!(
+        status("ql-1100", &[]),
+        mb_printer_wasm::parse_brother_status_json(&[]).unwrap_err()
+    );
+    let limits = mb_printer_core::limits::PlanLimits::default();
+    assert_eq!(
+        status("ql-1100", &[vec![0; limits.max_status_bytes + 1]]),
+        "status frame exceeds processing limit"
+    );
+    assert_eq!(
+        status("m110", &vec![vec![0x1a]; limits.max_status_frames + 1]),
+        "status frames exceed processing limit"
+    );
+}
+
+/// Story E2-09: the page exports plan this file's documents as the print
+/// exports do, one page or a batch, error texts included.
+#[test]
+fn page_exports_plan_as_the_print_exports() {
+    let continuous = DOC
+        .replace("\"height\":10000", "\"height\":100000")
+        .replace(
+            "\"shape\":\"rectangle\"",
+            "\"shape\":\"rectangle\",\"continuous\":true",
+        );
+    let page = |document: &str| mb_printer_wasm::render_mono_page(document).unwrap();
+    for (model, options) in [
+        ("m03", r#"{"copies":2,"density":8}"#),
+        ("ql-1110nwb", "{}"),
+        ("pm241", r#"{"copies":1,"retry":true}"#),
+        ("d-series", "{}"),
+        ("nope", "{}"),
+    ] {
+        assert_eq!(
+            mb_printer_wasm::plan_json(model, &[page(DOC)], options),
+            mb_printer_wasm::render_protocol_plan_with_options(DOC, model, options),
+            "{model} {options}"
+        );
+    }
+    let batch = |documents: &[&str], model: &str| {
+        (
+            mb_printer_wasm::plan_json(
+                model,
+                &documents
+                    .iter()
+                    .map(|document| page(document))
+                    .collect::<Vec<_>>(),
+                r#"{"copies":2,"batch":true}"#,
+            ),
+            mb_printer_wasm::render_protocol_batch_plan_with_options(
+                &format!("[{}]", documents.join(",")),
+                model,
+                r#"{"copies":2}"#,
+            ),
+        )
+    };
+    for (documents, model) in [
+        (&[DOC, DOC][..], "ql-1110nwb"),
+        (&[DOC, continuous.as_str()][..], "ql-1110nwb"),
+        (&[DOC][..], "m03"),
+    ] {
+        let (pages, documents) = batch(documents, model);
+        assert_eq!(pages, documents, "{model}");
+    }
+    // A job that is not a batch plans one page.
+    assert_eq!(
+        mb_printer_wasm::plan_json("m03", &[page(DOC), page(DOC)], "{}").unwrap_err(),
+        "a job that is not a batch plans exactly one page"
+    );
+    assert_eq!(
+        mb_printer_wasm::plan_json("m03", &[], "{}").unwrap_err(),
+        "a job that is not a batch plans exactly one page"
+    );
+    assert_eq!(
+        mb_printer_wasm::plan_json("ql-1100", &[], r#"{"batch":true}"#).unwrap_err(),
+        "batch document count exceeds processing limit"
+    );
+}
+
+#[test]
+fn render_mono_page_is_the_dithered_render_packed_with_its_media() {
+    let page = mb_printer_wasm::render_mono_page(DOC).unwrap();
+    assert_eq!(
+        page.raster.bytes(),
+        mb_printer_wasm::render_packed(DOC).unwrap()
+    );
+    assert_eq!(page.dpi, 203);
+    assert_eq!(
+        page.media,
+        mb_printer_core::page::MediaSpec {
+            width_um: 10_000,
+            height_um: 10_000,
+            continuous: false,
+        }
+    );
+    assert_eq!(
+        mb_printer_wasm::render_mono_page("{").unwrap_err(),
+        mb_printer_wasm::render_packed("{").unwrap_err()
+    );
+}
