@@ -12,7 +12,6 @@ pub mod capabilities;
 pub mod discovery;
 pub mod document;
 pub mod export;
-pub mod importer;
 pub mod ipp;
 pub mod laposte;
 pub mod limits;
