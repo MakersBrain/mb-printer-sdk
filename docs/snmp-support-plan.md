@@ -3,8 +3,10 @@
 ## Outcome
 
 Add typed, bounded SNMP property reads to the SDK, starting with the Brother
-inventory required to identify firmware updates. Add SNMP property writes only
-through a separately qualified plan/confirm/apply workflow. The SDK must never
+inventory required to identify firmware updates. Local explicit SNMP property
+writes use a qualified, read-before/write-once/read-back workflow; remotely
+authorized agent writes still require a separately qualified
+plan/confirm/apply workflow. The SDK must never
 expose an agent or cloud operation that accepts an arbitrary OID and value.
 
 SNMP is used here to inspect a printer and, for explicitly supported
@@ -321,8 +323,18 @@ protocol operation. Avoid a large `match model_name` in the network client.
 
 ## Confirmed write workflow
 
-Implement `SET` only after Brother inventory reads are working and qualified.
-The safe product API is `plan_change` plus `apply_change`, not `set`:
+The local `PrinterClient::set_property` boundary treats the method call as the
+caller's explicit confirmation. It resolves a semantic property, validates its
+compiled constraint, reads the current value, sends one no-retry `SET`, and
+requires read-back equality. It is suitable only for a trusted local process
+that already owns the printer credential. It never accepts arbitrary OIDs.
+
+Agent, cloud, and other remotely initiated writes use the stronger stateful
+workflow below:
+
+Implement remote `SET` only after Brother inventory reads are working and
+qualified. The safe agent/cloud API is `plan_change` plus `apply_change`, not
+direct `set`:
 
 1. Resolve a semantic property through the qualified write catalogue.
 2. Read its current value and the verification object.
@@ -456,13 +468,15 @@ never retried.
 
 ### Phase 5: first qualified write
 
-Choose one reversible, non-connectivity-breaking property with known syntax
-and read-back behavior, such as a supported contact/location field. Qualify it
-on an exact model and firmware pair before enabling it in that profile.
+The local SDK catalogue enables the reversible, non-connectivity-breaking
+`printer.system-contact` and `printer.system-location` UTF-8 properties. The
+caller must supply an exact qualified printer binding; device rollout still
+requires recording the model and firmware hardware report before using the
+write in production.
 
-Acceptance: plan expiry, stale identity/value, wrong syntax, policy denial,
-timeout after send, read-back mismatch, and rollback guidance are covered by
-tests and a hardware report.
+Acceptance: stale identity/value, wrong syntax, timeout after send, read-back
+mismatch, and rollback guidance are covered by tests and a hardware report.
+Agent-mediated writes additionally cover plan expiry and policy denial.
 
 ### Phase 6: SNMPv3 and additional writes
 

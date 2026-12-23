@@ -5,6 +5,9 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 
 ## Unreleased
 
+- Add qualified, allowlisted SNMP writes for system contact and location with
+  a pre-write read, a single no-retry `SET`, and read-back verification.
+
 - The Studio v6 schema takes the follow-ups S9 to S13 of the E1 stories'
   Appendix C.3 and C.4. `printer.density` of an output profile is now 1 to
   8, the range `protocol::plan` accepts, instead of 1 to 15, whose 9 to 15
