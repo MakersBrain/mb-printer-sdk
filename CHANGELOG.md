@@ -5,6 +5,16 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 
 ## Unreleased
 
+- The release workflow, which has not run yet, is fixed before its first tag
+  (story E2-04). It publishes `mb-printer-executor` after core and before
+  native and WASM, which require it, and `scripts/check_release_order.py`
+  checks that order against `cargo metadata` in CI. `mb-printer-agent` and
+  `mb-printer-agent-proto` have `publish = false` and are no longer
+  packaged. The SBOM comes from Syft v1.42.3, installed with the allowed
+  `anchore/sbom-action/download-syft`. The registry steps run only when the
+  repository variable `PUBLISH_TO_REGISTRIES` is `true`, so a tag makes the
+  GitHub release only. Nothing in the crates or the npm package changes.
+
 - Add qualified, allowlisted SNMP writes for system contact and location with
   a pre-write read, a single no-retry `SET`, and read-back verification.
 
