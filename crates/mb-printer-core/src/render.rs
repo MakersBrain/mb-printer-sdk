@@ -4,7 +4,7 @@ use crate::document::{
     VerticalAlign,
 };
 use crate::raster::{Dither, GrayRaster, MonoRaster};
-use crate::{capabilities::PrinterDefinition, limits::ProcessingLimits, protocol};
+use crate::{capabilities::PrinterDefinition, limits::ProcessingLimits, page, protocol};
 use font8x8::{BASIC_FONTS, UnicodeFonts};
 use qrcode::{EcLevel, QrCode};
 use serde::Serialize;
@@ -26,6 +26,16 @@ pub enum RenderError {
     Qr,
     #[error("embedded font is invalid: {0}")]
     Font(String),
+}
+/// The text [`render_for_printer`] gave for each head fitting error before
+/// the fitting moved to [`page`].
+impl From<page::PageError> for RenderError {
+    fn from(error: page::PageError) -> Self {
+        match error {
+            page::PageError::InvalidPage | page::PageError::TooLarge => Self::TooLarge,
+            page::PageError::MediaDependentHeadWidth => Self::Resource(error.to_string()),
+        }
+    }
 }
 #[derive(Debug, Clone, Copy)]
 pub struct RenderOptions {
@@ -497,6 +507,11 @@ fn effective_zone<'a>(element: &'a Element, doc: &'a Document) -> Option<&'a str
     None
 }
 /// Render, apply model rotation/head alignment, and pack for protocol planning.
+///
+/// This and [`render_for_printer_with_limits`] are the last calls from the
+/// document code into the printer code: a render followed by
+/// [`page::fit_to_head`]. They go when the document code leaves this crate,
+/// and the WebAssembly glue composes the two itself.
 pub fn render_for_printer(
     doc: &Document,
     printer: &PrinterDefinition,
@@ -512,7 +527,17 @@ pub fn render_for_printer_with_limits(
     limits: &ProcessingLimits,
 ) -> Result<protocol::Raster, RenderError> {
     let raster = render_with_limits(doc, options, limits)?;
-    crate::page::fit_to_head(raster, doc, printer, limits)
+    let media = page::MediaSpec {
+        width_um: doc.media.width,
+        height_um: doc.media.height,
+        continuous: doc.media.continuous,
+    };
+    Ok(page::fit_to_head(
+        &raster,
+        printer,
+        &media,
+        &limits.plan_limits(),
+    )?)
 }
 
 fn common(e: &Element) -> &Common {

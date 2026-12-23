@@ -406,6 +406,22 @@ impl PackedMonoRaster {
         &self.bytes
     }
 
+    /// The rows one byte per pixel, 0 for white and 1 for black, as
+    /// [`MonoRaster::pack_msb`] packed them. The padding bits at the end of
+    /// each row are ignored.
+    pub fn unpack(&self) -> MonoRaster {
+        let width = self.width as usize;
+        let mut pixels = Vec::with_capacity(width * self.height as usize);
+        for row in self.bytes.chunks_exact(self.stride as usize) {
+            pixels.extend((0..width).map(|x| (row[x / 8] >> (7 - x % 8)) & 1));
+        }
+        MonoRaster {
+            width: self.width,
+            height: self.height,
+            pixels,
+        }
+    }
+
     pub fn validate(&self) -> Result<(), RasterError> {
         checked_pixel_len(self.width, self.height, u64::MAX)?;
         let stride = self.width.checked_add(7).ok_or(RasterError::Dimensions)? / 8;
