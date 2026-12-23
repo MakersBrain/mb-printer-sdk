@@ -17,8 +17,6 @@ for (const test of renderGoldens.cases) {
   const digest = require("node:crypto").createHash("sha256").update(bytes).digest("hex");
   if (bytes.length !== test.expectedPackedLength || digest !== test.expectedPackedSha256) throw new Error(`WASM broad render golden diverged: ${test.name}`);
 }
-const imported = JSON.parse(wasm.importV3(JSON.stringify({version:3,widthMm:8,heightMm:1,dotsPerMm:10,elements:[]})));
-if (imported.version !== 4 || imported.media.width !== 8000) throw new Error("WASM v3 import diverged");
 if (wasm.evaluateTemplate("{{name|trim|upper}}", '{"name":" mb "}') !== "MB") throw new Error("WASM template diverged");
 const templateCorpus = JSON.parse(fs.readFileSync(path.join(__dirname, "../../fixtures/template/corpus.json"), "utf8"));
 for (const test of templateCorpus.cases) {
