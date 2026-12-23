@@ -184,6 +184,30 @@ fn the_page_limits_bound_the_fitted_page() {
 }
 
 #[test]
+fn a_page_wider_than_the_head_is_too_large() {
+    // The M110's head is 48 bytes, 384 dots, and it has no printable strip
+    // to resample into, so a page wider than 384 dots cannot be placed on it.
+    let printer = capabilities::by_id("m110").unwrap();
+    assert_eq!(printer.width_px(), Some(384));
+    let media = MediaSpec {
+        width_um: 50_000,
+        height_um: 20_000,
+        continuous: false,
+    };
+    for width in [385, 400] {
+        let page = MonoRaster::try_new(width, 160, u64::MAX).unwrap();
+        assert_eq!(
+            page::fit_to_head(&page, &printer, &media, &PlanLimits::default()).err(),
+            Some(PageError::TooLarge),
+            "{width} dots"
+        );
+    }
+    let page = MonoRaster::try_new(384, 160, u64::MAX).unwrap();
+    let head = page::fit_to_head(&page, &printer, &media, &PlanLimits::default()).unwrap();
+    assert_eq!((head.width_bytes, head.height), (48, 160));
+}
+
+#[test]
 fn a_page_whose_pixels_do_not_match_its_size_is_refused() {
     let printer = capabilities::by_id("m110").unwrap();
     let media = MediaSpec {
