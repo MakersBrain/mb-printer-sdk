@@ -112,6 +112,10 @@ jobs:
       - run: cargo fmt --all --check
       - run: python3 scripts/generate_schema_projection.py --check
       - run: python3 scripts/check_research_boundary.py
+      - name: Check that release.yml publishes the crates in dependency order
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_*.py'
+          python3 scripts/check_release_order.py
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - run: RUSTDOCFLAGS="-D warnings" cargo doc --workspace --all-features --no-deps --locked
       - run: cargo check -p mb-printer-native --no-default-features --locked
