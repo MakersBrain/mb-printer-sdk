@@ -824,12 +824,14 @@ fn plan_pages_json(
 }
 
 /// The text of a page error on the print path: the head fitting's as
-/// `render::render_for_printer` gave it, the others as they are.
+/// `render::render_for_printer` gave it (`RenderError::TooLarge` and
+/// `RenderError::Resource`), the others as they are.
 fn print_path_error(error: page::PageError) -> String {
     match error {
-        page::PageError::InvalidPage
-        | page::PageError::TooLarge
-        | page::PageError::MediaDependentHeadWidth => render::RenderError::from(error).to_string(),
+        page::PageError::InvalidPage | page::PageError::TooLarge => "canvas is too large".into(),
+        page::PageError::MediaDependentHeadWidth => {
+            format!("unsupported resource element: {error}")
+        }
         error => error.to_string(),
     }
 }
