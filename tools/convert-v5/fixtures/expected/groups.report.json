@@ -1,0 +1,10 @@
+{
+  "notices": [
+    {
+      "code": "group.empty_dropped",
+      "element": 9,
+      "message": "The group \"empty\" has no children; it is dropped, because a v6 group has at least one.",
+      "page": 0
+    }
+  ]
+}

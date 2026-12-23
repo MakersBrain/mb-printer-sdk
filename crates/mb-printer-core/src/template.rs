@@ -30,14 +30,32 @@ pub fn evaluate(input: &str, fields: &BTreeMap<String, String>) -> Result<String
     )
 }
 pub fn evaluate_with_context(input: &str, context: Context<'_>) -> Result<String, TemplateError> {
+    let mut out = String::new();
+    let mut copied = 0;
+    for (range, value) in expressions(input, context)? {
+        out.push_str(&input[copied..range.start]);
+        out.push_str(&value);
+        copied = range.end;
+    }
+    out.push_str(&input[copied..]);
+    Ok(out)
+}
+/// Every `{{...}}` expression in `input`, as its byte range there and its value, in order.
+/// The text between them is copied unchanged, so a caller can map positions in the input
+/// (such as the boundaries of styled text runs) to positions in the output.
+pub fn expressions(
+    input: &str,
+    context: Context<'_>,
+) -> Result<Vec<(std::ops::Range<usize>, String)>, TemplateError> {
     if input.len() > 1_000_000 {
         return Err(TemplateError::Limit);
     };
-    let mut out = String::new();
-    let mut rest = input;
-    while let Some(a) = rest.find("{{") {
-        out.push_str(&rest[..a]);
-        let after = &rest[a + 2..];
+    let mut found = Vec::new();
+    let mut output_len = 0usize;
+    let mut offset = 0;
+    while let Some(a) = input[offset..].find("{{") {
+        let start = offset + a;
+        let after = &input[start + 2..];
         let b = after.find("}}").ok_or(TemplateError::Unclosed)?;
         let parts: Vec<_> = after[..b].split('|').map(str::trim).collect();
         let mut value = if parts[0] == "@date" {
@@ -57,14 +75,15 @@ pub fn evaluate_with_context(input: &str, context: Context<'_>) -> Result<String
         for f in &parts[1..] {
             value = transform(f, &value, &context)?
         }
-        out.push_str(&value);
-        if out.len() > 1_000_000 {
+        let end = start + 2 + b + 2;
+        output_len += start - offset + value.len();
+        if output_len > 1_000_000 {
             return Err(TemplateError::Limit);
         }
-        rest = &after[b + 2..]
+        found.push((start..end, value));
+        offset = end;
     }
-    out.push_str(rest);
-    Ok(out)
+    Ok(found)
 }
 fn transform(f: &str, v: &str, context: &Context<'_>) -> Result<String, TemplateError> {
     Ok(match f {
@@ -82,6 +101,26 @@ fn transform(f: &str, v: &str, context: &Context<'_>) -> Result<String, Template
                 .map_err(|_| TemplateError::Value(f.into()))?
                 .min(9) as usize;
             let mut out = format_decimal(v, decimals)?;
+            if context.locale.starts_with("fr") {
+                out = out.replace('.', ",")
+            }
+            out
+        }
+        _ if f.starts_with("decimals:") => {
+            // Up to N decimals: rounds like number:N, then drops trailing zeros and a bare point,
+            // so 30.0 prints as 30 while 4.5 keeps its half.
+            let decimals = f[9..]
+                .parse::<u8>()
+                .map_err(|_| TemplateError::Value(f.into()))?
+                .min(9) as usize;
+            let mut out = format_decimal(v, decimals)?;
+            if out.contains('.') {
+                let trimmed = out.trim_end_matches('0').trim_end_matches('.');
+                out = trimmed.to_string();
+            }
+            if out == "-0" {
+                out = "0".into();
+            }
             if context.locale.starts_with("fr") {
                 out = out.replace('.', ",")
             }

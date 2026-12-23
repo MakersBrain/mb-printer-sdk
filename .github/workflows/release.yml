@@ -61,7 +61,10 @@ jobs:
       - name: Build publishable crate archives in registry order
         run: |
           cargo package -p mb-printer-core --locked
-          cargo package --workspace --locked --no-verify
+          # convert-v5 is a development tool that depends on mb-studio-render,
+          # which publish = false keeps out of the registry cargo package builds,
+          # so it cannot be packaged and is never released.
+          cargo package --workspace --exclude convert-v5 --locked --no-verify
       - run: cd target/package/mb-printer-core-$(cat VERSION) && cargo test --locked
       - run: npm ci && npm run build && npm run test:schema && npm run test:wasm-node
         working-directory: crates/mb-printer-wasm

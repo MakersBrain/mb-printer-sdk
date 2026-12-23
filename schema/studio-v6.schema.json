@@ -1,0 +1,900 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://makersbrain.com/schemas/studio-v6.schema.json",
+  "$comment": "SPDX-License-Identifier: AGPL-3.0-or-later. The Studio document format, version 6 (universal editor plan, section 2). Lengths are integer micrometres. Angles are integer millidegrees, clockwise. Ratios are integer permille. The origin is the top-left corner of the page and y grows downwards. Rules that JSON Schema cannot express are listed in studio-v6.md, next to this file.",
+  "title": "MakersBrain Studio document v6",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "id", "title", "createdAt", "modifiedAt", "pages", "outputs"],
+  "properties": {
+    "format": { "const": "makersbrain.studio" },
+    "version": { "const": 6 },
+    "id": { "$ref": "#/$defs/id" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 256 },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "modifiedAt": { "type": "string", "format": "date-time" },
+    "display": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How lengths are shown to the user. Stored values are always micrometres.",
+      "properties": {
+        "unit": { "enum": ["mm", "cm", "in", "pt", "px"], "default": "mm" },
+        "pxPerInch": { "type": "integer", "minimum": 1, "maximum": 2400, "default": 96 }
+      }
+    },
+    "pages": { "type": "array", "minItems": 1, "maxItems": 200, "items": { "$ref": "#/$defs/page" } },
+    "stories": { "type": "array", "items": { "$ref": "#/$defs/story" }, "default": [] },
+    "resources": { "type": "array", "items": { "$ref": "#/$defs/resource" }, "default": [] },
+    "fonts": { "type": "array", "items": { "$ref": "#/$defs/font" }, "default": [] },
+    "swatches": { "type": "array", "items": { "$ref": "#/$defs/swatch" }, "default": [] },
+    "outputs": {
+      "type": "array",
+      "minItems": 1,
+      "description": "At least one (decision W10). Home creates a pdf profile for a blank design, a thermal profile for a label and a label-sheet profile for a label sheet.",
+      "items": { "$ref": "#/$defs/outputProfile" }
+    },
+    "defaultOutput": { "$ref": "#/$defs/id", "description": "Profile used when the user prints or exports without choosing. Absent: the first profile." },
+    "data": { "$ref": "#/$defs/data" },
+    "extensions": {
+      "type": "object",
+      "description": "Data other programs keep in the document, at document level only (decision W14). Studio writes no extension: its own data are ordinary fields, so the makersbrain namespace is reserved.",
+      "propertyNames": { "pattern": "^[A-Za-z0-9._-]+:[A-Za-z0-9._-]+$", "not": { "pattern": "^makersbrain[.:]" } },
+      "default": {}
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$" },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "um": { "type": "integer", "minimum": -100000000, "maximum": 100000000 },
+    "umPositive": { "type": "integer", "minimum": 1, "maximum": 100000000 },
+    "umNonNegative": { "type": "integer", "minimum": 0, "maximum": 100000000 },
+    "permille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+    "millidegrees": { "type": "integer", "minimum": -360000, "maximum": 360000 },
+    "boxThousandths": { "type": "integer", "minimum": -1000, "maximum": 2000, "description": "Thousandths of an element's box, which may lie outside it." },
+    "dither": { "enum": ["auto", "threshold", "bayer", "floyd-steinberg", "atkinson"], "description": "How a monochrome output turns grey levels into dots, as in raster::prepare of mb-printer-core. threshold uses the threshold value; bayer is ordered dithering." },
+    "ditherThreshold": { "type": "integer", "minimum": 0, "maximum": 255, "description": "Grey level from 0 to 255 used by the threshold algorithm." },
+    "hex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "description": "Opaque sRGB colour as #RRGGBB." },
+    "hexAlpha": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$", "description": "sRGB colour as #RRGGBB, or #RRGGBBAA with straight alpha (decision W4)." },
+    "colorRef": {
+      "description": "A literal sRGB colour, with optional alpha, or a reference to a document swatch.",
+      "oneOf": [
+        { "$ref": "#/$defs/hexAlpha" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["swatch"],
+          "properties": { "swatch": { "$ref": "#/$defs/id" } }
+        }
+      ]
+    },
+    "size": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height"],
+      "properties": { "width": { "$ref": "#/$defs/umPositive" }, "height": { "$ref": "#/$defs/umPositive" } }
+    },
+    "bounds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "width", "height"],
+      "properties": {
+        "x": { "$ref": "#/$defs/um" },
+        "y": { "$ref": "#/$defs/um" },
+        "width": { "$ref": "#/$defs/umPositive" },
+        "height": { "$ref": "#/$defs/umPositive" }
+      }
+    },
+    "transform": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "width", "height"],
+      "properties": {
+        "x": { "$ref": "#/$defs/um" },
+        "y": { "$ref": "#/$defs/um" },
+        "width": { "$ref": "#/$defs/umPositive" },
+        "height": { "$ref": "#/$defs/umPositive" },
+        "rotation": { "$ref": "#/$defs/millidegrees", "default": 0 }
+      }
+    },
+
+    "paint": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "color"],
+          "properties": {
+            "type": { "const": "solid" },
+            "color": { "$ref": "#/$defs/colorRef" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "stops"],
+          "properties": {
+            "type": { "enum": ["linear", "radial"] },
+            "angle": { "$ref": "#/$defs/millidegrees", "default": 0, "description": "Linear gradients only." },
+            "stops": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 32,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["offset", "color"],
+                "properties": {
+                  "offset": { "$ref": "#/$defs/permille" },
+                  "color": { "$ref": "#/$defs/colorRef", "description": "Transparency comes from the colour's alpha." }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "pattern", "foreground", "background"],
+          "properties": {
+            "type": { "const": "pattern" },
+            "pattern": { "enum": ["dots", "diagonal", "grid"] },
+            "foreground": { "$ref": "#/$defs/colorRef" },
+            "background": { "$ref": "#/$defs/colorRef" },
+            "scale": { "type": "integer", "minimum": 1, "maximum": 100000, "default": 1000, "description": "Permille of the default pattern size." }
+          }
+        }
+      ]
+    },
+    "stroke": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["paint", "width"],
+      "properties": {
+        "paint": { "$ref": "#/$defs/paint" },
+        "width": { "$ref": "#/$defs/umNonNegative" },
+        "dash": { "enum": ["solid", "dashed", "dotted"], "default": "solid" },
+        "cap": { "enum": ["butt", "round", "square"], "default": "butt" },
+        "join": { "enum": ["miter", "round", "bevel"], "default": "miter" }
+      }
+    },
+
+    "page": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "size", "elements"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "maxLength": 256 },
+        "size": { "$ref": "#/$defs/size" },
+        "trim": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Cut shape of the finished piece. Absent: a plain rectangle.",
+          "properties": {
+            "shape": { "enum": ["rectangle", "round"], "default": "rectangle" },
+            "cornerRadius": { "$ref": "#/$defs/umNonNegative", "default": 0 }
+          }
+        },
+        "bleed": { "$ref": "#/$defs/umNonNegative", "default": 0 },
+        "safeArea": { "$ref": "#/$defs/bounds" },
+        "background": { "$ref": "#/$defs/paint", "description": "Printed under every element. Absent: nothing is printed." },
+        "paperColor": { "$ref": "#/$defs/hex", "description": "Colour of the stock, shown on the canvas and never printed. Absent: white." },
+        "zones": { "type": "array", "items": { "$ref": "#/$defs/zone" }, "default": [] },
+        "guides": {
+          "type": "array",
+          "default": [],
+          "description": "Guides the user placed on this page (decision W12). Shown on the canvas and never printed. Snapping guides stay view state.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["axis", "position"],
+            "properties": { "axis": { "enum": ["x", "y"] }, "position": { "$ref": "#/$defs/um" } }
+          }
+        },
+        "elements": {
+          "type": "array",
+          "maxItems": 10000,
+          "description": "Every element of the page, groups and their children included. Array order is paint order, bottom first.",
+          "items": { "$ref": "#/$defs/element" }
+        }
+      }
+    },
+    "zone": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "bounds"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "maxLength": 256 },
+        "bounds": { "$ref": "#/$defs/bounds" },
+        "cloneOf": { "$ref": "#/$defs/id" }
+      }
+    },
+
+    "element": {
+      "oneOf": [
+        { "$ref": "#/$defs/textFrame" },
+        { "$ref": "#/$defs/image" },
+        { "$ref": "#/$defs/svg" },
+        { "$ref": "#/$defs/line" },
+        { "$ref": "#/$defs/rectangle" },
+        { "$ref": "#/$defs/ellipse" },
+        { "$ref": "#/$defs/triangle" },
+        { "$ref": "#/$defs/polygon" },
+        { "$ref": "#/$defs/star" },
+        { "$ref": "#/$defs/path" },
+        { "$ref": "#/$defs/barcode" },
+        { "$ref": "#/$defs/qr" },
+        { "$ref": "#/$defs/group" }
+      ]
+    },
+    "common": {
+      "type": "object",
+      "required": ["id", "type", "transform"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "maxLength": 256 },
+        "transform": { "$ref": "#/$defs/transform" },
+        "visible": { "type": "boolean", "default": true, "description": "The element's own value. A hidden group hides its children, whatever their own value." },
+        "locked": { "type": "boolean", "default": false, "description": "The element's own value. A locked group locks its children, whatever their own value." },
+        "opacity": { "$ref": "#/$defs/permille", "default": 1000, "description": "The element's own opacity. Opacities multiply down the chain of enclosing groups." },
+        "constraints": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Only the kinds that have behaviour today (decision W8).",
+          "properties": {
+            "preserveAspect": { "type": "boolean", "description": "Resizing keeps the width-to-height ratio." },
+            "zone": { "$ref": "#/$defs/id", "description": "A zone of the same page. The transform is relative to the zone's origin. An element without its own zone takes the zone of its nearest enclosing group that has one, and its transform is then relative to that zone." }
+          }
+        }
+      }
+    },
+    "shapePaint": {
+      "type": "object",
+      "properties": {
+        "fill": { "$ref": "#/$defs/paint", "description": "Absent: not filled." },
+        "stroke": { "$ref": "#/$defs/stroke", "description": "Absent: no outline." }
+      }
+    },
+    "randomness": {
+      "type": "object",
+      "properties": {
+        "randomAmount": { "$ref": "#/$defs/permille", "default": 0 },
+        "randomSeed": { "type": "integer", "minimum": 0, "maximum": 4294967295 }
+      }
+    },
+
+    "textFrame": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        {
+          "type": "object",
+          "required": ["type", "story", "overflow"],
+          "properties": {
+            "type": { "const": "text" },
+            "story": { "$ref": "#/$defs/id" },
+            "overflow": { "enum": ["no-wrap", "word-wrap", "clip", "shrink-to-fit", "auto-height"] },
+            "verticalAlign": { "enum": ["top", "middle", "bottom"], "default": "top" },
+            "inset": { "$ref": "#/$defs/umNonNegative", "default": 0 },
+            "path": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["element"],
+              "description": "Sets the text along a path element of the same page.",
+              "properties": { "element": { "$ref": "#/$defs/id" }, "offset": { "$ref": "#/$defs/permille", "default": 0 } }
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "image": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        {
+          "type": "object",
+          "required": ["type", "resource"],
+          "properties": {
+            "type": { "const": "image" },
+            "resource": { "$ref": "#/$defs/sha256" },
+            "fit": { "enum": ["contain", "cover", "stretch"], "default": "contain" },
+            "crop": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["x", "y", "width", "height"],
+              "description": "Visible part of the source image, in permille of the source image's width and height, whatever its size in pixels: x 250 starts a quarter of the way across. The editor's crop fractions times 1,000.",
+              "properties": {
+                "x": { "$ref": "#/$defs/permille" },
+                "y": { "$ref": "#/$defs/permille" },
+                "width": { "type": "integer", "minimum": 1, "maximum": 1000 },
+                "height": { "type": "integer", "minimum": 1, "maximum": 1000 }
+              }
+            },
+            "rasterHint": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Used only when a monochrome output prepares its pages (raster::prepare in mb-printer-core). For this image, dither and threshold take precedence over the profile's raster setting; left out, the profile's value applies.",
+              "properties": {
+                "dither": { "$ref": "#/$defs/dither" },
+                "threshold": { "$ref": "#/$defs/ditherThreshold" },
+                "invert": { "type": "boolean", "default": false }
+              }
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "svg": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        {
+          "type": "object",
+          "required": ["type", "resource"],
+          "properties": { "type": { "const": "svg" }, "resource": { "$ref": "#/$defs/sha256" } }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "line": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        {
+          "type": "object",
+          "required": ["type", "stroke"],
+          "properties": { "type": { "const": "line" }, "stroke": { "$ref": "#/$defs/stroke" } }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "rectangle": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        { "$ref": "#/$defs/shapePaint" },
+        {
+          "type": "object",
+          "required": ["type"],
+          "properties": { "type": { "const": "rectangle" }, "cornerRadius": { "$ref": "#/$defs/umNonNegative", "default": 0 } }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "ellipse": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        { "$ref": "#/$defs/shapePaint" },
+        { "type": "object", "required": ["type"], "properties": { "type": { "const": "ellipse" } } }
+      ],
+      "unevaluatedProperties": false
+    },
+    "triangle": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        { "$ref": "#/$defs/shapePaint" },
+        { "type": "object", "required": ["type"], "properties": { "type": { "const": "triangle" } } }
+      ],
+      "unevaluatedProperties": false
+    },
+    "polygon": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        { "$ref": "#/$defs/shapePaint" },
+        { "$ref": "#/$defs/randomness" },
+        {
+          "type": "object",
+          "required": ["type", "sides"],
+          "properties": {
+            "type": { "const": "polygon" },
+            "sides": { "type": "integer", "minimum": 3, "maximum": 64 },
+            "rounded": { "$ref": "#/$defs/permille", "default": 0 }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "star": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        { "$ref": "#/$defs/shapePaint" },
+        { "$ref": "#/$defs/randomness" },
+        {
+          "type": "object",
+          "required": ["type", "points"],
+          "properties": {
+            "type": { "const": "star" },
+            "points": { "type": "integer", "minimum": 3, "maximum": 64 },
+            "innerRadius": { "$ref": "#/$defs/permille", "default": 500 },
+            "rounded": { "$ref": "#/$defs/permille", "default": 0 }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "pathCommand": {
+      "description": "Coordinates are fractions of the element's box (0 to 1, values outside are allowed until the box is rebased), as in today's editor.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "values"],
+          "properties": {
+            "kind": { "enum": ["M", "L"] },
+            "values": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "values"],
+          "properties": {
+            "kind": { "const": "C" },
+            "values": { "type": "array", "items": { "type": "number" }, "minItems": 6, "maxItems": 6 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "values"],
+          "properties": {
+            "kind": { "const": "Q" },
+            "values": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {
+            "kind": { "const": "Z" },
+            "values": { "type": "array", "maxItems": 0 }
+          }
+        }
+      ]
+    },
+    "path": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        { "$ref": "#/$defs/shapePaint" },
+        {
+          "type": "object",
+          "required": ["type", "commands"],
+          "properties": {
+            "type": { "const": "path" },
+            "commands": { "type": "array", "minItems": 1, "maxItems": 100000, "items": { "$ref": "#/$defs/pathCommand" } },
+            "fillRule": { "enum": ["nonzero", "evenodd"], "default": "nonzero" },
+            "outlinedText": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["text"],
+              "description": "Present when the path was made by converting text to outlines.",
+              "properties": { "text": { "type": "string" }, "font": { "$ref": "#/$defs/id" } }
+            },
+            "generator": { "$ref": "#/$defs/pathGenerator" }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "pathGenerator": {
+      "description": "Parameters that regenerate the path, as integers in the units below: the editor's values are rounded half away from zero. Removing the generator keeps the commands as a plain path.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "turns", "divergence", "innerRadius", "reverse"],
+          "properties": {
+            "kind": { "const": "spiral" },
+            "turns": { "type": "integer", "minimum": 1, "maximum": 1000000, "description": "Thousandths of a turn." },
+            "divergence": { "type": "integer", "minimum": 1, "maximum": 100000, "description": "Thousandths." },
+            "innerRadius": { "$ref": "#/$defs/permille" },
+            "reverse": { "type": "boolean" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "perspective", "vanishing", "depth"],
+          "properties": {
+            "kind": { "const": "box3d" },
+            "perspective": { "enum": ["one-point", "two-point"] },
+            "vanishing": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 2,
+              "description": "Vanishing points in thousandths of the element box from its top-left corner, as the editor stores them. A point may lie outside the box, from -1000 to 2000 on each axis.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["x", "y"],
+                "properties": { "x": { "$ref": "#/$defs/boxThousandths" }, "y": { "$ref": "#/$defs/boxThousandths" } }
+              }
+            },
+            "depth": { "type": "integer", "minimum": 50, "maximum": 2000, "description": "The editor's depth times 1,000: from 50 to 2000, 1000 by default." },
+            "faceFills": { "type": "array", "maxItems": 6, "items": { "$ref": "#/$defs/colorRef" }, "description": "Fill of each face, in the order of the path's subpaths. Absent and empty mean the same: the path is filled as a whole, with its own fill." }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "width", "thinning", "angle", "mass", "fixation"],
+          "properties": {
+            "kind": { "const": "dipPen" },
+            "width": { "$ref": "#/$defs/umPositive" },
+            "thinning": { "$ref": "#/$defs/permille", "description": "The editor's percentage times 10: from 0 to 1000, 100 by default." },
+            "angle": { "$ref": "#/$defs/millidegrees" },
+            "mass": { "type": "integer", "minimum": 200, "maximum": 10000, "description": "The editor's mass times 1,000, with no 1,000 cap: from 200 to 10000, 2000 by default." },
+            "fixation": { "type": "integer", "minimum": -180000, "maximum": 180000, "description": "Millidegrees, from -180 to 180 degrees as in the editor: -90000 by default." },
+            "pressureSensitive": { "type": "boolean", "default": false },
+            "minWidth": { "$ref": "#/$defs/umNonNegative" },
+            "maxWidth": { "$ref": "#/$defs/umPositive" }
+          }
+        }
+      ]
+    },
+    "barcode": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        {
+          "type": "object",
+          "required": ["type", "data", "symbology"],
+          "properties": {
+            "type": { "const": "barcode" },
+            "data": { "type": "string", "maxLength": 4096, "description": "May contain {{field}} expressions." },
+            "symbology": { "enum": ["code128", "ean13", "upc-a", "code39"] },
+            "humanReadable": { "type": "boolean", "default": true },
+            "color": { "$ref": "#/$defs/colorRef" }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "qr": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        {
+          "type": "object",
+          "required": ["type", "data", "errorCorrection"],
+          "properties": {
+            "type": { "const": "qr-code" },
+            "data": { "type": "string", "maxLength": 4096, "description": "May contain {{field}} expressions." },
+            "errorCorrection": { "enum": ["L", "M", "Q", "H"] },
+            "quietZone": { "type": "integer", "minimum": 0, "maximum": 16, "default": 4 },
+            "fitToBox": { "type": "boolean", "default": false },
+            "color": { "$ref": "#/$defs/colorRef" }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "group": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        {
+          "type": "object",
+          "required": ["type", "children"],
+          "properties": {
+            "type": { "const": "group" },
+            "children": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+
+    "charStyle": {
+      "type": "object",
+      "properties": {
+        "font": { "$ref": "#/$defs/id", "description": "A document font. Absent: the story's default font." },
+        "size": { "$ref": "#/$defs/umPositive" },
+        "color": { "$ref": "#/$defs/colorRef" },
+        "italic": { "type": "boolean" },
+        "underline": { "type": "boolean" },
+        "letterSpacing": { "$ref": "#/$defs/um" }
+      }
+    },
+    "paragraphStyle": {
+      "type": "object",
+      "properties": {
+        "align": { "enum": ["left", "center", "right", "justify"] },
+        "lineHeight": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 10000,
+          "description": "Baseline-to-baseline distance in permille of the font size, with the font's ascent and descent centred in each line as in CSS. Left out of both the paragraph's settings and the story's defaults: the v4 layout, with lines one font size apart and the first baseline one font size below the top, which converted labels without lineHeightPermille keep. Studio writes lineHeight for new text, 1200 by default."
+        }
+      }
+    },
+    "story": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "defaults", "text"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "defaults": {
+          "type": "object",
+          "allOf": [{ "$ref": "#/$defs/charStyle" }, { "$ref": "#/$defs/paragraphStyle" }],
+          "required": ["font", "size"],
+          "description": "Every story names its font, so the canvas and every output draw the same face (decision W7).",
+          "unevaluatedProperties": false
+        },
+        "text": { "type": "string", "maxLength": 1000000, "description": "The whole story. A line feed separates paragraphs. May contain {{field}} expressions." },
+        "runs": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Styled pieces whose texts join to exactly text. Each falls back to defaults for what it leaves out. Absent: the whole text uses defaults.",
+          "items": {
+            "type": "object",
+            "allOf": [
+              { "type": "object", "required": ["text"], "properties": { "text": { "type": "string", "minLength": 1 } } },
+              { "$ref": "#/$defs/charStyle" }
+            ],
+            "unevaluatedProperties": false
+          }
+        },
+        "paragraphs": {
+          "type": "array",
+          "description": "Settings of each paragraph, in order. Absent or shorter than the text: defaults apply.",
+          "items": { "type": "object", "allOf": [{ "$ref": "#/$defs/paragraphStyle" }], "unevaluatedProperties": false }
+        },
+        "frames": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "description": "Reserved for flow mode: the threaded frames that show this story, in reading order. Absent: one frame shows it.",
+          "items": { "$ref": "#/$defs/id" }
+        }
+      }
+    },
+
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sha256", "mediaType", "byteLength"],
+      "description": "Keyed by the SHA-256 of its bytes, with no other id (decision W6). The same bytes inserted twice are one entry, so the name and origin are those of the first insert. Each element keeps its own name.",
+      "properties": {
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "name": { "type": "string", "maxLength": 256 },
+        "mediaType": { "type": "string", "pattern": "^[a-z0-9.+-]+/[a-z0-9.+-]+$" },
+        "byteLength": { "type": "integer", "minimum": 1, "maximum": 52428800 },
+        "origin": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["key", "source"],
+          "description": "Where an inserted asset came from. The key never names an account.",
+          "properties": { "key": { "type": "string", "maxLength": 512 }, "source": { "enum": ["browser", "drive", "library", "external", "team"] } }
+        },
+        "dataBase64": { "type": "string", "description": "Flat .mbs.json files only. In a .mbs package the bytes are in resources/<sha256>." }
+      }
+    },
+    "font": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "family", "weight", "style", "source"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "family": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "weight": { "type": "integer", "minimum": 100, "maximum": 900 },
+        "style": { "enum": ["normal", "italic"] },
+        "source": {
+          "description": "Decision W7. Every outline face, Studio's bundled fonts and DejaVu Sans included, is an embedded resource. builtin names a face the renderer has without any resource.",
+          "oneOf": [
+            { "type": "object", "additionalProperties": false, "required": ["resource"], "properties": { "resource": { "$ref": "#/$defs/sha256" } } },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["builtin"],
+              "properties": {
+                "builtin": {
+                  "enum": ["bitmap-8x8"],
+                  "description": "The SDK's 8x8 bitmap face (font8x8 in mb-printer-core). ASCII only. It is the face of v5 text whose fontResource is null, so converted thermal labels print byte-identical."
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "swatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "color"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "color": { "$ref": "#/$defs/hex", "description": "sRGB value, used on screen and wherever no other value applies." },
+        "cmyk": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "$ref": "#/$defs/permille" }, "description": "Optional process value for CMYK outputs." },
+        "lab": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": { "type": "integer", "minimum": -20000, "maximum": 20000 },
+          "description": "Optional CIE Lab value in hundredths (L from 0 to 10000)."
+        },
+        "spot": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name"],
+          "description": "Makes the swatch a spot channel. The name is written into PDF separations.",
+          "properties": {
+            "name": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "book": { "type": "string", "maxLength": 128 },
+            "role": { "enum": ["ink", "cut", "white", "varnish", "foil", "score", "perforation", "engrave"], "default": "ink" }
+          }
+        }
+      }
+    },
+
+    "sheetGrid": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "paperWidth", "paperHeight", "rows", "columns", "labelWidth", "labelHeight", "marginLeft", "marginTop", "gapX", "gapY"],
+      "properties": {
+        "kind": { "const": "grid" },
+        "paperWidth": { "$ref": "#/$defs/umPositive" },
+        "paperHeight": { "$ref": "#/$defs/umPositive" },
+        "rows": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "columns": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "labelWidth": { "$ref": "#/$defs/umPositive" },
+        "labelHeight": { "$ref": "#/$defs/umPositive" },
+        "marginLeft": { "$ref": "#/$defs/umNonNegative" },
+        "marginTop": { "$ref": "#/$defs/umNonNegative" },
+        "gapX": { "$ref": "#/$defs/umNonNegative" },
+        "gapY": { "$ref": "#/$defs/umNonNegative" }
+      }
+    },
+    "sheetExplicit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "paperWidth", "paperHeight", "slots"],
+      "properties": {
+        "kind": { "const": "explicit" },
+        "paperWidth": { "$ref": "#/$defs/umPositive" },
+        "paperHeight": { "$ref": "#/$defs/umPositive" },
+        "slots": { "type": "array", "minItems": 1, "maxItems": 1000, "items": { "$ref": "#/$defs/bounds" } }
+      }
+    },
+    "continuous": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lengthMode"],
+      "properties": {
+        "lengthMode": { "enum": ["fixed", "fit-content"] },
+        "fixedLength": { "$ref": "#/$defs/umPositive" },
+        "leadingMargin": { "$ref": "#/$defs/umNonNegative", "default": 0 },
+        "trailingMargin": { "$ref": "#/$defs/umNonNegative", "default": 0 },
+        "minLength": { "$ref": "#/$defs/umPositive" },
+        "maxLength": { "$ref": "#/$defs/umPositive" },
+        "batchLength": { "enum": ["per-record", "uniform-longest"], "default": "per-record" }
+      }
+    },
+    "outputProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "kind", "colour"],
+      "description": "Where the design goes, as intent only (decision D4). The printer, route, pairing and tokens stay on the device.",
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "kind": { "enum": ["thermal", "label-sheet", "page-print", "pdf", "image", "cut"] },
+        "pages": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/id" }, "description": "Pages this profile outputs, at least one. Absent: every page." },
+        "colour": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["space"],
+          "properties": {
+            "space": { "enum": ["mono", "grey", "srgb", "cmyk"] },
+            "icc": { "type": "string", "maxLength": 128, "description": "Name of a bundled output profile, for example FOGRA39." },
+            "spots": { "enum": ["separate", "process", "omit"], "default": "process", "description": "separate: keep spot channels (PDF separations, cutter layers). process: print each ink spot with its fallback colour, the swatch's cmyk on a cmyk output when it has one, and its color otherwise, and leave out the spots of the special roles cut, white, varnish, foil, score, perforation and engrave. omit: leave them out." }
+          }
+        },
+        "dpi": { "type": "integer", "minimum": 72, "maximum": 2400 },
+        "raster": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "How a monochrome output (colour space mono) turns its pages into dots: the page default, which an image's rasterHint overrides for that image. Other colour spaces ignore it. Invert exists only per image.",
+          "properties": {
+            "dither": { "$ref": "#/$defs/dither", "default": "auto" },
+            "threshold": { "$ref": "#/$defs/ditherThreshold", "default": 128 }
+          }
+        },
+        "marks": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Marks added to the output. A thermal output draws no marks, whatever is set here: a converted label keeps its v5 registration marks setting, which only SVG export ever drew.",
+          "properties": {
+            "crop": { "type": "boolean", "default": false },
+            "bleed": { "type": "boolean", "default": false },
+            "registration": { "enum": ["none", "generic", "silhouette"], "default": "none" }
+          }
+        },
+        "imposition": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sheet"],
+          "properties": {
+            "sheet": {
+              "oneOf": [
+                { "type": "object", "additionalProperties": false, "required": ["preset"], "properties": { "preset": { "type": "string", "minLength": 1, "maxLength": 128 } } },
+                { "$ref": "#/$defs/sheetGrid" },
+                { "$ref": "#/$defs/sheetExplicit" }
+              ]
+            },
+            "firstSlot": { "type": "integer", "minimum": 0, "default": 0 },
+            "fillOrder": { "enum": ["row-major", "column-major"], "default": "row-major" }
+          }
+        },
+        "media": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "preset": { "type": "string", "maxLength": 128, "description": "A media preset id from mb-printer-core, checked when the job is prepared." },
+            "printableBounds": { "$ref": "#/$defs/bounds" },
+            "continuous": { "$ref": "#/$defs/continuous" }
+          }
+        },
+        "printer": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "A printer model, never a device.",
+          "properties": {
+            "model": { "type": "string", "minLength": 1, "maxLength": 64 },
+            "density": { "type": "integer", "minimum": 1, "maximum": 8, "description": "1 to 8. mb-printer-core maps it onto each protocol's own density or heat setting; P12 and Brother printers ignore it." }
+          }
+        }
+      },
+      "allOf": [
+        { "if": { "properties": { "kind": { "const": "thermal" } } }, "then": { "required": ["dpi"], "properties": { "colour": { "properties": { "space": { "const": "mono" } } } } } },
+        { "if": { "properties": { "kind": { "const": "label-sheet" } } }, "then": { "required": ["imposition"] } },
+        { "if": { "properties": { "kind": { "const": "image" } } }, "then": { "required": ["dpi"] } }
+      ]
+    },
+
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fields"],
+      "properties": {
+        "fields": {
+          "type": "array",
+          "maxItems": 512,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["key"],
+            "properties": { "key": { "type": "string", "minLength": 1, "maxLength": 1024 }, "label": { "type": "string", "maxLength": 256 } }
+          }
+        },
+        "derived": {
+          "type": "array",
+          "description": "Computed columns, evaluated in order after the record's own fields. Absent and empty mean the same: none.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "expression"],
+            "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 1024 }, "expression": { "type": "string", "minLength": 1, "maxLength": 4096 } }
+          }
+        },
+        "quantityField": { "type": "string", "minLength": 1, "maxLength": 1024 },
+        "records": {
+          "type": "array",
+          "description": "Data rows saved with the design (decision W13). The app decides when rows are left out, for example for a template or before a shared save. Absent and empty mean the same: no rows are saved. The 1,000 limit applies to a job, not to the stored rows.",
+          "items": { "type": "object", "additionalProperties": { "type": "string", "maxLength": 65536 } }
+        },
+        "previewRecord": { "type": "integer", "minimum": 0, "default": 0 }
+      }
+    }
+  }
+}

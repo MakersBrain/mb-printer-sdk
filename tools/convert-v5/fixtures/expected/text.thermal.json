@@ -1,0 +1,23 @@
+{
+  "editor": {
+    "black": 19334,
+    "dither": "Auto",
+    "height": 400,
+    "sha256": "e2abbf31ce9e499680529ab1f8c7f3b5eee446260e757399d54df5aebe28dc5e",
+    "width": 639
+  },
+  "editorDrawings": [
+    {
+      "drawnIn": "saved file and print",
+      "element": "path",
+      "id": "baseline"
+    }
+  ],
+  "saved": {
+    "black": 19334,
+    "dither": "Auto",
+    "height": 400,
+    "sha256": "e2abbf31ce9e499680529ab1f8c7f3b5eee446260e757399d54df5aebe28dc5e",
+    "width": 639
+  }
+}

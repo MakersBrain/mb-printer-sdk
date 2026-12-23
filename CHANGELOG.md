@@ -8,6 +8,322 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 - Add qualified, allowlisted SNMP writes for system contact and location with
   a pre-write read, a single no-retry `SET`, and read-back verification.
 
+- The Studio v6 schema takes the follow-ups S9 to S13 of the E1 stories'
+  Appendix C.3 and C.4. `printer.density` of an output profile is now 1 to
+  8, the range `protocol::plan` accepts, instead of 1 to 15, whose 9 to 15
+  passed the schema and failed the job. A data field's `key`, a derived
+  column's `name` and `quantityField` may now have 1,024 characters instead
+  of 128, as the editor's table headers do, and the v5 converter
+  (unpublished) refuses only keys and names longer than that; v5 has no
+  density, so the converter writes none. The descriptions of
+  `colour.spots` (`process` prints ink spots with their fallback colour and
+  leaves out the special roles), `outputs` (a new label sheet gets a
+  `label-sheet` profile) and `colour.icc` (no longer "CMYK only") change,
+  as do `schema/studio-v6.md`, `schema/studio-output-profile.md` and the
+  generated Rust types of `mb-studio-render`. No fixture changes. Nothing in
+  the label formats or the npm package changes.
+
+- The v5 to v6 converter in `tools/convert-v5` (unpublished) is finished
+  (story E1-18). It checks every document it makes with
+  `mb_studio_render::model::validate` and refuses the file with the new
+  `Refusal::InvalidV6` when the document fails, naming each error's code, v6
+  field and v5 element, never a value: in practice a template expression
+  that v6 rule 8 refuses (an unclosed `{{` or an unknown transform in a text,
+  a barcode or QR code's data or a derived column), which v5 printed as typed
+  only when the design had no records and no v6 text prints as v5 did both
+  with and without records, or a document larger than the 16 MiB a flat file
+  may be, which is then also checked as a package's `document.json` so its
+  other errors are named too. `UNMAPPED` and the command's warning are
+  removed. The converted
+  document and report of every corpus file are committed in
+  `tools/convert-v5/fixtures/expected/` and checked byte for byte by
+  `tests/golden.rs` (`UPDATE_CONVERTED=1` rewrites them), with a check that
+  no output holds a placeholder. The four known v5 labels, converted, with
+  their reports and thermal records, are new fixtures in
+  `fixtures/v6/converted/`, which stay after the converter is deleted and
+  which mb-studio-render's `tests/converted.rs` checks against the schema and
+  `validate`. Nothing in the label formats, the published crates or the npm
+  package changes.
+
+- The v5 to v6 converter in `tools/convert-v5` (unpublished) writes the
+  paints, resources and extensions (story E1-15, rows M11, M12, M16 to M18,
+  M20 and O7), as v5 printed them: fills, strokes, gradients, patterns and a
+  3D box's face fills keep their alpha where the editor printed the shape as
+  a drawing, read as resvg read them, and are opaque where the SDK printed it
+  natively; a native rectangle's stroke has a mitre join, the SDK's square
+  corners, and a 3D box with face fills a solid stroke; barcode and QR
+  colours; an image's crop in permille of the source, its inversion, and its
+  dither where the label printed with it; resources keyed by the SHA-256 of
+  their bytes, a font of the editor state by the state's bytes, with the
+  editor's names and portable origins and standard base64; other programs'
+  extensions. It reports `colour.unparsed`, `image.crop_output_changes`,
+  `image.dither_unused`, `resource.merged`, `resource.origin_dropped`,
+  `extension.dropped`, and the new `paint.unused_dropped` and
+  `resource.name_cut`, proposed for rows M11 and M17, and refuses a gradient
+  of more than 32 stops. With E1-16 and E1-17, every area is mapped:
+  `UNMAPPED` is empty, the command no longer warns, the marker swatch
+  `convert-v5.unmapped-paint` is gone, and every converted document of the
+  tests passes the whole `model::validate` with no placeholder. The
+  converter depends on base64 0.22 and svgtypes 0.15, both already in the
+  lock file for the SDK; the licence inventory does not change. Nothing in
+  the label formats, the published crates or the npm package changes.
+
+- The v5 to v6 converter in `tools/convert-v5` (unpublished) writes text
+  (story E1-16, rows T1 to T9): each text frame shows a story of its own with
+  the editor's normalised runs, and the document has a font for each face the
+  text prints in, as the editor's print path sends it to the SDK, which a
+  test checks for every text element of the corpus. Text without a font
+  resource gets the font `bitmap-8x8` (`builtin: bitmap-8x8`), reported with
+  `font.bitmap` when the editor showed it in another family than
+  `sans-serif`; an embedded face is a font naming its resource by the
+  SHA-256 the v5 file gives it (for a face only the editor state holds, the
+  SHA-256 of the state's bytes), with the editor state's family, weight and
+  style, or those of the font's `name`, `OS/2` and `head` tables. No font
+  file is added: the four known files print in the bitmap face alone. Text
+  colours are opaque, as the editor's print path sends them. Converted text
+  always gets the line height the editor shows and sends to direct and v5
+  local printing: the file's `lineHeightPermille`, else the editor state's
+  `lineHeight`, else 1.2, in permille; one outside 100 to 10000 is refused.
+  Cloud prints and local agents without document-v5 printed all text in the
+  v4 stacked layout, because the downgrade drops the field from every
+  element; the five test-fixture frames without it in the file
+  (`product-label`, `sdk-v5-text`) now print as direct printing printed
+  them. A text path on a path becomes the frame's `path`, in
+  permille, and any other is dropped with `text_path.dropped`; outlined text
+  names its font. Converted documents now fail validation only for the
+  missing output profile, the resources E1-15 writes and the line stroke
+  marker. The converter depends on `wuff` at the version mb-printer-core
+  already uses, to read the names of WOFF and WOFF2 faces; the licence
+  inventory does not change, and nothing in the label formats, the published
+  crates or the npm package changes.
+
+- The v5 to v6 converter in `tools/convert-v5` (unpublished) gives every
+  converted document its output profile and its data (story E1-17, rows O1 to
+  O6 and D1 to D4): one profile `thermal`, `kind: thermal`, mono, with the
+  file's DPI, its printable bounds when they differ from the page, the
+  continuous settings the editor prints with when the media are continuous,
+  registration marks as `generic`, no printer model or density, and as
+  `raster` the dither the editor prints with (`auto` and 128 for a file with
+  none). It is named `Thermal <width> × <height> mm, <dpi> dpi`, sizes written
+  as JavaScript writes the millimetres. `data` holds the editor's fields with
+  their labels, derived columns, quantity field, records and the record the
+  editor prints as `previewRecord`, the derived columns v5 flattened into the
+  fields and records taken out again. A field label longer than 256
+  characters is cut with the new notice `data.label_cut`, and a derived
+  column's own label, which v6 cannot hold, is dropped with the new notice
+  `data.label_dropped` (row D1). A DPI, continuous setting or other template
+  value v6 cannot hold refuses the file with `Refusal::NotRepresentable`. Converted documents now pass the schema and fail
+  `model::validate` only for the story, resource and line swatch references
+  of E1-15 and E1-16. No dependency, feature or lock entry changes, and
+  nothing in the label formats, the published crates or the npm package
+  changes.
+
+- The v5 to v6 converter in `tools/convert-v5` (unpublished) writes the page
+  and the elements (story E1-14, rows M1 to M10, M13 to M15 and M19): one page
+  with the media's size, round trim, bleed, safe area, background, paper
+  colour and zones; the elements in a stable sort by `zIndex`, flat, with
+  groups keeping their children and getting boxes computed from them as the
+  editor fits them; transforms in micrometres and millidegrees with the
+  editor's rounding, opacity in permille, aspect and zone constraints, names,
+  each element's own visibility and locking, and the shape, path, generator,
+  barcode and QR code fields, polygon and star values clamped to what the
+  editor draws and prints, and generator values to the schema's range. Element
+  and zone ids outside the v6 pattern are replaced in every reference, as the
+  v6 types cannot hold them. It now reports `group.empty_dropped`,
+  `view.dropped`, `constraint.dropped`, `generator.clamped`,
+  `element.name_cut`, `id.replaced`, `colour.unparsed` for a paper colour, and
+  the new `qr.quiet_zone_clamped` for a quiet zone above the 16 modules v6
+  holds, proposed for row M15. Barcode or QR data longer than v6 allows, a
+  length beyond its 100 m, or a path without commands refuses the file with
+  the new `Refusal::NotRepresentable`. Fields of the later stories are left
+  out or point at what those stories write (stories, resources, a marker
+  swatch `convert-v5.unmapped-paint` for line strokes; an outlined text's font
+  is left out), so converted documents still do not validate, for those
+  references and the missing output profile only. No dependency, feature or
+  lock entry changes, and nothing in the label formats, the published crates
+  or the npm package changes.
+
+- The v5 to v6 converter in `tools/convert-v5` (unpublished) reads a file
+  as the editor reads it (story E1-13): `EditorView`, from the new
+  `convert_v5::editor_view`, ports mb-studio's `decodeEditorMetadata` and
+  `fromSdkDocument`, with each element's saved visibility and locking, shapes
+  restored from their saved fallback, the `makersbrain.render:images` and
+  `makersbrain.render:dither` extensions, and the dither the editor prints
+  with. For all 18 corpus files it equals the editor's own reading. Numbers
+  are read exactly, with `str::parse::<f64>`, by the converter's own JSON
+  parser: `serde_json` misreads 47 path values of the corpus by one unit in
+  the last place, and neither its `float_roundtrip` nor its `raw_value`
+  feature is turned on, as both change how other crates in a workspace build
+  parse JSON. A field of the editor state that the editor drops or clamps is
+  dropped or clamped the same way, with the new notice
+  `editor_state.field_invalid`. Nothing is mapped to v6 yet. No dependency,
+  feature or lock entry changes, and nothing in the label formats, the
+  published crates or the npm package changes.
+
+- Start the one-time v5 to v6 converter in `tools/convert-v5` (unpublished):
+  the `convert-v5` command converts a file (`-o`, `--report`) or a folder,
+  offline and to the same bytes on every run; it never reads the clock, and a
+  file without valid times in its editor state is refused unless
+  `--converted-at` gives one. It reads a file with mb-printer-core's
+  `Document::from_json` and `validate`, refuses anything but version 5 with a
+  message naming the version found, and writes the v6 header: the editor's
+  id, or `v5-` and 32 hex digits of the file's SHA-256, the name as a title
+  cut to 256 characters, the times, `format` and `version`. The output is
+  canonical, keys sorted by code point and numbers as `JSON.stringify`
+  writes them, so mb-studio can write the same bytes, and a report lists
+  every change with a stable code from the conversion rules, or
+  `editor_state.ignored` for an editor state that is not an object. Pages,
+  paints, text, the output profile and data follow in the next stories;
+  until then converted documents do not validate, and the command says so.
+  `mb-studio-render` exports `model::is_date_time`, the date-time check of
+  its schema step. CI and releases no longer build a `convert-v5` archive:
+  the tool now depends on `mb-studio-render`, which `publish = false` keeps
+  out of `cargo package`'s local registry. Nothing in the label formats, the
+  published crates or the npm package changes.
+
+- Add `docs/engine-api.md`, the Rust side of the Studio engine contract
+  (story E1-09): the function each `Engine` and `PrinterClient` method will
+  be exported as, the resource store, the synchronous calls of the inline
+  host, what crosses as bytes and the wire error. It maps each of the 31
+  functions `mb-printer-wasm` exports today to the methods that replace it,
+  or gives the reason it is dropped (`importV3`, `extractLaPoste`) or stays
+  outside the contract (`decodeIpp`, `encodeIpp`).
+  `crates/mb-printer-wasm/tests/engine_api.rs` fails when an export is
+  missing from that table, listed twice or not exported. Nothing in the label
+  formats, the crates' APIs or the npm package changes.
+
+- Add the v5 corpus that the one-time v5 to v6 converter will be tested on:
+  `tools/convert-v5/fixtures/v5/` holds eighteen v5 files, fourteen written by
+  mb-studio's editor to cover every field of `mb-label-v5.schema.json` and of
+  the editor state and the four known v5 files, each with the document the
+  editor reads back and the document it prints. `tools/convert-v5` is a new,
+  unpublished workspace crate, empty until the converter lands; its test
+  `tests/thermal_records.rs` records what today's renderer prints for each
+  file in `tools/convert-v5/fixtures/expected/` and fails when the output
+  changes. Nothing in the label formats, the published crates or the npm
+  package changes.
+
+- `mb-studio-render` can now validate a Studio version 6 document:
+  `model::validate(json, Container, &DocumentLimits)` refuses an input over
+  16 MiB before parsing it, reads the JSON as I-JSON (RFC 7493) with every
+  integral number an integer within plus or minus 2^53 - 1, checks the
+  per-document limits (200 pages, 10,000 elements, 1,000 resources, 50 MiB
+  per resource), validates against `schema/studio-v6.schema.json`,
+  deserialises into the generated types and checks rules 1 to 9 and 11 of
+  `schema/studio-v6.md`. Rule 7 differs between a flat file
+  (`Container::Flat`) and a package's `document.json`
+  (`Container::Package`). `model::parse_document_json` and
+  `model::validate_value` are its two halves and `model::MAX_DOCUMENT_BYTES`
+  its 16 MiB cap; the `.mbs` contract's reference reader now reads and
+  validates `document.json` with them. Errors are `ModelError`s
+  with a code such as `document.reference`, a fixed message and details
+  limited to a page index and a field made of schema names and indices, so
+  they never carry document data; at most 100 are returned, and hostile
+  documents cost time and memory in proportion to their size. The schema is
+  checked by an interpreter written for it (`model::check_schema`), so the
+  wasm32 build validates without the `jsonschema` crate; `jsonschema` is
+  native and test only, behind the new `schema` feature
+  (`model::conforms_with_jsonschema`), and the tests require both to agree.
+  The `model` feature adds base64 and sha2 for the resource checks.
+  `fixtures/v6/invalid-semantic/` holds 47 schema-valid documents, each
+  breaking one rule, derived from the marked document in `fixtures/v6/marked/`.
+  Nothing in the label formats, the published crates' APIs or the npm
+  package changes.
+
+- Add `schema/studio-output-profile.md`, the output profile contract of
+  Studio version 6 documents: for every profile field, whether the schema,
+  the document rules or mb-printer-core when a job is prepared checks it, and
+  the values the printer fields take (`printer.model` is an id from
+  `crates/mb-printer-core/data/printers.json`, `media.preset` a preset that
+  `media::presets_for` lists for that model). A new test in `mb-studio-render`
+  checks every model and preset of the v6 fixtures against mb-printer-core's
+  catalogue, which becomes a dev-dependency of `mb-studio-render` for tests
+  only; the crate's archive leaves both the dependency and the test out. The
+  thermal label fixture, and the invalid fixtures derived from it, now name
+  the M110's `50x30` media preset. Nothing in the label formats, the
+  published crates' APIs or the npm package changes.
+
+- Add the `.mbs` package contract (`schema/studio-package.md`): the zip
+  layout of a Studio v6 package, its limits, what a reader refuses with which
+  `package.*` code, and what it ignores with a notice. Its fixtures are in
+  `fixtures/package/`, written reproducibly by
+  `cargo run -p mb-studio-render --example write_package_fixtures`, and
+  `mb-studio-render`'s `tests/package_contract.rs` holds the reference reader
+  that every Studio reader must agree with. The test adds `zip`, `flate2`,
+  `crc32fast` and `sha2` as dev-dependencies of `mb-studio-render`. No Studio
+  release reads or writes packages yet (see `VERSIONING.md`), and nothing in
+  the label formats, the crates' APIs or the npm package changes.
+
+- `mb-studio-render` now has Rust types for Studio version 6 documents in its
+  `model` feature: `StudioDocument`, `Page`, `Element`, `Story`, `Font`,
+  `Resource`, `Swatch` and `OutputProfile`, generated from
+  `schema/studio-v6.schema.json` by the new, unpublished `tools/generate-types`
+  with typify. The tool is a Cargo workspace of its own with its own
+  `Cargo.lock`, so typify's dependencies stay out of the SDK's lockfile;
+  `THIRD_PARTY_LICENSES.md` lists them as build tools, not shipped. CI fails
+  when the generated file is out of date. Without the `model` feature the
+  crate still has no dependencies. Nothing in the label formats, the
+  published crates' APIs or the npm package changes.
+
+- Add the Studio document version 6 schema
+  (`schema/studio-v6.schema.json`, described in `schema/studio-v6.md`) with
+  five valid and 23 invalid fixtures in `fixtures/v6/`, moved here from
+  mb-studio, which no longer keeps a copy. `mb-studio-render` tests the schema
+  against the JSON Schema 2020-12 metaschema and every fixture against the
+  schema, and CI checks that the crate's copies match. No Studio release uses
+  version 6 yet, so it may still change in a minor version (see
+  `VERSIONING.md`). Nothing in the label formats, the crates' APIs or the npm
+  package changes.
+
+- Add label document version 5 (`schema/mb-label-v5.schema.json`), which is
+  version 4 plus optional fields: `#RRGGBB` colours for text, barcodes, QR
+  codes, line strokes and shape fills and outlines; `opacityPermille` on every
+  element (groups multiply into their children); `letterSpacing` and
+  `lineHeightPermille` on text; and `media.background`. Readers accept versions
+  4 and 5. A version 4 document that sets a version 5 field is rejected. A
+  filled version 5 shape may have `strokeWidth` 0, and only draws an outline
+  when it is not filled or names a `strokeColor`.
+- Colours print as their Rec. 709 grey and then go through the page's dither,
+  as transparent images already did. A version 4 document, or a version 5 one
+  without the new fields, renders to the same dots as before.
+- Text with `lineHeightPermille` is laid out in CSS line boxes, as browsers
+  draw it: each line is that tall, with the font's ascent and descent centred in
+  it. Text without the field keeps the version 4 layout. Either way, a clipped
+  box keeps every line whose baseline is inside it.
+- Version 5 text may set `fontStyle` (`normal` or `italic`) and `underline`.
+  Italic slants an upright face by 12 degrees, as browsers do, and leaves an
+  italic face as it is; the underline uses the font's own position and
+  thickness.
+- Version 5 text may carry `runs`: styled pieces whose texts join to exactly
+  `text`, each with its own optional `fontResource` (bold is a face of its own),
+  `fontSize`, `color`, `fontStyle`, `underline` and `letterSpacing`, falling
+  back to the element for what it leaves out. Alignment, line height and
+  overflow stay on the element. Lines wrap across runs, runs share a baseline,
+  a line is as tall as its largest run, and shrink-to-fit scales every run
+  alike. Runs keep spaces as written and always break lines at `\n`. Readers
+  that ignore runs still print the right characters from `text`.
+- Data merge keeps runs in step: text outside an expression keeps its run, and
+  an expression's value takes the style of the run holding its `{{`, so a
+  placeholder styled across several runs still resolves.
+- Barcodes and QR codes are never dithered: a colour darker than mid-grey
+  prints solid black, a lighter one not at all.
+- Measurement treats every ink as black and opaque, so white or faint elements
+  still count towards a label's bounds.
+- The npm package's `./schema.json` export is now the version 5 schema; the
+  frozen version 4 schema stays available as `./schema-v4.json`. Generated
+  types are `MbLabelV5Document` and `MbLabelV5Dto`.
+
+- Preserve Brother status identity, raw error bytes, model-dependent byte 14,
+  phase number, notification, extension, and tape fields, including turned-off
+  status.
+- Add explicit gap, continuous, and black-mark Phomemo media selection while
+  retaining the legacy `continuous` option as the default selector.
+- Reject unqualified LZO print plans; physical M110s evidence showed that the
+  device misinterprets the compressed stream.
+- Gate M110s WebBluetooth and native GATT writes on the printer's `01 <credits>`
+  notifications, apply its `02 <limit-le16>` payload limit, and keep those
+  control frames out of status responses.
+
 ## 0.1.0 - 2026-08-29
 
 - Initial v4 document/schema, validation, v3 import, deterministic rendering,

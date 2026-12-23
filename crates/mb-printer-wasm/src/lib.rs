@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+//! WebAssembly-friendly JSON and JavaScript adapters over the portable printer
+//! core and shared asynchronous executor.
 #![forbid(unsafe_code)]
 use mb_printer_core::{
     Document, capabilities, export, importer, ipp, materialize, media, pdf_import, protocol,
@@ -6,6 +8,9 @@ use mb_printer_core::{
 };
 use std::collections::BTreeMap;
 use std::num::NonZeroU16;
+
+#[cfg(target_arch = "wasm32")]
+mod transport;
 
 #[derive(Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -138,6 +143,15 @@ struct ZoneBatchOptionsWire {
     current_date: String,
 }
 
+#[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ContinuousJobOptionsWire {
+    cut_mode: capabilities::ContinuousCutMode,
+    extra_feed_before_um: i64,
+    extra_feed_after_um: i64,
+    chain_copies: bool,
+}
+
 impl Default for ZoneBatchOptionsWire {
     fn default() -> Self {
         Self {
@@ -239,21 +253,53 @@ fn parse_document(
 
 pub fn validate_document_json(input: &str) -> String {
     if let Err(error) = enforce_json_wire(&[input]) {
-        return serde_json::to_string(&vec![error]).unwrap();
+        return serialize_validation_errors(&[error]);
     }
     let limits = processing_limits();
     match Document::from_json(input) {
         Ok(d) => match d.validate_with_limits(&limits) {
             Ok(()) => "[]".into(),
-            Err(e) => serde_json::to_string(&e.iter().map(ToString::to_string).collect::<Vec<_>>())
-                .unwrap(),
+            Err(e) => {
+                serialize_validation_errors(&e.iter().map(ToString::to_string).collect::<Vec<_>>())
+            }
         },
-        Err(e) => serde_json::to_string(&vec![e.to_string()]).unwrap(),
+        Err(e) => serialize_validation_errors(&[e.to_string()]),
     }
 }
 
+fn serialize_validation_errors(errors: &[String]) -> String {
+    serde_json::to_string(errors)
+        .unwrap_or_else(|_| "[\"validation error serialization failed\"]".into())
+}
+
 pub fn capabilities_json() -> String {
-    serde_json::to_string(&capabilities::bundled()).expect("definitions serialize")
+    serde_json::to_string(&capabilities::bundled()).unwrap_or_else(|_| "[]".into())
+}
+/// Identity of this SDK build, recorded at compile time by `build.rs`.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BuildInfo {
+    /// Cargo package name of the bindings crate.
+    pub name: &'static str,
+    /// Cargo package version shared by every workspace crate.
+    pub version: &'static str,
+    /// Full git commit the bindings were compiled from, or `unknown`.
+    pub commit: &'static str,
+    /// Whether tracked files were modified when the bindings were compiled.
+    pub dirty: bool,
+    /// Commit of the reference protocol implementation stamped into every plan.
+    pub protocol_source_commit: &'static str,
+}
+pub const BUILD_INFO: BuildInfo = BuildInfo {
+    name: env!("CARGO_PKG_NAME"),
+    version: env!("CARGO_PKG_VERSION"),
+    commit: env!("MB_SDK_GIT_COMMIT"),
+    dirty: matches!(env!("MB_SDK_GIT_DIRTY").as_bytes(), b"1"),
+    protocol_source_commit: protocol::SOURCE_COMMIT,
+};
+pub fn build_info_json() -> String {
+    serde_json::to_string(&BUILD_INFO)
+        .unwrap_or_else(|_| "{\"name\":\"mb-printer-wasm\",\"version\":\"unknown\"}".into())
 }
 pub fn import_v3_json(input: &str) -> Result<String, String> {
     enforce_json_wire(&[input])?;
@@ -471,6 +517,12 @@ pub fn render_png(input: &str) -> Result<Vec<u8>, String> {
     let raster = render::render_with_limits(&doc, document_render_options(&doc), &limits)
         .map_err(|e| e.to_string())?;
     export::png_with_limits(&raster, doc.media.dpi, &limits).map_err(|e| e.to_string())
+}
+pub fn measure_document_json(input: &str) -> Result<String, String> {
+    let limits = processing_limits();
+    let doc = parse_document(input, &limits)?;
+    let measurement = render::measure_with_limits(&doc, &limits).map_err(|e| e.to_string())?;
+    bounded_json(&measurement, &limits)
 }
 pub fn render_pdf(input: &str) -> Result<Vec<u8>, String> {
     let limits = processing_limits();
@@ -709,8 +761,7 @@ pub fn render_protocol_plan_with_options(
         &limits,
     )
     .map_err(|e| e.to_string())?;
-    let mut options: protocol::Options =
-        serde_json::from_str(options_json).map_err(|e| e.to_string())?;
+    let mut options = protocol_options(options_json, &doc, &printer)?;
     if printer.protocol == capabilities::Protocol::Tspl {
         let tenths_mm = |value: i64| {
             u16::try_from(value.saturating_add(50) / 100)
@@ -756,212 +807,184 @@ pub fn render_protocol_plan_with_options(
         .map_err(|e| e.to_string())?;
     bounded_json(&plan, &limits)
 }
-#[cfg(target_arch = "wasm32")]
-mod bindings {
-    use wasm_bindgen::prelude::*;
 
-    fn sheet_error(error: super::SheetApiError) -> JsValue {
-        let value = js_sys::Error::new(&error.message);
-        let _ = js_sys::Reflect::set(
-            value.as_ref(),
-            &JsValue::from_str("code"),
-            &JsValue::from_str(error.code),
-        );
-        if let Ok(json) = serde_json::to_string(&error.details)
-            && let Ok(details) = js_sys::JSON::parse(&json)
-        {
-            let _ = js_sys::Reflect::set(value.as_ref(), &JsValue::from_str("details"), &details);
-        }
-        value.into()
+pub fn render_protocol_batch_plan_with_options(
+    input: &str,
+    model: &str,
+    options_json: &str,
+) -> Result<String, String> {
+    enforce_json_wire(&[input, options_json])?;
+    let limits = processing_limits();
+    let documents: Vec<Document> = serde_json::from_str(input).map_err(|e| e.to_string())?;
+    let maximum_documents =
+        usize::try_from(mb_printer_core::limits::WireLimits::default().max_request_documents)
+            .unwrap_or(usize::MAX);
+    if documents.is_empty() || documents.len() > maximum_documents {
+        return Err("batch document count exceeds processing limit".into());
     }
-    fn materialize_error(error: super::MaterializeApiError) -> JsValue {
-        let value = js_sys::Error::new(&error.message);
-        let _ = js_sys::Reflect::set(
-            value.as_ref(),
-            &JsValue::from_str("version"),
-            &JsValue::from_f64(f64::from(error.version)),
-        );
-        let _ = js_sys::Reflect::set(
-            value.as_ref(),
-            &JsValue::from_str("code"),
-            &JsValue::from_str(error.code),
-        );
-        if let Ok(json) = serde_json::to_string(&error.details)
-            && let Ok(details) = js_sys::JSON::parse(&json)
-        {
-            let _ = js_sys::Reflect::set(value.as_ref(), &JsValue::from_str("details"), &details);
-        }
-        value.into()
+    let printer = capabilities::by_id(model).ok_or_else(|| format!("unknown model: {model}"))?;
+    if printer.protocol != capabilities::Protocol::Brother {
+        return Err("printer protocol does not support native variable-raster batches".into());
     }
-    #[wasm_bindgen(js_name=validateDocument)]
-    pub fn validate_document(input: &str) -> String {
-        super::validate_document_json(input)
+    let first = &documents[0];
+    if documents.iter().any(|document| {
+        document.media.continuous != first.media.continuous
+            || document.media.width != first.media.width
+            || document.media.dpi != first.media.dpi
+    }) {
+        return Err("batch documents must use the same roll width, DPI, and media mode".into());
     }
-    #[wasm_bindgen(js_name=printerCapabilities)]
-    pub fn printer_capabilities() -> String {
-        super::capabilities_json()
+    for document in &documents {
+        validate_continuous_document(document, &printer)?;
     }
-    #[wasm_bindgen(js_name=importV3)]
-    pub fn import_v3(input: &str) -> Result<String, JsValue> {
-        super::import_v3_json(input).map_err(|e| JsValue::from_str(&e))
+
+    let mut options_value: serde_json::Value =
+        serde_json::from_str(options_json).map_err(|error| error.to_string())?;
+    let copies = options_value
+        .get("copies")
+        .and_then(serde_json::Value::as_u64)
+        .unwrap_or(1);
+    let labels = copies
+        .checked_mul(documents.len() as u64)
+        .ok_or_else(|| "batch label count exceeds range".to_owned())?;
+    if labels == 0 || labels > u64::from(u8::MAX) {
+        return Err("batch label count exceeds cut-every range".into());
     }
-    #[wasm_bindgen(js_name=evaluateTemplate)]
-    pub fn evaluate_template(input: &str, fields_json: &str) -> Result<String, JsValue> {
-        super::evaluate_template_json(input, fields_json).map_err(|e| JsValue::from_str(&e))
+    let batch_continuous = options_value
+        .get("continuous")
+        .cloned()
+        .map(serde_json::from_value::<ContinuousJobOptionsWire>)
+        .transpose()
+        .map_err(|error| error.to_string())?;
+    options_value["copies"] = serde_json::Value::from(labels);
+    let options_text = serde_json::to_string(&options_value).map_err(|e| e.to_string())?;
+    let mut options = protocol_options(&options_text, first, &printer)?;
+    if batch_continuous.as_ref().is_some_and(|job| {
+        job.chain_copies && matches!(job.cut_mode, capabilities::ContinuousCutMode::AfterEach)
+    }) {
+        options.cut_every =
+            u8::try_from(copies).map_err(|_| "copy count exceeds cut-every range".to_owned())?;
     }
-    #[wasm_bindgen(js_name=evaluateTemplateContext)]
-    pub fn evaluate_template_context(
-        input: &str,
-        fields_json: &str,
-        locale: &str,
-        current_date: &str,
-    ) -> Result<String, JsValue> {
-        super::evaluate_template_context_json(input, fields_json, locale, current_date)
-            .map_err(|e| JsValue::from_str(&e))
+    options.copies = 1;
+
+    if printer.protocol == capabilities::Protocol::Brother {
+        let millimetres = |value: i64| {
+            u8::try_from(value.saturating_add(500) / 1000)
+                .map_err(|_| "Brother media dimension is outside range".to_owned())
+        };
+        options.continuous = first.media.continuous;
+        options.brother_media = Some(protocol::BrotherMedia {
+            width_mm: millimetres(first.media.width)?,
+            length_mm: if first.media.continuous {
+                0
+            } else {
+                millimetres(first.media.height)?
+            },
+            continuous: first.media.continuous,
+            feed_margin: 0,
+        });
     }
-    #[wasm_bindgen(js_name=materializeRecord)]
-    pub fn materialize_record(
-        document_json: &str,
-        record_json: &str,
-        options_json: &str,
-    ) -> Result<String, JsValue> {
-        super::materialize_record_json(document_json, record_json, options_json)
-            .map_err(materialize_error)
-    }
-    #[wasm_bindgen(js_name=planZoneBatch)]
-    pub fn plan_zone_batch(document_json: &str, input_json: &str) -> Result<String, JsValue> {
-        super::plan_zone_batch_json(document_json, input_json).map_err(materialize_error)
-    }
-    #[wasm_bindgen(js_name=materializeZoneBatch)]
-    pub fn materialize_zone_batch(
-        document_json: &str,
-        records_json: &str,
-        options_json: &str,
-    ) -> Result<String, JsValue> {
-        super::materialize_zone_batch_json(document_json, records_json, options_json)
-            .map_err(materialize_error)
-    }
-    #[wasm_bindgen(js_name=extractLaPoste)]
-    pub fn extract_laposte(
-        code: &str,
-        page: u32,
-        width_um: i64,
-        height_um: i64,
-        raster_width: u32,
-        raster_height: u32,
-        pixels: Vec<u8>,
-    ) -> Result<String, JsValue> {
-        super::extract_laposte_json(
-            code,
-            page,
-            width_um,
-            height_um,
-            raster_width,
-            raster_height,
-            pixels,
+
+    let mut rasters = Vec::with_capacity(usize::try_from(labels).unwrap_or(0));
+    for document in &documents {
+        let raster = render::render_for_printer_with_limits(
+            document,
+            &printer,
+            document_render_options(document),
+            &limits,
         )
-        .map_err(|e| JsValue::from_str(&e))
+        .map_err(|e| e.to_string())?;
+        for _ in 0..copies {
+            rasters.push(protocol::Raster {
+                width_bytes: raster.width_bytes,
+                height: raster.height,
+                data: raster.data.clone(),
+            });
+        }
     }
-    #[wasm_bindgen(js_name=protocolPlan)]
-    pub fn protocol_plan(
-        model: &str,
-        width_bytes: u16,
-        height: u32,
-        bytes_json: &str,
-    ) -> Result<String, JsValue> {
-        super::protocol_plan_json(model, width_bytes, height, bytes_json)
-            .map_err(|e| JsValue::from_str(&e))
-    }
-    #[wasm_bindgen(js_name=renderPacked)]
-    pub fn render_packed(input: &str) -> Result<Vec<u8>, JsValue> {
-        super::render_packed(input).map_err(|e| JsValue::from_str(&e))
-    }
-    #[wasm_bindgen(js_name=renderPng)]
-    pub fn render_png(input: &str) -> Result<Vec<u8>, JsValue> {
-        super::render_png(input).map_err(|e| JsValue::from_str(&e))
-    }
-    #[wasm_bindgen(js_name=renderPdf)]
-    pub fn render_pdf(input: &str) -> Result<Vec<u8>, JsValue> {
-        super::render_pdf(input).map_err(|e| JsValue::from_str(&e))
-    }
-    #[wasm_bindgen(js_name=renderBatchPdf)]
-    pub fn render_batch_pdf(input: &str) -> Result<Vec<u8>, JsValue> {
-        super::render_batch_pdf(input).map_err(|e| JsValue::from_str(&e))
-    }
-    #[wasm_bindgen(js_name=planSheet)]
-    pub fn plan_sheet(
-        plan_input_json: &str,
-        layout_json: &str,
-        options_json: &str,
-    ) -> Result<String, JsValue> {
-        super::plan_sheet_json(plan_input_json, layout_json, options_json).map_err(sheet_error)
-    }
-    #[wasm_bindgen(js_name=buildSheetPdf)]
-    pub fn build_sheet_pdf(
-        documents_json: &str,
-        layout_json: &str,
-        options_json: &str,
-    ) -> Result<Vec<u8>, JsValue> {
-        super::build_sheet_pdf_json(documents_json, layout_json, options_json).map_err(sheet_error)
-    }
-    #[wasm_bindgen(js_name=normalizePdf)]
-    pub fn normalize_pdf(
-        bytes: Vec<u8>,
-        dpi: u16,
-        first_page_only: bool,
-    ) -> Result<String, JsValue> {
-        super::normalize_pdf_json(bytes, dpi, first_page_only).map_err(|e| JsValue::from_str(&e))
-    }
-    #[wasm_bindgen(js_name=extractLaPostePdf)]
-    pub fn extract_laposte_pdf(code: &str, bytes: Vec<u8>, dpi: u16) -> Result<String, JsValue> {
-        super::extract_laposte_pdf_json(code, bytes, dpi).map_err(|e| JsValue::from_str(&e))
-    }
-    #[wasm_bindgen(js_name=mediaPresets)]
-    pub fn media_presets(model: &str) -> Result<String, JsValue> {
-        super::media_presets_json(model).map_err(|e| JsValue::from_str(&e))
-    }
-    #[wasm_bindgen(js_name=matchMedia)]
-    pub fn match_media(model: &str, width_mm: f64, height_mm: f64) -> Result<String, JsValue> {
-        super::match_media_json(model, width_mm, height_mm).map_err(|e| JsValue::from_str(&e))
-    }
-    #[wasm_bindgen(js_name=statusPlan)]
-    pub fn status_plan(model: &str) -> Result<String, JsValue> {
-        super::status_plan_json(model).map_err(|e| JsValue::from_str(&e))
-    }
-    #[wasm_bindgen(js_name=parsePhomemoStatus)]
-    pub fn parse_phomemo_status(frames_json: &str) -> Result<String, JsValue> {
-        super::parse_phomemo_status_json(frames_json).map_err(|e| JsValue::from_str(&e))
-    }
-    #[wasm_bindgen(js_name=parseBrotherStatus)]
-    pub fn parse_brother_status(data: &[u8]) -> Result<String, JsValue> {
-        super::parse_brother_status_json(data).map_err(|e| JsValue::from_str(&e))
-    }
-
-    #[wasm_bindgen(js_name=decodeIpp)]
-    pub fn decode_ipp(data: &[u8], maximum_message_bytes: usize) -> Result<String, JsValue> {
-        super::decode_ipp_json(data, maximum_message_bytes)
-            .map_err(|error| JsValue::from_str(&error))
-    }
-
-    #[wasm_bindgen(js_name=encodeIpp)]
-    pub fn encode_ipp(input: &str, maximum_message_bytes: usize) -> Result<Vec<u8>, JsValue> {
-        super::encode_ipp_json(input, maximum_message_bytes)
-            .map_err(|error| JsValue::from_str(&error))
-    }
-    #[wasm_bindgen(js_name=renderProtocolPlan)]
-    pub fn render_protocol_plan(input: &str, model: &str) -> Result<String, JsValue> {
-        super::render_protocol_plan(input, model).map_err(|e| JsValue::from_str(&e))
-    }
-    #[wasm_bindgen(js_name=renderProtocolPlanWithOptions)]
-    pub fn render_protocol_plan_with_options(
-        input: &str,
-        model: &str,
-        options_json: &str,
-    ) -> Result<String, JsValue> {
-        super::render_protocol_plan_with_options(input, model, options_json)
-            .map_err(|e| JsValue::from_str(&e))
-    }
+    let plan = protocol::plan_batch_with_limits(&printer, &rasters, &options, &limits)
+        .map_err(|e| e.to_string())?;
+    bounded_json(&plan, &limits)
 }
+
+fn protocol_options(
+    options_json: &str,
+    document: &Document,
+    printer: &capabilities::PrinterDefinition,
+) -> Result<protocol::Options, String> {
+    let mut value: serde_json::Value =
+        serde_json::from_str(options_json).map_err(|error| error.to_string())?;
+    let continuous = value
+        .as_object_mut()
+        .and_then(|options| options.get("continuous"))
+        .filter(|value| value.is_object())
+        .cloned();
+    if continuous.is_some()
+        && let Some(options) = value.as_object_mut()
+    {
+        options.remove("continuous");
+    }
+    let mut options: protocol::Options =
+        serde_json::from_value(value).map_err(|error| error.to_string())?;
+    let capabilities = validate_continuous_document(document, printer)?;
+    let Some(value) = continuous else {
+        return Ok(options);
+    };
+    let job: ContinuousJobOptionsWire =
+        serde_json::from_value(value).map_err(|error| error.to_string())?;
+    let capabilities = capabilities
+        .ok_or_else(|| "continuous print options require continuous media".to_owned())?;
+    if !capabilities.cut_modes.contains(&job.cut_mode) {
+        return Err("requested continuous cut mode is unsupported by this printer".into());
+    }
+    if job.chain_copies && !capabilities.supports_chained_raster {
+        return Err("printer does not support chained continuous rasters".into());
+    }
+    let feeds = [job.extra_feed_before_um, job.extra_feed_after_um];
+    if feeds.iter().any(|feed| *feed < 0)
+        || feeds.iter().any(|feed| {
+            (*feed as f64) < capabilities.minimum_extra_feed_mm * 1_000.0
+                || (*feed as f64) > capabilities.maximum_extra_feed_mm * 1_000.0
+        })
+    {
+        return Err("continuous extra feed is outside the printer capability range".into());
+    }
+    options.cut = !matches!(job.cut_mode, capabilities::ContinuousCutMode::None);
+    options.cut_every = match job.cut_mode {
+        capabilities::ContinuousCutMode::AfterEach if job.chain_copies => {
+            u8::try_from(options.copies)
+                .map_err(|_| "copy count exceeds cut-every range".to_owned())?
+        }
+        capabilities::ContinuousCutMode::AfterEach => 1,
+        capabilities::ContinuousCutMode::AfterJob => u8::try_from(options.copies)
+            .map_err(|_| "copy count exceeds cut-every range".to_owned())?,
+        capabilities::ContinuousCutMode::None => 1,
+    };
+    options.continuous = true;
+    Ok(options)
+}
+
+fn validate_continuous_document<'a>(
+    document: &Document,
+    printer: &'a capabilities::PrinterDefinition,
+) -> Result<Option<&'a capabilities::ContinuousMediaCapabilities>, String> {
+    if !document.media.continuous {
+        return Ok(None);
+    }
+    let capabilities = printer
+        .continuous_media
+        .as_ref()
+        .filter(|capabilities| capabilities.supported)
+        .ok_or_else(|| "printer does not support qualified continuous-media jobs".to_owned())?;
+    let length_mm = document.media.height as f64 / 1_000.0;
+    if length_mm < capabilities.minimum_length_mm || length_mm > capabilities.maximum_length_mm {
+        return Err("continuous document length is outside the printer capability range".into());
+    }
+    Ok(Some(capabilities))
+}
+#[cfg(target_arch = "wasm32")]
+#[path = "wasm/bindings.rs"]
+mod bindings;
 
 #[cfg(test)]
 mod render_option_tests {

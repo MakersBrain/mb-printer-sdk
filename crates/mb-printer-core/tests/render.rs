@@ -168,6 +168,48 @@ fn cloned_zones_repeat_source_zone_elements() {
     assert_eq!(raster.pixels[20 * raster.width as usize + 20], 1);
     assert_eq!(raster.pixels[20 * raster.width as usize + 120], 1);
 }
+
+#[test]
+fn measurement_expands_clone_instances_in_root_coordinates() {
+    let source = r#"{
+      "version":4,"name":"measure clones",
+      "media":{"width":20000,"height":10000,"unit":"micrometre","dpi":254,"orientation":"landscape","printableBounds":{"x":0,"y":0,"width":20000,"height":10000},"shape":"rectangle","zones":[{"id":"source","bounds":{"x":0,"y":0,"width":10000,"height":10000}},{"id":"copy","bounds":{"x":10000,"y":0,"width":10000,"height":10000},"cloneOf":"source"}]},
+      "coordinateSystem":{"unit":"micrometre","origin":"top-left","rounding":"half-away-from-zero"},
+      "elements":[{"type":"rectangle","id":"mark","transform":{"x":1000,"y":2000,"width":3000,"height":3000},"zOrder":0,"constraints":{"zone":"source"},"strokeWidth":100,"fill":true}],
+      "resources":[],"fields":[],"extensions":{}
+    }"#;
+    let document = Document::from_json(source).unwrap();
+    let measured = render::measure_with_limits(&document, &Default::default()).unwrap();
+    assert_eq!(measured.elements.len(), 2);
+    assert_eq!(measured.elements[0].instance_id, "mark@source");
+    assert_eq!(measured.elements[1].instance_id, "mark@copy");
+    assert!(measured.elements[0].bounds.x < 2_000);
+    assert!(measured.elements[1].bounds.x >= 10_000);
+    assert!(measured.content_bounds.unwrap().width >= 13_000);
+}
+
+#[test]
+fn measurement_uses_auto_height_layout_beyond_the_authored_cut_line() {
+    let source = r#"{"version":4,"name":"auto height","media":{"width":20000,"height":10000,"unit":"micrometre","dpi":254,"orientation":"portrait","printableBounds":{"x":0,"y":0,"width":20000,"height":10000},"shape":"rectangle","continuous":true},"coordinateSystem":{"unit":"micrometre","origin":"top-left","rounding":"half-away-from-zero"},"elements":[{"type":"text","id":"text","transform":{"x":1000,"y":1000,"width":5000,"height":1000},"zOrder":0,"text":"one two three four five six seven eight nine ten eleven twelve","fontSize":2500,"horizontalAlign":"left","verticalAlign":"top","overflow":"auto-height"}],"resources":[],"fields":[],"extensions":{}}"#;
+    let document = Document::from_json(source).unwrap();
+    let measured = render::measure_with_limits(&document, &Default::default()).unwrap();
+    let bounds = measured.content_bounds.unwrap();
+    assert!(bounds.y + bounds.height > document.media.height);
+    assert_eq!(measured.layout_version, render::LAYOUT_VERSION);
+}
+
+#[test]
+fn measurement_includes_rotation_and_stroke_in_physical_bounds() {
+    let document = rotation_document(
+        r#"{"type":"rectangle","id":"mark","transform":{"x":2000,"y":2000,"width":4000,"height":1000,"rotationMillidegrees":45000},"zOrder":0,"strokeWidth":500,"fill":false}"#,
+    );
+    let bounds = render::measure_with_limits(&document, &Default::default())
+        .unwrap()
+        .content_bounds
+        .unwrap();
+    assert!(bounds.height > 1_000);
+    assert!(bounds.width > 3_000);
+}
 #[test]
 fn group_visibility_and_zone_constraints_apply_to_children() {
     let hidden = rotation_document(
@@ -227,6 +269,37 @@ fn render_to_printer_raster_is_plan_ready() {
     assert_eq!(r.data.len(), 54 * r.height as usize);
     mb_printer_core::protocol::plan(&p, &r, &Default::default()).unwrap();
 }
+
+#[test]
+fn brother_continuous_roll_uses_its_printable_strip_without_shortening_the_label() {
+    let document = Document::from_json(
+        r#"{
+          "version":4,"name":"62 x 60 continuous",
+          "media":{"width":62000,"height":60000,"unit":"micrometre","dpi":300,
+            "orientation":"portrait","printableBounds":{"x":0,"y":0,"width":62000,"height":60000},
+            "shape":"rectangle","continuous":true},
+          "coordinateSystem":{"unit":"micrometre","origin":"top-left","rounding":"half-away-from-zero"},
+          "elements":[{"type":"rectangle","id":"fill","transform":{"x":0,"y":0,"width":62000,"height":60000},
+            "zOrder":0,"strokeWidth":100,"fill":true}],
+          "resources":[],"fields":[],"extensions":{}
+        }"#,
+    )
+    .unwrap();
+    let printer = capabilities::by_id("ql-1100").unwrap();
+    let raster = render::render_for_printer(&document, &printer, Default::default()).unwrap();
+
+    // 60 mm remains 709 rows at 300 dpi. The 62 mm DK roll's 696-dot
+    // printable strip starts at head dot 544 (1296 - 696 - 56).
+    assert_eq!((raster.width_bytes, raster.height), (162, 709));
+    let black = |x: usize, y: usize| {
+        let byte = raster.data[y * usize::from(raster.width_bytes) + x / 8];
+        byte & (0x80 >> (x % 8)) != 0
+    };
+    assert!(!black(543, 354));
+    assert!(black(544, 354));
+    assert!(black(1239, 354));
+    assert!(!black(1240, 354));
+}
 #[test]
 fn code128_is_supported() {
     let source = DOC.replace("\"code39\"", "\"code128\"");
@@ -263,4 +336,61 @@ fn retail_barcode_check_digits_are_enforced() {
         .replace("\"code39\"", "\"ean13\"")
         .replace("MB-42", "4006381333930");
     assert!(render::render(&Document::from_json(&bad).unwrap(), Default::default()).is_err())
+}
+
+/// Wraps an sfnt font in an uncompressed WOFF1 container, so the decoder can be exercised without a fixture file.
+fn woff1(sfnt: &[u8]) -> Vec<u8> {
+    let tables = u16::from_be_bytes([sfnt[4], sfnt[5]]) as usize;
+    let mut directory = Vec::new();
+    let mut body = Vec::new();
+    let header_length = 44 + tables * 20;
+    for index in 0..tables {
+        let entry = &sfnt[12 + index * 16..12 + index * 16 + 16];
+        let offset = u32::from_be_bytes([entry[8], entry[9], entry[10], entry[11]]) as usize;
+        let length = u32::from_be_bytes([entry[12], entry[13], entry[14], entry[15]]) as usize;
+        directory.extend_from_slice(&entry[0..4]);
+        directory.extend_from_slice(&((header_length + body.len()) as u32).to_be_bytes());
+        directory.extend_from_slice(&(length as u32).to_be_bytes());
+        directory.extend_from_slice(&(length as u32).to_be_bytes());
+        directory.extend_from_slice(&entry[4..8]);
+        body.extend_from_slice(&sfnt[offset..offset + length]);
+        body.resize(body.len().div_ceil(4) * 4, 0);
+    }
+    let mut out = Vec::from(*b"wOFF");
+    out.extend_from_slice(&sfnt[0..4]);
+    out.extend_from_slice(&((header_length + body.len()) as u32).to_be_bytes());
+    out.extend_from_slice(&(tables as u16).to_be_bytes());
+    out.extend_from_slice(&0u16.to_be_bytes());
+    out.extend_from_slice(&(sfnt.len() as u32).to_be_bytes());
+    out.extend_from_slice(&[0; 4]);
+    out.extend_from_slice(&[0; 20]);
+    out.extend_from_slice(&directory);
+    out.extend_from_slice(&body);
+    out
+}
+
+#[test]
+fn a_web_face_renders_the_same_as_the_sfnt_it_wraps() {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use sha2::{Digest, Sha256};
+    let document = |data: &str, media: &str| {
+        let hash = format!("{:x}", Sha256::digest(STANDARD.decode(data).unwrap()));
+        Document::from_json(
+            &DOC.replace("\"text\":\"MB 42\",", "\"text\":\"A\",\"fontResource\":\"demo-font\",")
+                .replace(
+                    "\"resources\":[]",
+                    &format!(
+                        "\"resources\":[{{\"id\":\"demo-font\",\"mediaType\":\"{media}\",\"sha256\":\"{hash}\",\"dataBase64\":\"{data}\"}}]"
+                    ),
+                ),
+        )
+        .unwrap()
+    };
+    let sfnt = STANDARD.decode(DEMO_FONT).unwrap();
+    let wrapped = STANDARD.encode(woff1(&sfnt));
+    let from_ttf = render::render(&document(DEMO_FONT, "font/ttf"), Default::default()).unwrap();
+    let from_woff = render::render(&document(&wrapped, "font/woff"), Default::default()).unwrap();
+    assert_eq!(from_ttf, from_woff);
+    let corrupt = STANDARD.encode([b"wOF2".as_slice(), &[0; 32]].concat());
+    assert!(render::render(&document(&corrupt, "font/woff2"), Default::default()).is_err());
 }

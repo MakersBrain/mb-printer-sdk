@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+[package]
+name = "convert-v5"
+description = "One-time converter of v5 label documents to Studio v6; deleted after E3 has run it"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+rust-version.workspace = true
+# A development tool, never released: phase 2 moves it to mb-studio-sdk, and it
+# is deleted once E3 has converted the team's files.
+publish = false
+# CI and release.yml package the workspace without this crate (--exclude
+# convert-v5): it depends on mb-studio-render, and publish = false keeps that
+# out of the local registry cargo package uses. Should it be packaged one day,
+# keep the corpus and its records (about 1.4 MB) out of its archive.
+include = ["/src/**", "/Cargo.toml", "/README.md"]
+
+[lints]
+workspace = true
+
+# mb-printer-core reads and validates the v5 file (Document::from_json and
+# validate), mb-studio-render's model gives the v6 types the output is
+# serialised from, sha2 derives the id of a file without editor state and
+# keys resources by hash, base64, the SDK's own decoder at the SDK's
+# version, writes each resource's bytes as standard base64 (row M17),
+# svgtypes, the colour parser of the resvg the SDK prints drawings with, at
+# its version, reads a drawn shape's colours as they printed (rows M11 and
+# M12), and wuff, the SDK's own WOFF decoder at the SDK's version, unpacks a
+# WOFF or WOFF2 font whose family only its name table gives (row T3).
+# The command line is parsed with std::env alone. The tests need nothing more:
+# they validate outputs with mb-studio-render, and tests/thermal_records.rs
+# renders the corpus with mb-printer-core and hashes each raster with sha2.
+[dependencies]
+mb-printer-core = { version = "=0.1.0", path = "../../crates/mb-printer-core" }
+mb-studio-render = { version = "=0.1.0", path = "../../crates/mb-studio-render", default-features = false, features = ["model"] }
+base64 = "0.22"
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+svgtypes = "0.15"
+wuff = "=0.2.9"

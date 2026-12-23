@@ -1,0 +1,640 @@
+{
+  "version": 5,
+  "name": "Every element type",
+  "media": {
+    "width": 90000,
+    "height": 48000,
+    "unit": "micrometre",
+    "dpi": 203,
+    "orientation": "landscape",
+    "printableBounds": {
+      "x": 0,
+      "y": 0,
+      "width": 90000,
+      "height": 48000
+    },
+    "shape": "rectangle",
+    "continuous": false,
+    "zones": []
+  },
+  "coordinateSystem": {
+    "unit": "micrometre",
+    "origin": "top-left",
+    "rounding": "half-away-from-zero"
+  },
+  "elements": [
+    {
+      "id": "text",
+      "transform": {
+        "x": 2000,
+        "y": 2000,
+        "width": 30000,
+        "height": 6000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 0,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "text",
+      "text": "Plain text",
+      "fontResource": null,
+      "fontSize": 3000,
+      "horizontalAlign": "left",
+      "verticalAlign": "top",
+      "overflow": "word-wrap",
+      "lineHeightPermille": 1200
+    },
+    {
+      "id": "image",
+      "transform": {
+        "x": 34000,
+        "y": 2000,
+        "width": 12000,
+        "height": 9000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 1,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": {
+        "preserveAspect": true,
+        "zone": null
+      },
+      "type": "image",
+      "resource": "res-ramp",
+      "crop": null
+    },
+    {
+      "id": "svg",
+      "transform": {
+        "x": 48000,
+        "y": 2000,
+        "width": 20000,
+        "height": 10000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 2,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": {
+        "preserveAspect": true,
+        "zone": null
+      },
+      "type": "svg",
+      "resource": "res-artwork"
+    },
+    {
+      "id": "line",
+      "transform": {
+        "x": 2000,
+        "y": 10000,
+        "width": 30000,
+        "height": 1000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 3,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "line",
+      "strokeWidth": 500,
+      "strokeColor": "#222222"
+    },
+    {
+      "id": "rectangle",
+      "transform": {
+        "x": 2000,
+        "y": 13000,
+        "width": 10000,
+        "height": 8000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 4,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "rectangle",
+      "strokeWidth": 400,
+      "fill": false
+    },
+    {
+      "id": "ellipse",
+      "transform": {
+        "x": 14000,
+        "y": 13000,
+        "width": 10000,
+        "height": 8000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 5,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "ellipse",
+      "strokeWidth": 400,
+      "fill": true,
+      "fillColor": "#000000",
+      "strokeColor": "#444444"
+    },
+    {
+      "id": "triangle",
+      "transform": {
+        "x": 26000,
+        "y": 13000,
+        "width": 10000,
+        "height": 8000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 6,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "triangle",
+      "strokeWidth": 400,
+      "fill": true,
+      "fillColor": "#999999",
+      "strokeColor": "#111111"
+    },
+    {
+      "id": "polygon",
+      "transform": {
+        "x": 38000,
+        "y": 13000,
+        "width": 8000,
+        "height": 8000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 7,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "svg",
+      "resource": "thermal-svg-polygon"
+    },
+    {
+      "id": "star",
+      "transform": {
+        "x": 48000,
+        "y": 13000,
+        "width": 8000,
+        "height": 8000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 8,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "svg",
+      "resource": "thermal-svg-star"
+    },
+    {
+      "id": "path",
+      "transform": {
+        "x": 58000,
+        "y": 13000,
+        "width": 10000,
+        "height": 8000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 9,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "svg",
+      "resource": "thermal-svg-path"
+    },
+    {
+      "id": "code128",
+      "transform": {
+        "x": 2000,
+        "y": 23000,
+        "width": 30000,
+        "height": 10000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 10,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "barcode",
+      "data": "MB-0042",
+      "symbology": "code128",
+      "humanReadable": true,
+      "color": "#202020"
+    },
+    {
+      "id": "ean13",
+      "transform": {
+        "x": 34000,
+        "y": 23000,
+        "width": 30000,
+        "height": 10000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 11,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "barcode",
+      "data": "5901234123457",
+      "symbology": "ean13",
+      "humanReadable": false
+    },
+    {
+      "id": "upca",
+      "transform": {
+        "x": 2000,
+        "y": 35000,
+        "width": 30000,
+        "height": 10000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 12,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "barcode",
+      "data": "036000291452",
+      "symbology": "upc-a",
+      "humanReadable": true
+    },
+    {
+      "id": "code39",
+      "transform": {
+        "x": 34000,
+        "y": 35000,
+        "width": 30000,
+        "height": 10000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 13,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "barcode",
+      "data": "MB-42",
+      "symbology": "code39",
+      "humanReadable": true
+    },
+    {
+      "id": "qr-l",
+      "transform": {
+        "x": 66000,
+        "y": 23000,
+        "width": 10000,
+        "height": 10000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 14,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "qr-code",
+      "data": "https://makersbrain.com/l",
+      "errorCorrection": "L"
+    },
+    {
+      "id": "qr-m",
+      "transform": {
+        "x": 66000,
+        "y": 35000,
+        "width": 10000,
+        "height": 10000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 15,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "qr-code",
+      "data": "https://makersbrain.com/m",
+      "errorCorrection": "M",
+      "color": "#1a1a1a"
+    },
+    {
+      "id": "qr-q-fitted",
+      "transform": {
+        "x": 78000,
+        "y": 23000,
+        "width": 10000,
+        "height": 10000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 16,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "qr-code",
+      "data": "https://makersbrain.com/q",
+      "errorCorrection": "Q"
+    },
+    {
+      "id": "qr-h-fitted",
+      "transform": {
+        "x": 78000,
+        "y": 35000,
+        "width": 10000,
+        "height": 10000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 17,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "qr-code",
+      "data": "https://makersbrain.com/h",
+      "errorCorrection": "H",
+      "quietZone": 2,
+      "color": "#303030"
+    }
+  ],
+  "resources": [
+    {
+      "id": "res-ramp",
+      "mediaType": "image/png",
+      "sha256": "1b9aa143cd010f6e15d01679fad598a6e26d4c055a83d99ce14aaf564e4e361f",
+      "dataBase64": "iVBORw0KGgoAAAANSUhEUgAAACgAAAAeCAAAAAB7tgMBAAAE2UlEQVR4AQHOBDH7AAAAAAAAAAAABAsRGB4lLDI5P0ZMU1lgZm1zeoGHjpSboaiutbvCyM8AAAcNFBohJy40O0FITlVcYmlvdnyDiZCWnaOqsbe+xMvR2N7l6/L4/wAABw0UGiEnLjQ7QUhOVVxiaW92fIOJkJado6qxt77Ey9HY3uXr8vj/AAAHDRQaIScuNDtBSE5VXGJpb3Z8g4mQlp2jqrG3vsTL0dje5evy+P8AAAAAAAAAAAAECxEYHiUsMjk/RkxTWWBmbXN6gYeOlJuhqK61u8LIzwAABw0UGiEnLjQ7QUhOVVxiaW92fIOJkJado6qxt77Ey9HY3uXr8vj/AAAHDRQaIScuNDtBSE5VXGJpb3Z8g4mQlp2jqrG3vsTL0dje5evy+P8AAAcNFBohJy40O0FITlVcYmlvdnyDiZCWnaOqsbe+xMvR2N7l6/L4/wAAAAAAAAAAAAQLERgeJSwyOT9GTFNZYGZtc3qBh46Um6GorrW7wsjPAAAHDRQaIScuNDtBSE5VXGJpb3Z8g4mQlp2jqrG3vsTL0dje5evy+P8AAAcNFBohJy40O0FITlVcYmlvdnyDiZCWnaOqsbe+xMvR2N7l6/L4/wAABw0UGiEnLjQ7QUhOVVxiaW92fIOJkJado6qxt77Ey9HY3uXr8vj/AAAAAAAAAAAABAsRGB4lLDI5P0ZMU1lgZm1zeoGHjpSboaiutbvCyM8AAAcNFBohJy40O0FITlVcYmlvdnyDiZCWnaOqsbe+xMvR2N7l6/L4/wAABw0UGiEnLjQ7QUhOVVxiaW92fIOJkJado6qxt77Ey9HY3uXr8vj/AAAHDRQaIScuNDtBSE5VXGJpb3Z8g4mQlp2jqrG3vsTL0dje5evy+P8AAAAAAAAAAAAECxEYHiUsMjk/RkxTWWBmbXN6gYeOlJuhqK61u8LIzwAABw0UGiEnLjQ7QUhOVVxiaW92fIOJkJado6qxt77Ey9HY3uXr8vj/AAAHDRQaIScuNDtBSE5VXGJpb3Z8g4mQlp2jqrG3vsTL0dje5evy+P8AAAcNFBohJy40O0FITlVcYmlvdnyDiZCWnaOqsbe+xMvR2N7l6/L4/wAAAAAAAAAAAAQLERgeJSwyOT9GTFNZYGZtc3qBh46Um6GorrW7wsjPAAAHDRQaIScuNDtBSE5VXGJpb3Z8g4mQlp2jqrG3vsTL0dje5evy+P8AAAcNFBohJy40O0FITlVcYmlvdnyDiZCWnaOqsbe+xMvR2N7l6/L4/wAABw0UGiEnLjQ7QUhOVVxiaW92fIOJkJado6qxt77Ey9HY3uXr8vj/AAAAAAAAAAAABAsRGB4lLDI5P0ZMU1lgZm1zeoGHjpSboaiutbvCyM8AAAcNFBohJy40O0FITlVcYmlvdnyDiZCWnaOqsbe+xMvR2N7l6/L4/wAABw0UGiEnLjQ7QUhOVVxiaW92fIOJkJado6qxt77Ey9HY3uXr8vj/AAAHDRQaIScuNDtBSE5VXGJpb3Z8g4mQlp2jqrG3vsTL0dje5evy+P8AAAAAAAAAAAAECxEYHiUsMjk/RkxTWWBmbXN6gYeOlJuhqK61u8LIzwAABw0UGiEnLjQ7QUhOVVxiaW92fIOJkJado6qxt77Ey9HY3uXr8vj/I7kgB+a8uwMAAAAASUVORK5CYII="
+    },
+    {
+      "id": "res-artwork",
+      "mediaType": "image/svg+xml",
+      "sha256": "5895c3eb72851e224d06fc38c28f0f8ab4d8b9e49aafffda478585c9e9713d6c",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMCIgaGVpZ2h0PSIxMCIgdmlld0JveD0iMCAwIDIwIDEwIj48cmVjdCB4PSIxIiB5PSIxIiB3aWR0aD0iMTgiIGhlaWdodD0iOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIi8+PGNpcmNsZSBjeD0iMTAiIGN5PSI1IiByPSIzIi8+PC9zdmc+"
+    },
+    {
+      "id": "thermal-svg-polygon",
+      "mediaType": "image/svg+xml",
+      "sha256": "fc6cd5b1308c3803dc71b3b6933489d5192aba38b9daffd7add5d114880e09df",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA4IDgiIHdpZHRoPSI4bW0iIGhlaWdodD0iOG1tIj48ZGVmcz48L2RlZnM+PHBvbHlnb24gcG9pbnRzPSI0LDAgNy40NjQsMiA3LjQ2NCw2IDQsOCAwLjUzNiw2IDAuNTM2LDIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMC40IiBzdHJva2UtZGFzaGFycmF5PSJub25lIiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgb3BhY2l0eT0iMSIvPjwvc3ZnPg=="
+    },
+    {
+      "id": "thermal-svg-star",
+      "mediaType": "image/svg+xml",
+      "sha256": "3d883a96d0df5459b5946e468c4db5e52473bc8e5c1cef4af269574298260f92",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA4IDgiIHdpZHRoPSI4bW0iIGhlaWdodD0iOG1tIj48ZGVmcz48L2RlZnM+PHBvbHlnb24gcG9pbnRzPSI0LDAgNS4wNTgsMi41NDQgNy44MDQsMi43NjQgNS43MTIsNC41NTYgNi4zNTEsNy4yMzYgNCw1LjggMS42NDksNy4yMzYgMi4yODgsNC41NTYgMC4xOTYsMi43NjQgMi45NDIsMi41NDQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMC40IiBzdHJva2UtZGFzaGFycmF5PSJub25lIiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgb3BhY2l0eT0iMSIvPjwvc3ZnPg=="
+    },
+    {
+      "id": "thermal-svg-path",
+      "mediaType": "image/svg+xml",
+      "sha256": "343a690f3c0620489be5a692a897cab59906efb518e21eeec7e849819e54b0e2",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMCA4IiB3aWR0aD0iMTBtbSIgaGVpZ2h0PSI4bW0iPjxkZWZzPjwvZGVmcz48cGF0aCBkPSJNMC41IDYuNCBDMi41IDAuNCA3LjUgNy42IDkuNSAxLjYiIGZpbGwtcnVsZT0ibm9uemVybyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIwLjQiIHN0cm9rZS1kYXNoYXJyYXk9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBvcGFjaXR5PSIxIi8+PC9zdmc+"
+    }
+  ],
+  "fields": [],
+  "extensions": {
+    "makersbrain.render:dither": {
+      "algorithm": "threshold",
+      "threshold": 160
+    },
+    "makersbrain.editor:state": {
+      "id": "9b0c2f0e-1111-4c6e-9a51-000000000001",
+      "createdAt": "2026-12-21T09:00:00.000Z",
+      "modifiedAt": "2026-12-21T10:30:00.000Z",
+      "mediaLayout": {
+        "safeArea": {
+          "x": 0,
+          "y": 0,
+          "width": 90,
+          "height": 48
+        },
+        "showCutLine": false
+      },
+      "fonts": [],
+      "resourceNames": {
+        "res-ramp": "ramp.png",
+        "res-artwork": "artwork.svg",
+        "thermal-svg-polygon": "polygon.svg",
+        "thermal-svg-star": "star.svg",
+        "thermal-svg-path": "path.svg"
+      },
+      "elements": {
+        "text": {
+          "name": "text",
+          "visible": true,
+          "locked": false,
+          "fontFamily": "sans-serif",
+          "fontWeight": 400,
+          "lineHeight": 1.2
+        },
+        "image": {
+          "name": "image",
+          "visible": true,
+          "locked": false,
+          "fit": "contain",
+          "dither": {
+            "algorithm": "threshold",
+            "threshold": 160
+          },
+          "invert": false,
+          "constraints": [
+            {
+              "kind": "aspect"
+            }
+          ]
+        },
+        "svg": {
+          "name": "svg",
+          "visible": true,
+          "locked": false,
+          "constraints": [
+            {
+              "kind": "aspect"
+            }
+          ]
+        },
+        "line": {
+          "name": "line",
+          "visible": true,
+          "locked": false,
+          "paint": {
+            "strokeColor": "#222222"
+          }
+        },
+        "rectangle": {
+          "name": "rectangle",
+          "visible": true,
+          "locked": false,
+          "paint": {
+            "strokeDash": "solid",
+            "strokeCap": "butt",
+            "strokeJoin": "bevel"
+          }
+        },
+        "ellipse": {
+          "name": "ellipse",
+          "visible": true,
+          "locked": false,
+          "paint": {
+            "fillColor": "#000000",
+            "strokeColor": "#444444"
+          }
+        },
+        "triangle": {
+          "name": "triangle",
+          "visible": true,
+          "locked": false,
+          "paint": {
+            "fillColor": "#999999",
+            "strokeColor": "#111111"
+          }
+        },
+        "polygon": {
+          "name": "polygon",
+          "visible": true,
+          "locked": false,
+          "fallback": {
+            "id": "polygon",
+            "name": "polygon",
+            "transform": {
+              "x": 38,
+              "y": 13,
+              "width": 8,
+              "height": 8,
+              "rotation": 0
+            },
+            "zIndex": 7,
+            "visible": true,
+            "locked": false,
+            "type": "polygon",
+            "strokeWidth": 0.4,
+            "filled": false,
+            "sides": 6,
+            "rounded": 0,
+            "randomAmount": 0,
+            "randomSeed": 1
+          }
+        },
+        "star": {
+          "name": "star",
+          "visible": true,
+          "locked": false,
+          "fallback": {
+            "id": "star",
+            "name": "star",
+            "transform": {
+              "x": 48,
+              "y": 13,
+              "width": 8,
+              "height": 8,
+              "rotation": 0
+            },
+            "zIndex": 8,
+            "visible": true,
+            "locked": false,
+            "type": "star",
+            "strokeWidth": 0.4,
+            "filled": false,
+            "sides": 5,
+            "innerRadius": 0.45,
+            "rounded": 0,
+            "randomAmount": 0,
+            "randomSeed": 1
+          }
+        },
+        "path": {
+          "name": "path",
+          "visible": true,
+          "locked": false,
+          "fallback": {
+            "id": "path",
+            "name": "path",
+            "transform": {
+              "x": 58,
+              "y": 13,
+              "width": 10,
+              "height": 8,
+              "rotation": 0
+            },
+            "zIndex": 9,
+            "visible": true,
+            "locked": false,
+            "type": "path",
+            "commands": [
+              {
+                "kind": "M",
+                "values": [
+                  0.05,
+                  0.8
+                ]
+              },
+              {
+                "kind": "C",
+                "values": [
+                  0.25,
+                  0.05,
+                  0.75,
+                  0.95,
+                  0.95,
+                  0.2
+                ]
+              }
+            ],
+            "strokeWidth": 0.4,
+            "filled": false
+          }
+        },
+        "code128": {
+          "name": "code128",
+          "visible": true,
+          "locked": false
+        },
+        "ean13": {
+          "name": "ean13",
+          "visible": true,
+          "locked": false
+        },
+        "upca": {
+          "name": "upca",
+          "visible": true,
+          "locked": false
+        },
+        "code39": {
+          "name": "code39",
+          "visible": true,
+          "locked": false
+        },
+        "qr-l": {
+          "name": "qr-l",
+          "visible": true,
+          "locked": false
+        },
+        "qr-m": {
+          "name": "qr-m",
+          "visible": true,
+          "locked": false
+        },
+        "qr-q-fitted": {
+          "name": "qr-q-fitted",
+          "visible": true,
+          "locked": false,
+          "fitToBox": true
+        },
+        "qr-h-fitted": {
+          "name": "qr-h-fitted",
+          "visible": true,
+          "locked": false,
+          "fitToBox": true
+        }
+      }
+    }
+  }
+}

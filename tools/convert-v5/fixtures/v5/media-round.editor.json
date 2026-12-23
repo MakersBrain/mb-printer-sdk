@@ -1,0 +1,81 @@
+{
+  "version": 4,
+  "id": "9b0c2f0e-1111-4c6e-9a51-000000000007",
+  "title": "Round media",
+  "media": {
+    "width": 40,
+    "height": 40,
+    "unit": "mm",
+    "dpi": 203,
+    "orientation": "portrait",
+    "printableBounds": {
+      "x": 0,
+      "y": 0,
+      "width": 40,
+      "height": 40
+    },
+    "shape": "round",
+    "bleedMm": 0,
+    "safeArea": {
+      "x": 0,
+      "y": 0,
+      "width": 40,
+      "height": 40
+    },
+    "showCutLine": false,
+    "registrationMarks": false
+  },
+  "coordinateSystem": {
+    "origin": "top-left",
+    "x": "right",
+    "y": "down",
+    "rounding": "half-away-from-zero",
+    "precision": 1000
+  },
+  "elements": [
+    {
+      "id": "rim",
+      "name": "rim",
+      "transform": {
+        "x": 1,
+        "y": 1,
+        "width": 38,
+        "height": 38,
+        "rotation": 0
+      },
+      "zIndex": 0,
+      "visible": true,
+      "locked": false,
+      "type": "ellipse",
+      "strokeWidth": 0.8,
+      "filled": false
+    },
+    {
+      "id": "centre",
+      "name": "centre",
+      "transform": {
+        "x": 5,
+        "y": 15,
+        "width": 30,
+        "height": 10,
+        "rotation": 0
+      },
+      "zIndex": 1,
+      "visible": true,
+      "locked": false,
+      "type": "text",
+      "text": "Round",
+      "fontFamily": "sans-serif",
+      "fontSize": 5,
+      "fontWeight": 400,
+      "horizontalAlign": "center",
+      "verticalAlign": "middle",
+      "overflow": "word-wrap",
+      "lineHeight": 1.2
+    }
+  ],
+  "resources": [],
+  "fonts": [],
+  "createdAt": "2026-12-21T09:00:00.000Z",
+  "modifiedAt": "2026-12-21T10:30:00.000Z"
+}

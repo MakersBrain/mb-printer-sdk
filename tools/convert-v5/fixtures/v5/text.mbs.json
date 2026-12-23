@@ -1,0 +1,635 @@
+{
+  "version": 5,
+  "name": "Text",
+  "media": {
+    "width": 80000,
+    "height": 50000,
+    "unit": "micrometre",
+    "dpi": 203,
+    "orientation": "landscape",
+    "printableBounds": {
+      "x": 0,
+      "y": 0,
+      "width": 80000,
+      "height": 50000
+    },
+    "shape": "rectangle",
+    "continuous": false,
+    "zones": []
+  },
+  "coordinateSystem": {
+    "unit": "micrometre",
+    "origin": "top-left",
+    "rounding": "half-away-from-zero"
+  },
+  "elements": [
+    {
+      "id": "top-left",
+      "transform": {
+        "x": 2000,
+        "y": 2000,
+        "width": 24000,
+        "height": 6000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 0,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "text",
+      "text": "Top left, no wrap",
+      "fontResource": null,
+      "fontSize": 3000,
+      "horizontalAlign": "left",
+      "verticalAlign": "top",
+      "overflow": "no-wrap",
+      "lineHeightPermille": 1200
+    },
+    {
+      "id": "middle-center",
+      "transform": {
+        "x": 28000,
+        "y": 2000,
+        "width": 24000,
+        "height": 8000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 1,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "text",
+      "text": "Middle centre with word wrap",
+      "fontResource": null,
+      "fontSize": 3000,
+      "horizontalAlign": "center",
+      "verticalAlign": "middle",
+      "overflow": "word-wrap",
+      "lineHeightPermille": 1500
+    },
+    {
+      "id": "bottom-right",
+      "transform": {
+        "x": 54000,
+        "y": 2000,
+        "width": 24000,
+        "height": 6000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 2,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "text",
+      "text": "Bottom right clipped",
+      "fontResource": null,
+      "fontSize": 3000,
+      "horizontalAlign": "right",
+      "verticalAlign": "bottom",
+      "overflow": "clip",
+      "color": "#404040",
+      "lineHeightPermille": 1200
+    },
+    {
+      "id": "shrink",
+      "transform": {
+        "x": 2000,
+        "y": 10000,
+        "width": 20000,
+        "height": 5000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 3,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "text",
+      "text": "Shrink to fit a long line of text",
+      "fontResource": null,
+      "fontSize": 3000,
+      "horizontalAlign": "left",
+      "verticalAlign": "top",
+      "overflow": "shrink-to-fit",
+      "fontStyle": "italic",
+      "underline": true,
+      "lineHeightPermille": 1200,
+      "runs": [
+        {
+          "text": "Shrink to fit "
+        },
+        {
+          "text": "a long line of text",
+          "underline": false
+        }
+      ]
+    },
+    {
+      "id": "auto-height",
+      "transform": {
+        "x": 24000,
+        "y": 10000,
+        "width": 20000,
+        "height": 5000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 4,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "text",
+      "text": "Auto height grows with its text",
+      "fontResource": null,
+      "fontSize": 3000,
+      "horizontalAlign": "left",
+      "verticalAlign": "top",
+      "overflow": "auto-height",
+      "letterSpacing": 250,
+      "lineHeightPermille": 1200
+    },
+    {
+      "id": "embedded",
+      "transform": {
+        "x": 46000,
+        "y": 10000,
+        "width": 30000,
+        "height": 8000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 5,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "text",
+      "text": "AAA AA",
+      "fontResource": "font-demo",
+      "fontSize": 5000,
+      "horizontalAlign": "left",
+      "verticalAlign": "top",
+      "overflow": "word-wrap",
+      "lineHeightPermille": 1200
+    },
+    {
+      "id": "runs",
+      "transform": {
+        "x": 2000,
+        "y": 20000,
+        "width": 76000,
+        "height": 8000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 6,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "text",
+      "text": "AA plain AA",
+      "fontResource": "font-demo",
+      "fontSize": 4000,
+      "horizontalAlign": "left",
+      "verticalAlign": "top",
+      "overflow": "word-wrap",
+      "lineHeightPermille": 1200,
+      "runs": [
+        {
+          "text": "AA",
+          "fontSize": 6000,
+          "color": "#333333"
+        },
+        {
+          "text": " plain ",
+          "fontResource": null
+        },
+        {
+          "text": "AA",
+          "fontResource": "font-demo-italic",
+          "fontStyle": "italic",
+          "underline": true,
+          "letterSpacing": 300
+        }
+      ]
+    },
+    {
+      "id": "runs-shared-face",
+      "transform": {
+        "x": 2000,
+        "y": 30000,
+        "width": 76000,
+        "height": 8000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 7,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "text",
+      "text": "AA and AA",
+      "fontResource": null,
+      "fontSize": 4000,
+      "horizontalAlign": "left",
+      "verticalAlign": "top",
+      "overflow": "word-wrap",
+      "lineHeightPermille": 1200,
+      "runs": [
+        {
+          "text": "AA",
+          "fontResource": "font-demo-italic",
+          "fontStyle": "italic"
+        },
+        {
+          "text": " and "
+        },
+        {
+          "text": "AA",
+          "fontResource": "font-demo-italic",
+          "fontSize": 5000,
+          "fontStyle": "italic"
+        }
+      ]
+    },
+    {
+      "id": "baseline",
+      "transform": {
+        "x": 2000,
+        "y": 40000,
+        "width": 40000,
+        "height": 6000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 8,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "svg",
+      "resource": "thermal-svg-baseline"
+    },
+    {
+      "id": "on-path",
+      "transform": {
+        "x": 2000,
+        "y": 40000,
+        "width": 40000,
+        "height": 6000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 9,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "text",
+      "text": "Text on a path",
+      "fontResource": null,
+      "fontSize": 3000,
+      "horizontalAlign": "left",
+      "verticalAlign": "top",
+      "overflow": "word-wrap",
+      "lineHeightPermille": 1200
+    },
+    {
+      "id": "frame",
+      "transform": {
+        "x": 46000,
+        "y": 40000,
+        "width": 30000,
+        "height": 6000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 10,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "rectangle",
+      "strokeWidth": 400,
+      "fill": false
+    },
+    {
+      "id": "on-rectangle",
+      "transform": {
+        "x": 46000,
+        "y": 40000,
+        "width": 30000,
+        "height": 6000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 11,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "text",
+      "text": "Path target is a rectangle",
+      "fontResource": null,
+      "fontSize": 3000,
+      "horizontalAlign": "left",
+      "verticalAlign": "top",
+      "overflow": "word-wrap",
+      "lineHeightPermille": 1200
+    },
+    {
+      "id": "italic-normal-run",
+      "transform": {
+        "x": 2000,
+        "y": 47000,
+        "width": 40000,
+        "height": 3000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 12,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "text",
+      "text": "Italic upright",
+      "fontResource": null,
+      "fontSize": 3000,
+      "horizontalAlign": "left",
+      "verticalAlign": "top",
+      "overflow": "word-wrap",
+      "fontStyle": "italic",
+      "lineHeightPermille": 1200,
+      "runs": [
+        {
+          "text": "Italic "
+        },
+        {
+          "text": "upright",
+          "fontStyle": "normal"
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "id": "font-demo",
+      "mediaType": "font/ttf",
+      "sha256": "cb40a3b0aed56dbd2465355ff5ac53ea5e6b567877132844d8f780fd600bdade",
+      "dataBase64": "AAEAAAAHAEAAAgAwY21hcAAJAHYAAAEAAAAALGdseWbxy2aYAAABNAAAAFxoZWFk8jXd+AAAAHwAAAA2aGhlYQZhAMoAAAC0AAAAJGhtdHgEdABqAAAA+AAAAAhsb2NhAC4AFAAAASwAAAAGbWF4cAAFAAsAAADYAAAAIAABAAAAAQAA9ZwpRF8PPPUAAgPoAAAAALSS9AAAAAAA3C+mXAAGAAACWAK8AAAAAwACAAAAAAAAAAEAAAQA/nAAAAJYAAb//wJYAAEAAAAAAAAAAAAAAAAAAAACAAEAAAACAAsAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAACWABkAhwABgAAAAEAAAADAAAADAAEACAAAAAEAAQAAQAAAEH//wAAAEH////AAAEAAAAAAAAAFAAuAAAAAgBkAAACWAK8AAMABwAAMxEhESUhESFkAfT+NAGk/lwCvP1EKAJsAAIABgAAAh0CkAACAAoAABMzAwETMxMjJyMHrcRj/vjaYN1ZPu9CAQsBQP21ApD9cMjIAA=="
+    },
+    {
+      "id": "font-demo-italic",
+      "mediaType": "font/ttf",
+      "sha256": "cb40a3b0aed56dbd2465355ff5ac53ea5e6b567877132844d8f780fd600bdade",
+      "dataBase64": "AAEAAAAHAEAAAgAwY21hcAAJAHYAAAEAAAAALGdseWbxy2aYAAABNAAAAFxoZWFk8jXd+AAAAHwAAAA2aGhlYQZhAMoAAAC0AAAAJGhtdHgEdABqAAAA+AAAAAhsb2NhAC4AFAAAASwAAAAGbWF4cAAFAAsAAADYAAAAIAABAAAAAQAA9ZwpRF8PPPUAAgPoAAAAALSS9AAAAAAA3C+mXAAGAAACWAK8AAAAAwACAAAAAAAAAAEAAAQA/nAAAAJYAAb//wJYAAEAAAAAAAAAAAAAAAAAAAACAAEAAAACAAsAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAACWABkAhwABgAAAAEAAAADAAAADAAEACAAAAAEAAQAAQAAAEH//wAAAEH////AAAEAAAAAAAAAFAAuAAAAAgBkAAACWAK8AAMABwAAMxEhESUhESFkAfT+NAGk/lwCvP1EKAJsAAIABgAAAh0CkAACAAoAABMzAwETMxMjJyMHrcRj/vjaYN1ZPu9CAQsBQP21ApD9cMjIAA=="
+    },
+    {
+      "id": "thermal-svg-baseline",
+      "mediaType": "image/svg+xml",
+      "sha256": "a8b3adc17dfb715c856ef987c03aa63c9be0030b88746f12c0eff94e340f9c08",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA2IiB3aWR0aD0iNDBtbSIgaGVpZ2h0PSI2bW0iPjxkZWZzPjwvZGVmcz48cGF0aCBkPSJNMCA2IFEyMCAwIDQwIDYiIGZpbGwtcnVsZT0ibm9uemVybyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIwLjQiIHN0cm9rZS1kYXNoYXJyYXk9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBvcGFjaXR5PSIxIi8+PC9zdmc+"
+    }
+  ],
+  "fields": [],
+  "extensions": {
+    "makersbrain.render:dither": {
+      "algorithm": "auto",
+      "threshold": 128
+    },
+    "makersbrain.editor:state": {
+      "id": "9b0c2f0e-1111-4c6e-9a51-000000000004",
+      "createdAt": "2026-12-21T09:00:00.000Z",
+      "modifiedAt": "2026-12-21T10:30:00.000Z",
+      "mediaLayout": {
+        "safeArea": {
+          "x": 0,
+          "y": 0,
+          "width": 80,
+          "height": 50
+        },
+        "showCutLine": false
+      },
+      "fonts": [
+        {
+          "id": "font-demo",
+          "name": "Corpus Demo 400 normal.ttf",
+          "mimeType": "font/ttf",
+          "sha256": "cb40a3b0aed56dbd2465355ff5ac53ea5e6b567877132844d8f780fd600bdade",
+          "data": "AAEAAAAHAEAAAgAwY21hcAAJAHYAAAEAAAAALGdseWbxy2aYAAABNAAAAFxoZWFk8jXd+AAAAHwAAAA2aGhlYQZhAMoAAAC0AAAAJGhtdHgEdABqAAAA+AAAAAhsb2NhAC4AFAAAASwAAAAGbWF4cAAFAAsAAADYAAAAIAABAAAAAQAA9ZwpRF8PPPUAAgPoAAAAALSS9AAAAAAA3C+mXAAGAAACWAK8AAAAAwACAAAAAAAAAAEAAAQA/nAAAAJYAAb//wJYAAEAAAAAAAAAAAAAAAAAAAACAAEAAAACAAsAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAACWABkAhwABgAAAAEAAAADAAAADAAEACAAAAAEAAQAAQAAAEH//wAAAEH////AAAEAAAAAAAAAFAAuAAAAAgBkAAACWAK8AAMABwAAMxEhESUhESFkAfT+NAGk/lwCvP1EKAJsAAIABgAAAh0CkAACAAoAABMzAwETMxMjJyMHrcRj/vjaYN1ZPu9CAQsBQP21ApD9cMjIAA==",
+          "family": "Corpus Demo",
+          "weight": 400,
+          "style": "normal"
+        },
+        {
+          "id": "font-demo-italic",
+          "name": "Corpus Demo 400 italic.ttf",
+          "mimeType": "font/ttf",
+          "sha256": "cb40a3b0aed56dbd2465355ff5ac53ea5e6b567877132844d8f780fd600bdade",
+          "data": "AAEAAAAHAEAAAgAwY21hcAAJAHYAAAEAAAAALGdseWbxy2aYAAABNAAAAFxoZWFk8jXd+AAAAHwAAAA2aGhlYQZhAMoAAAC0AAAAJGhtdHgEdABqAAAA+AAAAAhsb2NhAC4AFAAAASwAAAAGbWF4cAAFAAsAAADYAAAAIAABAAAAAQAA9ZwpRF8PPPUAAgPoAAAAALSS9AAAAAAA3C+mXAAGAAACWAK8AAAAAwACAAAAAAAAAAEAAAQA/nAAAAJYAAb//wJYAAEAAAAAAAAAAAAAAAAAAAACAAEAAAACAAsAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAACWABkAhwABgAAAAEAAAADAAAADAAEACAAAAAEAAQAAQAAAEH//wAAAEH////AAAEAAAAAAAAAFAAuAAAAAgBkAAACWAK8AAMABwAAMxEhESUhESFkAfT+NAGk/lwCvP1EKAJsAAIABgAAAh0CkAACAAoAABMzAwETMxMjJyMHrcRj/vjaYN1ZPu9CAQsBQP21ApD9cMjIAA==",
+          "family": "Corpus Demo",
+          "weight": 400,
+          "style": "italic"
+        }
+      ],
+      "resourceNames": {
+        "font-demo": "Corpus Demo 400 normal.ttf",
+        "font-demo-italic": "Corpus Demo 400 italic.ttf",
+        "thermal-svg-baseline": "baseline.svg"
+      },
+      "elements": {
+        "top-left": {
+          "name": "top-left",
+          "visible": true,
+          "locked": false,
+          "fontFamily": "sans-serif",
+          "fontWeight": 400
+        },
+        "middle-center": {
+          "name": "middle-center",
+          "visible": true,
+          "locked": false,
+          "fontFamily": "sans-serif",
+          "fontWeight": 400,
+          "lineHeight": 1.5
+        },
+        "bottom-right": {
+          "name": "bottom-right",
+          "visible": true,
+          "locked": false,
+          "fontFamily": "sans-serif",
+          "fontWeight": 400,
+          "lineHeight": 1.2
+        },
+        "shrink": {
+          "name": "shrink",
+          "visible": true,
+          "locked": false,
+          "fontFamily": "sans-serif",
+          "fontWeight": 400,
+          "lineHeight": 1.2,
+          "runs": [
+            {
+              "text": "Shrink to fit "
+            },
+            {
+              "text": "a long line of text",
+              "underline": false
+            }
+          ]
+        },
+        "auto-height": {
+          "name": "auto-height",
+          "visible": true,
+          "locked": false,
+          "fontFamily": "sans-serif",
+          "fontWeight": 700,
+          "letterSpacing": 0.25,
+          "lineHeight": 1.2
+        },
+        "embedded": {
+          "name": "embedded",
+          "visible": true,
+          "locked": false,
+          "fontFamily": "Corpus Demo",
+          "fontWeight": 400,
+          "lineHeight": 1.2
+        },
+        "runs": {
+          "name": "runs",
+          "visible": true,
+          "locked": false,
+          "fontFamily": "Corpus Demo",
+          "fontWeight": 400,
+          "lineHeight": 1.2,
+          "runs": [
+            {
+              "text": "AA",
+              "fontSize": 6,
+              "color": "#333333"
+            },
+            {
+              "text": " plain ",
+              "fontFamily": "sans-serif",
+              "fontWeight": 400
+            },
+            {
+              "text": "AA",
+              "fontStyle": "italic",
+              "underline": true,
+              "letterSpacing": 0.3
+            }
+          ]
+        },
+        "runs-shared-face": {
+          "name": "runs-shared-face",
+          "visible": true,
+          "locked": false,
+          "fontFamily": "sans-serif",
+          "fontWeight": 400,
+          "lineHeight": 1.2,
+          "runs": [
+            {
+              "text": "AA",
+              "fontFamily": "Corpus Demo",
+              "fontWeight": 400,
+              "fontResourceId": "font-demo-italic",
+              "fontStyle": "italic"
+            },
+            {
+              "text": " and "
+            },
+            {
+              "text": "AA",
+              "fontFamily": "Corpus Demo",
+              "fontWeight": 400,
+              "fontResourceId": "font-demo-italic",
+              "fontSize": 5,
+              "fontStyle": "italic"
+            }
+          ]
+        },
+        "baseline": {
+          "name": "baseline",
+          "visible": true,
+          "locked": false,
+          "fallback": {
+            "id": "baseline",
+            "name": "baseline",
+            "transform": {
+              "x": 2,
+              "y": 40,
+              "width": 40,
+              "height": 6,
+              "rotation": 0
+            },
+            "zIndex": 8,
+            "visible": true,
+            "locked": false,
+            "type": "path",
+            "commands": [
+              {
+                "kind": "M",
+                "values": [
+                  0,
+                  1
+                ]
+              },
+              {
+                "kind": "Q",
+                "values": [
+                  0.5,
+                  0,
+                  1,
+                  1
+                ]
+              }
+            ],
+            "strokeWidth": 0.4,
+            "filled": false
+          }
+        },
+        "on-path": {
+          "name": "on-path",
+          "visible": true,
+          "locked": false,
+          "fontFamily": "sans-serif",
+          "fontWeight": 400,
+          "lineHeight": 1.2,
+          "textPathId": "baseline",
+          "textPathOffset": 25
+        },
+        "frame": {
+          "name": "frame",
+          "visible": true,
+          "locked": false
+        },
+        "on-rectangle": {
+          "name": "on-rectangle",
+          "visible": true,
+          "locked": false,
+          "fontFamily": "sans-serif",
+          "fontWeight": 400,
+          "lineHeight": 1.2,
+          "textPathId": "frame",
+          "textPathOffset": 0
+        },
+        "italic-normal-run": {
+          "name": "italic-normal-run",
+          "visible": true,
+          "locked": false,
+          "fontFamily": "sans-serif",
+          "fontWeight": 400,
+          "lineHeight": 1.2,
+          "runs": [
+            {
+              "text": "Italic "
+            },
+            {
+              "text": "upright",
+              "fontStyle": "normal"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

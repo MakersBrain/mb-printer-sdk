@@ -1,0 +1,14 @@
+{
+  "notices": [
+    {
+      "code": "resource.merged",
+      "message": "The resources \"font-demo\" and \"font-demo-italic\" hold the same bytes; they are one resource, cb40a3b0aed56dbd2465355ff5ac53ea5e6b567877132844d8f780fd600bdade, with the name and origin of \"font-demo\"."
+    },
+    {
+      "code": "text_path.dropped",
+      "element": 11,
+      "message": "The text path names \"frame\", which is a rectangle, not a path of the page; it is dropped. The editor showed and exported this text straight, as it shows text without a path, and thermal printing never set text on a path.",
+      "page": 0
+    }
+  ]
+}
