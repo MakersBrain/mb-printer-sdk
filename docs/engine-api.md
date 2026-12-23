@@ -141,7 +141,9 @@ halves (story E2-09):
   of the last frame for a Brother printer, `protocol::phomemo_parse_status`
   of all the frames for the Phomemo families) and, for a Brother printer, the
   `media` preset that `media::match_media` names, left out when none
-  matches. It refuses the printers that `statusPlan` refuses. It wraps
+  matches. It refuses the printers that `statusPlan` refuses, frames that are
+  not an array, and more than `max_status_frames` (100,000) frames before
+  reading any, a Brother printer included. It wraps
   `mb_printer_wasm::parse_status_json`.
 
 For every plan record of story E2-02, `plan` of the `renderMonoPage` pages

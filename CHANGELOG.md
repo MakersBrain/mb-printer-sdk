@@ -32,7 +32,9 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
   Brother or Phomemo status and, for a Brother printer, the matched media
   preset, as the editor composes it today from `parseBrotherStatus`,
   `parsePhomemoStatus` and `matchMedia`; it refuses the TSPL printers, which
-  have no status request. The Rust functions behind them are
+  have no status request, frames that are not an array, and more than
+  100,000 frames before reading any (new for a Brother printer, whose
+  status reads only the last frame). The Rust functions behind them are
   `render_mono_page`, `plan_json` and `parse_status_json`. Nothing that
   exists changes.
 
