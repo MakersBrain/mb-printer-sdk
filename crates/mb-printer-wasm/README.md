@@ -19,6 +19,15 @@ strict camel-case protocol option object, including `copies`, `density`, feed,
 speed, offsets, TSPL media dimensions, and Brother cut/compression settings.
 Unknown option fields and unsafe zero copy/cut cadence values are rejected.
 `renderProtocolPlan` remains the deterministic default-options shorthand.
+
+The same plan can be made in two steps. `renderMonoPage(documentJson)` returns
+the page the print plans from, a `MonoPage`: `kind: "mono"`, `width`, `height`,
+`dpi`, the dots packed most significant bit first in a `Uint8Array` `pixels`,
+and the document's `media` in micrometres. `plan(modelId, pages, optionsJson)`
+plans such pages, each with its own media, with the same options plus `batch`
+for a Brother native batch, and returns the same plan JSON.
+`parseStatus(modelId, frames)` decodes the `Uint8Array` status replies of a
+`statusPlan` and names the matched media of a Brother printer.
 The authoritative Draft 2020-12 document schema is published at
 `@makersbrain/printer-sdk/schema.json`; generated structural declarations remain
 available from `@makersbrain/printer-sdk/schema`.
