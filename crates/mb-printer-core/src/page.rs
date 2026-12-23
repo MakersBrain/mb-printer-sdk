@@ -45,7 +45,7 @@ pub struct Page {
 #[non_exhaustive]
 pub enum PageError {
     /// The page's pixels do not match its width and height, or are not 0 or 1.
-    #[error("page raster does not match its dimensions")]
+    #[error("page is not a one-bit raster of its width and height")]
     InvalidPage,
     /// The page, fitted to the head, is over a limit, or the fitting failed.
     #[error("canvas is too large")]
@@ -65,6 +65,17 @@ pub enum PageError {
 /// alignment, in whole bytes, and packed eight dots to a byte, most
 /// significant bit first. The fitted page must stay within
 /// `limits.max_page_pixels` and `limits.max_total_pixels`.
+///
+/// # Errors
+///
+/// - [`PageError::InvalidPage`] when the page's pixels do not match its width
+///   and height or are not 0 or 1.
+/// - [`PageError::MediaDependentHeadWidth`] when the printer's head width
+///   depends on the media loaded.
+/// - [`PageError::TooLarge`] when the Brother printable strip cannot hold
+///   the page, the page is wider than the head, the fitted page is over
+///   `limits.max_page_pixels` or `limits.max_total_pixels`, or the placement
+///   or the packing fails.
 pub fn fit_to_head(
     page: &MonoRaster,
     printer: &PrinterDefinition,

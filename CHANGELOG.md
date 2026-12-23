@@ -8,7 +8,7 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 - The head fitting lives in the new module `mb_printer_core::page` (story
   E2-07). `page::fit_to_head` takes a mono page, the printer, a `MediaSpec`
   (the media's width and height in micrometres and whether it is
-  continuous) and `PlanLimits`, and returns a `PageError`; the module reads
+  continuous) and `PlanLimits`, and fails with a `PageError`; the module reads
   no document code. It also holds `Page`, a packed mono page with its dpi
   and media, and `PackedMonoRaster::unpack` gives the rows back one byte a
   pixel. `render::render_for_printer` and `render_for_printer_with_limits`
