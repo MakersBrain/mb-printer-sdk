@@ -30,7 +30,7 @@
     "outputs": {
       "type": "array",
       "minItems": 1,
-      "description": "At least one (decision W10). Home creates a pdf profile for a blank design and a thermal profile for a label.",
+      "description": "At least one (decision W10). Home creates a pdf profile for a blank design, a thermal profile for a label and a label-sheet profile for a label sheet.",
       "items": { "$ref": "#/$defs/outputProfile" }
     },
     "defaultOutput": { "$ref": "#/$defs/id", "description": "Profile used when the user prints or exports without choosing. Absent: the first profile." },
@@ -796,8 +796,8 @@
           "required": ["space"],
           "properties": {
             "space": { "enum": ["mono", "grey", "srgb", "cmyk"] },
-            "icc": { "type": "string", "maxLength": 128, "description": "Name of a bundled output profile, for example FOGRA39. CMYK only." },
-            "spots": { "enum": ["separate", "process", "omit"], "default": "process", "description": "separate: keep spot channels (PDF separations, cutter layers). process: print them with their process colour. omit: leave them out." }
+            "icc": { "type": "string", "maxLength": 128, "description": "Name of a bundled output profile, for example FOGRA39." },
+            "spots": { "enum": ["separate", "process", "omit"], "default": "process", "description": "separate: keep spot channels (PDF separations, cutter layers). process: print each ink spot with its fallback colour, the swatch's cmyk on a cmyk output when it has one, and its color otherwise, and leave out the spots of the special roles cut, white, varnish, foil, score, perforation and engrave. omit: leave them out." }
           }
         },
         "dpi": { "type": "integer", "minimum": 72, "maximum": 2400 },
@@ -851,7 +851,7 @@
           "description": "A printer model, never a device.",
           "properties": {
             "model": { "type": "string", "minLength": 1, "maxLength": 64 },
-            "density": { "type": "integer", "minimum": 1, "maximum": 15 }
+            "density": { "type": "integer", "minimum": 1, "maximum": 8, "description": "1 to 8. mb-printer-core maps it onto each protocol's own density or heat setting; P12 and Brother printers ignore it." }
           }
         }
       },
@@ -874,7 +874,7 @@
             "type": "object",
             "additionalProperties": false,
             "required": ["key"],
-            "properties": { "key": { "type": "string", "minLength": 1, "maxLength": 128 }, "label": { "type": "string", "maxLength": 256 } }
+            "properties": { "key": { "type": "string", "minLength": 1, "maxLength": 1024 }, "label": { "type": "string", "maxLength": 256 } }
           }
         },
         "derived": {
@@ -884,10 +884,10 @@
             "type": "object",
             "additionalProperties": false,
             "required": ["name", "expression"],
-            "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 128 }, "expression": { "type": "string", "minLength": 1, "maxLength": 4096 } }
+            "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 1024 }, "expression": { "type": "string", "minLength": 1, "maxLength": 4096 } }
           }
         },
-        "quantityField": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "quantityField": { "type": "string", "minLength": 1, "maxLength": 1024 },
         "records": {
           "type": "array",
           "description": "Data rows saved with the design (decision W13). The app decides when rows are left out, for example for a template or before a shared save. Absent and empty mean the same: no rows are saved. The 1,000 limit applies to a job, not to the stored rows.",

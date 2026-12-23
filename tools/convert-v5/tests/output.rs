@@ -114,6 +114,23 @@ fn every_file_has_one_thermal_mono_profile_with_its_dpi_and_no_printer() {
     }
 }
 
+// O6 and S11: v5 has no density, neither in the file (the v5 schema has no
+// such field and a closed root) nor in the editor state, which the editor
+// decodes field by field. A density another program left in the editor
+// state, even one above the 8 that v6 allows, changes nothing.
+#[test]
+fn a_density_in_the_editor_state_is_not_read() {
+    let plain = converted(&corpus_file("template"));
+    let input = edited("template", |value| {
+        state(value)["density"] = json!(12);
+        state(value)["printer"] = json!({"model": "m110", "density": 15});
+    });
+    let conversion = converted(&input);
+    assert_eq!(profile(&output(&input)).get("printer"), None);
+    assert_eq!(conversion.document_json(), plain.document_json());
+    assert_eq!(conversion.report, plain.report);
+}
+
 #[test]
 fn the_dpi_is_the_files_own_and_one_v6_cannot_hold_is_refused() {
     let input = edited("text", |value| value["media"]["dpi"] = json!(300));
@@ -655,15 +672,16 @@ fn template_values_v6_cannot_hold_are_refused() {
     let cases: Vec<(Vec<u8>, &str)> = vec![
         (
             edited("template", |value| {
-                value["fields"][2]["key"] = json!("k".repeat(129));
+                value["fields"][2]["key"] = json!("k".repeat(1025));
             }),
-            "the template's field 2 has a key of 129 characters, outside the 1 to 128 v6 allows",
+            "the template's field 2 has a key of 1025 characters, outside the 1 to 1024 v6 \
+             allows",
         ),
         (
             edited("template", |value| {
                 value["fields"][0]["key"] = json!("");
             }),
-            "the template's field 0 has a key of 0 characters, outside the 1 to 128 v6 allows",
+            "the template's field 0 has a key of 0 characters, outside the 1 to 1024 v6 allows",
         ),
         (
             edited("template", |value| {
@@ -727,6 +745,66 @@ fn template_values_v6_cannot_hold_are_refused() {
             .chars()
             .count(),
         65_536
+    );
+}
+
+/// Renames the data column `from` to `to` wherever the template names it:
+/// the file's fields, and the editor state's fields, labels, quantity field,
+/// derived columns and records.
+fn rename_column(value: &mut Value, from: &str, to: &str) {
+    let rename = |name: &mut Value| {
+        if name == from {
+            *name = json!(to);
+        }
+    };
+    let rekey = |object: &mut Value| {
+        let object = object.as_object_mut().unwrap();
+        if let Some(entry) = object.remove(from) {
+            object.insert(to.to_owned(), entry);
+        }
+    };
+    for field in value["fields"].as_array_mut().unwrap() {
+        rename(&mut field["key"]);
+    }
+    let template = &mut state(value)["template"];
+    template["fields"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .for_each(rename);
+    rekey(&mut template["fieldLabels"]);
+    rename(&mut template["quantityField"]);
+    for derived in template["derived"].as_array_mut().unwrap() {
+        rename(&mut derived["name"]);
+    }
+    template["records"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .for_each(rekey);
+}
+
+// S13: field keys, derived names and the quantity field may be as long as
+// the editor's table headers, 1,024 characters (`data/table.ts:17-18`).
+#[test]
+fn keys_and_names_of_1024_characters_convert() {
+    let key = "𝄞".repeat(1024);
+    let name = "n".repeat(1024);
+    let input = edited("template", |value| {
+        rename_column(value, "qty", &key);
+        rename_column(value, "caption", &name);
+    });
+    let data = &output(&input)["data"];
+    assert_eq!(data["fields"][2]["key"], json!(key));
+    assert_eq!(data["quantityField"], json!(key));
+    assert_eq!(data["derived"][0]["name"], json!(name));
+    assert_eq!(data["records"][0][&key], json!("2"));
+    assert_eq!(
+        refused(&edited("template", |value| {
+            rename_column(value, "caption", &"n".repeat(1025));
+        })),
+        "the template's derived column 0 has a name of 1025 characters, outside the 1 to 1024 \
+         v6 allows"
     );
 }
 

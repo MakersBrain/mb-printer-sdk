@@ -835,6 +835,100 @@ fn the_resource_limits() {
     );
 }
 
+/// `document` with its data column `from` renamed `to` in every place the
+/// marked base names it: a field key, a derived name, the quantity field and
+/// the record keys.
+fn rename_column(document: &mut Value, from: &str, to: &str) {
+    let data = &mut document["data"];
+    for field in data["fields"].as_array_mut().unwrap() {
+        if field["key"] == from {
+            field["key"] = json!(to);
+        }
+    }
+    for derived in data["derived"].as_array_mut().unwrap() {
+        if derived["name"] == from {
+            derived["name"] = json!(to);
+        }
+    }
+    if data["quantityField"] == from {
+        data["quantityField"] = json!(to);
+    }
+    for record in data["records"].as_array_mut().unwrap() {
+        let record = record.as_object_mut().unwrap();
+        if let Some(value) = record.remove(from) {
+            record.insert(to.to_owned(), value);
+        }
+    }
+}
+
+/// The marker padded to `length` characters, the last of them outside the
+/// Basic Multilingual Plane, so the bound counts characters, not bytes or
+/// UTF-16 units.
+fn marked_name(length: usize) -> String {
+    let mut name = MARKER.to_owned();
+    while name.chars().count() < length - 1 {
+        name.push('k');
+    }
+    name.push('𝄞');
+    name
+}
+
+/// S11 and S13 of the stories' Appendix C.4: `printer.density` is 1 to 8, as
+/// `protocol::plan` of mb-printer-core accepts, and a field key, a derived
+/// name and the quantity field may have 1,024 characters. Both schema
+/// checkers agree on each verdict.
+#[test]
+fn the_density_and_data_name_bounds() {
+    let limits = DocumentLimits::default();
+    let validator = schema_validator();
+    let verdict = |document: &Value, what: &str| -> bool {
+        let accepted = match check(document, Container::Flat, &limits) {
+            Ok(_) => true,
+            Err(errors) => {
+                assert_eq!(
+                    codes(&errors),
+                    BTreeSet::from([Schema]),
+                    "{what}: {errors:?}"
+                );
+                assert_no_user_data(&errors, what);
+                false
+            }
+        };
+        assert_eq!(accepted, validator.is_valid(document), "{what}");
+        accepted
+    };
+
+    for (density, accepted) in [(0, false), (1, true), (8, true), (9, false), (15, false)] {
+        let mut document = base();
+        assert_eq!(
+            document["outputs"][0]["printer"]["model"],
+            json!(format!("{MARKER}-model"))
+        );
+        document["outputs"][0]["printer"]["density"] = json!(density);
+        assert_eq!(
+            verdict(&document, &format!("density {density}")),
+            accepted,
+            "density {density}"
+        );
+    }
+
+    for (column, place) in [
+        (
+            format!("{MARKER}-copies"),
+            "a field key and the quantity field",
+        ),
+        (format!("{MARKER}-label"), "a derived name"),
+    ] {
+        for (length, accepted) in [(128, true), (129, true), (1024, true), (1025, false)] {
+            let mut document = base();
+            rename_column(&mut document, &column, &marked_name(length));
+            assert_ne!(document, base(), "{place}");
+            let what = format!("{place} of {length} characters");
+            assert_eq!(verdict(&document, &what), accepted, "{what}");
+        }
+    }
+}
+
 /// An integer written with a zero fraction passes the schema; validate reads
 /// it as the integer, where serde alone would refuse it.
 #[test]

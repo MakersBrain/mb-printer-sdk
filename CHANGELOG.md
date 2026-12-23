@@ -5,6 +5,21 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 
 ## Unreleased
 
+- The Studio v6 schema takes the follow-ups S9 to S13 of the E1 stories'
+  Appendix C.3 and C.4. `printer.density` of an output profile is now 1 to
+  8, the range `protocol::plan` accepts, instead of 1 to 15, whose 9 to 15
+  passed the schema and failed the job. A data field's `key`, a derived
+  column's `name` and `quantityField` may now have 1,024 characters instead
+  of 128, as the editor's table headers do, and the v5 converter
+  (unpublished) refuses only keys and names longer than that; v5 has no
+  density, so the converter writes none. The descriptions of
+  `colour.spots` (`process` prints ink spots with their fallback colour and
+  leaves out the special roles), `outputs` (a new label sheet gets a
+  `label-sheet` profile) and `colour.icc` (no longer "CMYK only") change,
+  as do `schema/studio-v6.md`, `schema/studio-output-profile.md` and the
+  generated Rust types of `mb-studio-render`. No fixture changes. Nothing in
+  the label formats or the npm package changes.
+
 - The v5 to v6 converter in `tools/convert-v5` (unpublished) is finished
   (story E1-18). It checks every document it makes with
   `mb_studio_render::model::validate` and refuses the file with the new
