@@ -177,6 +177,142 @@ fn materialize_error(error: super::MaterializeApiError) -> JsValue {
     }
     value.into()
 }
+/// A page as `renderMonoPage` returns it and `plan` takes it: plain numbers,
+/// the packed rows as a `Uint8Array` and the media in micrometres.
+fn mono_page_value(page: &mb_printer_core::page::Page) -> JsValue {
+    let value = js_sys::Object::new();
+    set(&value, "kind", &JsValue::from_str("mono"));
+    set(
+        &value,
+        "width",
+        &JsValue::from_f64(f64::from(page.raster.width())),
+    );
+    set(
+        &value,
+        "height",
+        &JsValue::from_f64(f64::from(page.raster.height())),
+    );
+    set(&value, "dpi", &JsValue::from_f64(f64::from(page.dpi)));
+    set(
+        &value,
+        "pixels",
+        &js_sys::Uint8Array::from(page.raster.bytes()),
+    );
+    let media = js_sys::Object::new();
+    set(
+        &media,
+        "widthUm",
+        &JsValue::from_f64(page.media.width_um as f64),
+    );
+    set(
+        &media,
+        "heightUm",
+        &JsValue::from_f64(page.media.height_um as f64),
+    );
+    set(
+        &media,
+        "continuous",
+        &JsValue::from_bool(page.media.continuous),
+    );
+    set(&value, "media", &media);
+    value.into()
+}
+
+fn get(object: &JsValue, name: &str) -> JsValue {
+    js_sys::Reflect::get(object, &JsValue::from_str(name)).unwrap_or(JsValue::UNDEFINED)
+}
+
+/// A JavaScript number that is a whole number from `min` to `max`.
+fn whole(value: &JsValue, min: f64, max: f64) -> Option<f64> {
+    value
+        .as_f64()
+        .filter(|number| number.fract() == 0.0 && *number >= min && *number <= max)
+}
+
+/// The pages of a `plan` call, each checked and copied out of JavaScript.
+///
+/// The packed bytes of all the pages together hold at most
+/// `PlanLimits::max_total_pixels` dots, counted before each page is copied,
+/// and each page at most `PlanLimits::max_page_pixels`. Only
+/// the first `PlanLimits::max_batch_pages` pages and one more are read:
+/// `page::plan_pages` refuses that many pages in any job, with the text of
+/// the job's own count.
+fn read_pages(pages: &js_sys::Array) -> Result<Vec<mb_printer_core::page::Page>, String> {
+    let limits = super::plan_limits();
+    let limit = limits.max_total_pixels / 8;
+    let mut total = 0u64;
+    let mut read = Vec::new();
+    for (index, page) in pages.iter().take(limits.max_batch_pages + 1).enumerate() {
+        let invalid = |what: &str| format!("page {index}: {what}");
+        if !page.is_object() {
+            return Err(invalid("not an object"));
+        }
+        if get(&page, "kind").as_string().as_deref() != Some("mono") {
+            return Err(invalid("only a mono page can be planned"));
+        }
+        let pixels = get(&page, "pixels")
+            .dyn_into::<js_sys::Uint8Array>()
+            .map_err(|_| invalid("pixels must be a Uint8Array"))?;
+        total = total.saturating_add(u64::from(pixels.length()));
+        if total > limit {
+            return Err("pages exceed processing limit".into());
+        }
+        let dimension = |name: &str| {
+            whole(&get(&page, name), 0.0, f64::from(u32::MAX))
+                .map(|value| value as u32)
+                .ok_or_else(|| invalid(&format!("{name} must be a whole number of dots")))
+        };
+        let (width, height) = (dimension("width")?, dimension("height")?);
+        let dpi = whole(&get(&page, "dpi"), 1.0, f64::from(u16::MAX))
+            .ok_or_else(|| invalid("dpi must be a whole number from 1 to 65535"))?
+            as u16;
+        let media = get(&page, "media");
+        let micrometres = |name: &str| {
+            whole(
+                &get(&media, name),
+                -js_sys::Number::MAX_SAFE_INTEGER,
+                js_sys::Number::MAX_SAFE_INTEGER,
+            )
+            .map(|value| value as i64)
+            .ok_or_else(|| invalid(&format!("media.{name} must be a whole number")))
+        };
+        let media = mb_printer_core::page::MediaSpec {
+            width_um: micrometres("widthUm")?,
+            height_um: micrometres("heightUm")?,
+            continuous: get(&media, "continuous")
+                .as_bool()
+                .ok_or_else(|| invalid("media.continuous must be a boolean"))?,
+        };
+        let raster = mb_printer_core::raster::PackedMonoRaster::try_new(
+            width,
+            height,
+            pixels.to_vec(),
+            limits.max_page_pixels,
+        )
+        .map_err(|error| invalid(&error.to_string()))?;
+        read.push(mb_printer_core::page::Page { raster, dpi, media });
+    }
+    Ok(read)
+}
+
+/// The frames of a `parseStatus` call, copied out of JavaScript once their
+/// bytes together are within the encoded input limit.
+fn read_frames(frames: &js_sys::Array) -> Result<Vec<Vec<u8>>, String> {
+    let limit = mb_printer_core::limits::WireLimits::default().max_input_bytes;
+    let mut total = 0usize;
+    let mut read = Vec::new();
+    for (index, frame) in frames.iter().enumerate() {
+        let frame = frame
+            .dyn_into::<js_sys::Uint8Array>()
+            .map_err(|_| format!("status frame {index} must be a Uint8Array"))?;
+        total = total.saturating_add(frame.length() as usize);
+        if total > limit {
+            return Err("request exceeds encoded input limit".into());
+        }
+        read.push(frame.to_vec());
+    }
+    Ok(read)
+}
 #[wasm_bindgen(js_name=validateDocument)]
 pub fn validate_document(input: &str) -> String {
     super::validate_document_json(input)
@@ -357,6 +493,28 @@ pub fn render_protocol_batch_plan_with_options(
 ) -> Result<String, JsValue> {
     super::render_protocol_batch_plan_with_options(input, model, options_json)
         .map_err(|e| JsValue::from_str(&e))
+}
+#[wasm_bindgen(js_name=renderMonoPage, unchecked_return_type = "MonoPage")]
+pub fn render_mono_page(input: &str) -> Result<JsValue, JsValue> {
+    let page = super::render_mono_page(input).map_err(|e| JsValue::from_str(&e))?;
+    Ok(mono_page_value(&page))
+}
+#[wasm_bindgen(js_name=plan)]
+pub fn plan(
+    model: &str,
+    #[wasm_bindgen(unchecked_param_type = "MonoPage[]")] pages: js_sys::Array,
+    options_json: &str,
+) -> Result<String, JsValue> {
+    let pages = read_pages(&pages).map_err(|e| JsValue::from_str(&e))?;
+    super::plan_json(model, &pages, options_json).map_err(|e| JsValue::from_str(&e))
+}
+#[wasm_bindgen(js_name=parseStatus)]
+pub fn parse_status(
+    model: &str,
+    #[wasm_bindgen(unchecked_param_type = "Uint8Array[]")] frames: js_sys::Array,
+) -> Result<String, JsValue> {
+    let frames = read_frames(&frames).map_err(|e| JsValue::from_str(&e))?;
+    super::parse_status_json(model, &frames).map_err(|e| JsValue::from_str(&e))
 }
 
 /// Executes a serialized core plan through a structural browser transport.
