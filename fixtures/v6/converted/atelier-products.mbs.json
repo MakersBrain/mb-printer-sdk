@@ -1,0 +1,172 @@
+{
+  "createdAt": "2026-12-20T20:01:17.080Z",
+  "data": {
+    "fields": [
+      {
+        "key": "reference",
+        "label": "Reference"
+      },
+      {
+        "key": "unit_price",
+        "label": "Unit price"
+      },
+      {
+        "key": "description",
+        "label": "Description"
+      }
+    ],
+    "previewRecord": 0
+  },
+  "fonts": [
+    {
+      "family": "Built-in 8x8",
+      "id": "bitmap-8x8",
+      "source": {
+        "builtin": "bitmap-8x8"
+      },
+      "style": "normal",
+      "weight": 400
+    }
+  ],
+  "format": "makersbrain.studio",
+  "id": "479d9670-e45c-47fb-9bda-9480144127f4",
+  "modifiedAt": "2026-12-20T20:01:17.080Z",
+  "outputs": [
+    {
+      "colour": {
+        "space": "mono",
+        "spots": "process"
+      },
+      "dpi": 203,
+      "id": "thermal",
+      "kind": "thermal",
+      "name": "Thermal 30 × 20 mm, 203 dpi",
+      "raster": {
+        "dither": "auto",
+        "threshold": 128
+      }
+    }
+  ],
+  "pages": [
+    {
+      "bleed": 0,
+      "elements": [
+        {
+          "data": "{{reference}}",
+          "errorCorrection": "M",
+          "fitToBox": true,
+          "id": "qr",
+          "locked": false,
+          "name": "Reference QR",
+          "opacity": 1000,
+          "quietZone": 2,
+          "transform": {
+            "height": 12500,
+            "rotation": 0,
+            "width": 12500,
+            "x": 500,
+            "y": 500
+          },
+          "type": "qr-code",
+          "visible": true
+        },
+        {
+          "id": "reference",
+          "inset": 0,
+          "locked": false,
+          "name": "Reference",
+          "opacity": 1000,
+          "overflow": "shrink-to-fit",
+          "story": "reference",
+          "transform": {
+            "height": 3500,
+            "rotation": 0,
+            "width": 16375,
+            "x": 13125,
+            "y": 1625
+          },
+          "type": "text",
+          "verticalAlign": "middle",
+          "visible": true
+        },
+        {
+          "id": "price",
+          "inset": 0,
+          "locked": false,
+          "name": "Unit price",
+          "opacity": 1000,
+          "overflow": "shrink-to-fit",
+          "story": "price",
+          "transform": {
+            "height": 6000,
+            "rotation": 0,
+            "width": 16375,
+            "x": 13125,
+            "y": 5250
+          },
+          "type": "text",
+          "verticalAlign": "middle",
+          "visible": true
+        },
+        {
+          "id": "description",
+          "inset": 0,
+          "locked": false,
+          "name": "Description",
+          "opacity": 1000,
+          "overflow": "word-wrap",
+          "story": "description",
+          "transform": {
+            "height": 6250,
+            "rotation": 0,
+            "width": 28750,
+            "x": 625,
+            "y": 13125
+          },
+          "type": "text",
+          "verticalAlign": "middle",
+          "visible": true
+        }
+      ],
+      "id": "page-1",
+      "size": {
+        "height": 20000,
+        "width": 30000
+      }
+    }
+  ],
+  "stories": [
+    {
+      "defaults": {
+        "align": "center",
+        "font": "bitmap-8x8",
+        "lineHeight": 1200,
+        "size": 1750
+      },
+      "id": "reference",
+      "text": "{{reference}}"
+    },
+    {
+      "defaults": {
+        "align": "center",
+        "font": "bitmap-8x8",
+        "lineHeight": 1200,
+        "size": 3250
+      },
+      "id": "price",
+      "text": "{{unit_price}}"
+    },
+    {
+      "defaults": {
+        "align": "center",
+        "font": "bitmap-8x8",
+        "lineHeight": 1200,
+        "size": 2000
+      },
+      "id": "description",
+      "text": "{{description}}"
+    }
+  ],
+  "title": "Atelier · Products",
+  "version": 6
+}

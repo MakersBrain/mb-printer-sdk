@@ -14,7 +14,7 @@ mod support;
 mod catalogue;
 
 use convert_v5::editor_view::{Dither, DitherAlgorithm};
-use convert_v5::{Conversion, NoticeCode, Options, Refusal, UNMAPPED, convert};
+use convert_v5::{Conversion, NoticeCode, Options, Refusal, convert};
 use serde_json::{Value, json};
 use support::{assert_valid, corpus, corpus_file, fixtures};
 
@@ -84,14 +84,6 @@ fn refused(input: &[u8]) -> String {
         Err(Refusal::NotRepresentable(message)) => message,
         other => panic!("expected NotRepresentable, got {other:?}"),
     }
-}
-
-#[test]
-fn the_output_profile_and_data_are_mapped() {
-    assert!(
-        UNMAPPED.iter().all(|area| !area.contains("E1-17")),
-        "{UNMAPPED:?}"
-    );
 }
 
 // O1, O2 and O6: one thermal profile, mono, with the file's DPI and no
@@ -744,4 +736,173 @@ fn a_quantity_field_may_name_a_derived_column() {
         state(value)["template"]["quantityField"] = json!("caption");
     });
     assert_eq!(output(&input)["data"]["quantityField"], json!("caption"));
+}
+
+// E1-18: an output that `model::validate` refuses is not written. The v5
+// files reach it through template expressions that v6 rule 8 refuses, or a
+// document larger than a flat file may be. v5 printed such an expression as
+// typed only when the design had no records; with records it could not
+// print any (an unclosed `{{` throws "unclosed expression" in
+// `core/template/evaluate.ts`, an unknown transform "unknown transform", and
+// `resolveRecord` throws when it prints), while its previews showed the
+// error in place of a bad derived column. A v6 text that prints the braces
+// with a record (`{{|default:{{}}`) prints itself unsubstituted without one,
+// so no v6 text prints as v5 did both with and without records.
+
+/// The refusal for a file whose output fails `model::validate`.
+fn invalid(input: &[u8]) -> (Vec<convert_v5::InvalidV6>, String) {
+    match convert(input, &options()) {
+        Err(refusal @ Refusal::InvalidV6(_)) => {
+            let message = refusal.to_string();
+            let Refusal::InvalidV6(errors) = refusal else {
+                unreachable!()
+            };
+            (errors, message)
+        }
+        other => panic!("expected InvalidV6, got {other:?}"),
+    }
+}
+
+#[test]
+fn an_unparseable_derived_expression_is_refused_naming_its_path() {
+    let input = edited("template", |value| {
+        state(value)["template"]["derived"][0]["expression"] =
+            json!("{{name | secret-transform}} at {{price}}");
+    });
+    let (errors, message) = invalid(&input);
+    assert_eq!(errors.len(), 1);
+    assert_eq!(
+        errors[0].error.code,
+        mb_studio_render::model::ErrorCode::DataExpression
+    );
+    assert_eq!(errors[0].element, None);
+    assert_eq!(
+        message,
+        "the converted document is not a valid v6 document, so it is not written: \
+         document.data_expression at /data/derived/0/expression: A {{...}} expression does \
+         not parse."
+    );
+    assert!(!message.contains("secret"), "{message}");
+}
+
+#[test]
+fn an_unclosed_expression_in_a_text_is_refused_naming_the_v5_element() {
+    let input = edited("template", |value| {
+        value["elements"][1]["text"] = json!("{{price}} EUR {{secret");
+    });
+    let (errors, message) = invalid(&input);
+    assert_eq!(errors.len(), 1);
+    assert_eq!(errors[0].element, Some(1));
+    assert_eq!(
+        message,
+        "the converted document is not a valid v6 document, so it is not written: \
+         document.data_expression at /stories/1/text (v5 element 1): A {{...}} expression does \
+         not parse."
+    );
+    assert!(!message.contains("secret"), "{message}");
+}
+
+#[test]
+fn an_unclosed_expression_in_code_data_is_refused_naming_the_v5_element() {
+    let input = edited("template", |value| {
+        value["elements"][3]["data"] = json!("{{name}} {{secret");
+    });
+    let (errors, message) = invalid(&input);
+    assert_eq!(errors.len(), 1);
+    assert_eq!(errors[0].element, Some(3));
+    assert_eq!(
+        message,
+        "the converted document is not a valid v6 document, so it is not written: \
+         document.data_expression at /pages/0/elements/3/data (v5 element 3): A {{...}} \
+         expression does not parse."
+    );
+    assert!(!message.contains("secret"), "{message}");
+}
+
+#[test]
+fn an_unclosed_expression_in_barcode_data_is_refused_naming_the_v5_element() {
+    let input = edited("elements", |value| {
+        assert_eq!(value["elements"][10]["type"], "barcode");
+        value["elements"][10]["data"] = json!("MB-{{secret");
+    });
+    let (errors, message) = invalid(&input);
+    assert_eq!(errors.len(), 1);
+    assert_eq!(errors[0].element, Some(10));
+    let field = errors[0].error.details.field.as_deref().unwrap();
+    assert!(
+        field.starts_with("/pages/0/elements/") && field.ends_with("/data"),
+        "{field}"
+    );
+    assert!(!message.contains("secret"), "{message}");
+}
+
+/// A v5 file whose resources make its v6 output larger than the 16 MiB a
+/// flat file may be: `product-label` with three more PNG resources of 4.5
+/// MiB each (6 MiB of base64, under v5's 8 MiB per resource), whose bytes
+/// differ so they are not merged, and an unclosed `{{` in its text 2.
+fn too_large() -> Vec<u8> {
+    use base64::Engine;
+    use sha2::{Digest, Sha256};
+    edited("product-label", |value| {
+        let mut state: u64 = 0x2545_f491_4f6c_dd1d;
+        for index in 0..3 {
+            let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();
+            while bytes.len() < 4_500_000 {
+                // A xorshift sequence: bytes that differ in every resource.
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                bytes.extend_from_slice(&state.to_le_bytes());
+            }
+            value["resources"].as_array_mut().unwrap().push(json!({
+                "id": format!("large-{index}"),
+                "mediaType": "image/png",
+                "sha256": format!("{:x}", Sha256::digest(&bytes)),
+                "dataBase64": base64::engine::general_purpose::STANDARD.encode(&bytes),
+            }));
+        }
+        value["elements"][2]["text"] = json!("{{ref");
+    })
+}
+
+#[test]
+fn a_document_too_large_for_a_flat_file_is_refused_with_its_other_errors() {
+    let input = too_large();
+    let (errors, message) = invalid(&input);
+    let codes: Vec<&str> = errors
+        .iter()
+        .map(|error| error.error.code.as_str())
+        .collect();
+    assert_eq!(codes, ["document.too_large", "document.data_expression"]);
+    assert_eq!(errors[1].element, Some(2));
+    assert_eq!(
+        message,
+        "the converted document is not a valid v6 document, so it is not written: \
+         document.too_large: the document is larger than the 16 MiB a flat .mbs.json may be; \
+         the converter writes flat files only; E3 writes it as a .mbs package; \
+         document.data_expression at /stories/1/text (v5 element 2): A {{...}} expression \
+         does not parse."
+    );
+}
+
+#[test]
+fn every_failing_path_is_named() {
+    let input = edited("template", |value| {
+        value["elements"][1]["text"] = json!("{{price | nope}}");
+        value["elements"][3]["data"] = json!("{{");
+        state(value)["template"]["derived"][0]["expression"] = json!("{{name");
+    });
+    let (errors, _) = invalid(&input);
+    let places: Vec<(&str, Option<usize>)> = errors
+        .iter()
+        .map(|error| (error.error.details.field.as_deref().unwrap(), error.element))
+        .collect();
+    assert_eq!(
+        places,
+        [
+            ("/stories/1/text", Some(1)),
+            ("/pages/0/elements/3/data", Some(3)),
+            ("/data/derived/0/expression", None),
+        ]
+    );
 }

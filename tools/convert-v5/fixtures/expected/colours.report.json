@@ -1,0 +1,34 @@
+{
+  "notices": [
+    {
+      "code": "colour.unparsed",
+      "element": 4,
+      "message": "The stroke colour \"transparent\" is not a colour sdkColour reads; the shape is filled, so v5 printed it without an outline, and it has no stroke.",
+      "page": 0
+    },
+    {
+      "code": "colour.unparsed",
+      "element": 5,
+      "message": "The fill colour \"transparent\" is not a colour sdkColour reads; the shape is filled in black, as v5 printed it.",
+      "page": 0
+    },
+    {
+      "code": "colour.unparsed",
+      "element": 5,
+      "message": "The stroke colour \"not-a-colour\" is not a colour sdkColour reads; the shape is filled, so v5 printed it without an outline, and it has no stroke.",
+      "page": 0
+    },
+    {
+      "code": "colour.unparsed",
+      "element": 6,
+      "message": "The fill colour \"not-a-colour\" is not a colour sdkColour reads; the shape is filled in black, as v5 printed it.",
+      "page": 0
+    },
+    {
+      "code": "colour.unparsed",
+      "element": 7,
+      "message": "The stroke colour \"rebeccapurple\" is not a colour sdkColour reads; it is black, as v5 printed it.",
+      "page": 0
+    }
+  ]
+}

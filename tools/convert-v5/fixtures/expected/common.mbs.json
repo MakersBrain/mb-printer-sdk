@@ -1,0 +1,756 @@
+{
+  "createdAt": "2026-12-21T09:00:00.000Z",
+  "extensions": {
+    "acme.labeller:origin": {
+      "tool": "Acme Labeller",
+      "version": 3
+    }
+  },
+  "fonts": [
+    {
+      "family": "Built-in 8x8",
+      "id": "bitmap-8x8",
+      "source": {
+        "builtin": "bitmap-8x8"
+      },
+      "style": "normal",
+      "weight": 400
+    }
+  ],
+  "format": "makersbrain.studio",
+  "id": "9b0c2f0e-1111-4c6e-9a51-000000000005",
+  "modifiedAt": "2026-12-21T10:30:00.000Z",
+  "outputs": [
+    {
+      "colour": {
+        "space": "mono",
+        "spots": "process"
+      },
+      "dpi": 203,
+      "id": "thermal",
+      "kind": "thermal",
+      "name": "Thermal 72 × 50 mm, 203 dpi",
+      "raster": {
+        "dither": "auto",
+        "threshold": 128
+      }
+    }
+  ],
+  "pages": [
+    {
+      "bleed": 0,
+      "elements": [
+        {
+          "constraints": {
+            "zone": "left"
+          },
+          "id": "text-zone",
+          "inset": 0,
+          "locked": true,
+          "name": "text-zone",
+          "opacity": 700,
+          "overflow": "word-wrap",
+          "story": "text-zone",
+          "transform": {
+            "height": 8000,
+            "rotation": 0,
+            "width": 12000,
+            "x": 2000,
+            "y": 2000
+          },
+          "type": "text",
+          "verticalAlign": "top",
+          "visible": true
+        },
+        {
+          "constraints": {
+            "preserveAspect": true
+          },
+          "id": "text-aspect",
+          "inset": 0,
+          "locked": false,
+          "name": "text-aspect",
+          "opacity": 700,
+          "overflow": "word-wrap",
+          "story": "text-aspect",
+          "transform": {
+            "height": 8000,
+            "rotation": 15000,
+            "width": 12000,
+            "x": 2000,
+            "y": 12000
+          },
+          "type": "text",
+          "verticalAlign": "top",
+          "visible": false
+        },
+        {
+          "constraints": {
+            "zone": "right"
+          },
+          "fit": "stretch",
+          "id": "image-zone",
+          "locked": true,
+          "name": "image-zone",
+          "opacity": 700,
+          "rasterHint": {
+            "dither": "auto",
+            "invert": false,
+            "threshold": 128
+          },
+          "resource": "1b9aa143cd010f6e15d01679fad598a6e26d4c055a83d99ce14aaf564e4e361f",
+          "transform": {
+            "height": 8000,
+            "rotation": 0,
+            "width": 12000,
+            "x": 16000,
+            "y": 2000
+          },
+          "type": "image",
+          "visible": true
+        },
+        {
+          "constraints": {
+            "preserveAspect": true
+          },
+          "fit": "stretch",
+          "id": "image-aspect",
+          "locked": false,
+          "name": "image-aspect",
+          "opacity": 700,
+          "rasterHint": {
+            "dither": "auto",
+            "invert": false,
+            "threshold": 128
+          },
+          "resource": "1b9aa143cd010f6e15d01679fad598a6e26d4c055a83d99ce14aaf564e4e361f",
+          "transform": {
+            "height": 8000,
+            "rotation": 15000,
+            "width": 12000,
+            "x": 16000,
+            "y": 12000
+          },
+          "type": "image",
+          "visible": false
+        },
+        {
+          "constraints": {
+            "zone": "left"
+          },
+          "id": "svg-zone",
+          "locked": true,
+          "name": "svg-zone",
+          "opacity": 700,
+          "resource": "5895c3eb72851e224d06fc38c28f0f8ab4d8b9e49aafffda478585c9e9713d6c",
+          "transform": {
+            "height": 8000,
+            "rotation": 0,
+            "width": 12000,
+            "x": 30000,
+            "y": 2000
+          },
+          "type": "svg",
+          "visible": true
+        },
+        {
+          "constraints": {
+            "preserveAspect": true
+          },
+          "id": "svg-aspect",
+          "locked": false,
+          "name": "svg-aspect",
+          "opacity": 700,
+          "resource": "5895c3eb72851e224d06fc38c28f0f8ab4d8b9e49aafffda478585c9e9713d6c",
+          "transform": {
+            "height": 8000,
+            "rotation": 15000,
+            "width": 12000,
+            "x": 30000,
+            "y": 12000
+          },
+          "type": "svg",
+          "visible": false
+        },
+        {
+          "constraints": {
+            "zone": "right"
+          },
+          "id": "line-zone",
+          "locked": true,
+          "name": "line-zone",
+          "opacity": 700,
+          "stroke": {
+            "cap": "butt",
+            "dash": "solid",
+            "join": "miter",
+            "paint": {
+              "color": "#000000",
+              "type": "solid"
+            },
+            "width": 400
+          },
+          "transform": {
+            "height": 8000,
+            "rotation": 0,
+            "width": 12000,
+            "x": 44000,
+            "y": 2000
+          },
+          "type": "line",
+          "visible": true
+        },
+        {
+          "constraints": {
+            "preserveAspect": true
+          },
+          "id": "line-aspect",
+          "locked": false,
+          "name": "line-aspect",
+          "opacity": 700,
+          "stroke": {
+            "cap": "butt",
+            "dash": "solid",
+            "join": "miter",
+            "paint": {
+              "color": "#000000",
+              "type": "solid"
+            },
+            "width": 400
+          },
+          "transform": {
+            "height": 8000,
+            "rotation": 15000,
+            "width": 12000,
+            "x": 44000,
+            "y": 12000
+          },
+          "type": "line",
+          "visible": false
+        },
+        {
+          "constraints": {
+            "zone": "left"
+          },
+          "cornerRadius": 0,
+          "id": "rectangle-zone",
+          "locked": true,
+          "name": "rectangle-zone",
+          "opacity": 700,
+          "stroke": {
+            "cap": "butt",
+            "dash": "solid",
+            "join": "miter",
+            "paint": {
+              "color": "#000000",
+              "type": "solid"
+            },
+            "width": 400
+          },
+          "transform": {
+            "height": 8000,
+            "rotation": 0,
+            "width": 12000,
+            "x": 58000,
+            "y": 2000
+          },
+          "type": "rectangle",
+          "visible": true
+        },
+        {
+          "constraints": {
+            "preserveAspect": true
+          },
+          "cornerRadius": 0,
+          "id": "rectangle-aspect",
+          "locked": false,
+          "name": "rectangle-aspect",
+          "opacity": 700,
+          "stroke": {
+            "cap": "butt",
+            "dash": "solid",
+            "join": "miter",
+            "paint": {
+              "color": "#000000",
+              "type": "solid"
+            },
+            "width": 400
+          },
+          "transform": {
+            "height": 8000,
+            "rotation": 15000,
+            "width": 12000,
+            "x": 58000,
+            "y": 12000
+          },
+          "type": "rectangle",
+          "visible": false
+        },
+        {
+          "constraints": {
+            "zone": "right"
+          },
+          "id": "ellipse-zone",
+          "locked": true,
+          "name": "ellipse-zone",
+          "opacity": 700,
+          "stroke": {
+            "cap": "butt",
+            "dash": "solid",
+            "join": "miter",
+            "paint": {
+              "color": "#000000",
+              "type": "solid"
+            },
+            "width": 400
+          },
+          "transform": {
+            "height": 8000,
+            "rotation": 0,
+            "width": 12000,
+            "x": 2000,
+            "y": 22000
+          },
+          "type": "ellipse",
+          "visible": true
+        },
+        {
+          "constraints": {
+            "preserveAspect": true
+          },
+          "id": "ellipse-aspect",
+          "locked": false,
+          "name": "ellipse-aspect",
+          "opacity": 700,
+          "stroke": {
+            "cap": "butt",
+            "dash": "solid",
+            "join": "miter",
+            "paint": {
+              "color": "#000000",
+              "type": "solid"
+            },
+            "width": 400
+          },
+          "transform": {
+            "height": 8000,
+            "rotation": 15000,
+            "width": 12000,
+            "x": 2000,
+            "y": 32000
+          },
+          "type": "ellipse",
+          "visible": false
+        },
+        {
+          "constraints": {
+            "zone": "left"
+          },
+          "id": "triangle-zone",
+          "locked": true,
+          "name": "triangle-zone",
+          "opacity": 700,
+          "stroke": {
+            "cap": "butt",
+            "dash": "solid",
+            "join": "miter",
+            "paint": {
+              "color": "#000000",
+              "type": "solid"
+            },
+            "width": 400
+          },
+          "transform": {
+            "height": 8000,
+            "rotation": 0,
+            "width": 12000,
+            "x": 16000,
+            "y": 22000
+          },
+          "type": "triangle",
+          "visible": true
+        },
+        {
+          "constraints": {
+            "preserveAspect": true
+          },
+          "id": "triangle-aspect",
+          "locked": false,
+          "name": "triangle-aspect",
+          "opacity": 700,
+          "stroke": {
+            "cap": "butt",
+            "dash": "solid",
+            "join": "miter",
+            "paint": {
+              "color": "#000000",
+              "type": "solid"
+            },
+            "width": 400
+          },
+          "transform": {
+            "height": 8000,
+            "rotation": 15000,
+            "width": 12000,
+            "x": 16000,
+            "y": 32000
+          },
+          "type": "triangle",
+          "visible": false
+        },
+        {
+          "constraints": {
+            "zone": "right"
+          },
+          "data": "42",
+          "humanReadable": true,
+          "id": "barcode-zone",
+          "locked": true,
+          "name": "barcode-zone",
+          "opacity": 700,
+          "symbology": "code128",
+          "transform": {
+            "height": 8000,
+            "rotation": 0,
+            "width": 12000,
+            "x": 30000,
+            "y": 22000
+          },
+          "type": "barcode",
+          "visible": true
+        },
+        {
+          "constraints": {
+            "preserveAspect": true
+          },
+          "data": "42",
+          "humanReadable": true,
+          "id": "barcode-aspect",
+          "locked": false,
+          "name": "barcode-aspect",
+          "opacity": 700,
+          "symbology": "code128",
+          "transform": {
+            "height": 8000,
+            "rotation": 15000,
+            "width": 12000,
+            "x": 30000,
+            "y": 32000
+          },
+          "type": "barcode",
+          "visible": false
+        },
+        {
+          "constraints": {
+            "zone": "left"
+          },
+          "data": "common",
+          "errorCorrection": "M",
+          "fitToBox": false,
+          "id": "qr-zone",
+          "locked": true,
+          "name": "qr-zone",
+          "opacity": 700,
+          "quietZone": 4,
+          "transform": {
+            "height": 8000,
+            "rotation": 0,
+            "width": 12000,
+            "x": 44000,
+            "y": 22000
+          },
+          "type": "qr-code",
+          "visible": true
+        },
+        {
+          "constraints": {
+            "preserveAspect": true
+          },
+          "data": "common",
+          "errorCorrection": "M",
+          "fitToBox": false,
+          "id": "qr-aspect",
+          "locked": false,
+          "name": "qr-aspect",
+          "opacity": 700,
+          "quietZone": 4,
+          "transform": {
+            "height": 8000,
+            "rotation": 15000,
+            "width": 12000,
+            "x": 44000,
+            "y": 32000
+          },
+          "type": "qr-code",
+          "visible": false
+        },
+        {
+          "cornerRadius": 0,
+          "id": "group-zone-child",
+          "locked": false,
+          "name": "group-zone-child",
+          "opacity": 1000,
+          "stroke": {
+            "cap": "butt",
+            "dash": "solid",
+            "join": "miter",
+            "paint": {
+              "color": "#000000",
+              "type": "solid"
+            },
+            "width": 400
+          },
+          "transform": {
+            "height": 8000,
+            "rotation": 0,
+            "width": 12000,
+            "x": 58000,
+            "y": 22000
+          },
+          "type": "rectangle",
+          "visible": true
+        },
+        {
+          "children": [
+            "group-zone-child"
+          ],
+          "constraints": {
+            "zone": "right"
+          },
+          "id": "group-zone",
+          "locked": true,
+          "name": "group-zone",
+          "opacity": 700,
+          "transform": {
+            "height": 8000,
+            "rotation": 0,
+            "width": 12000,
+            "x": 58000,
+            "y": 22000
+          },
+          "type": "group",
+          "visible": true
+        },
+        {
+          "cornerRadius": 0,
+          "id": "group-aspect-child",
+          "locked": false,
+          "name": "group-aspect-child",
+          "opacity": 1000,
+          "stroke": {
+            "cap": "butt",
+            "dash": "solid",
+            "join": "miter",
+            "paint": {
+              "color": "#000000",
+              "type": "solid"
+            },
+            "width": 400
+          },
+          "transform": {
+            "height": 8000,
+            "rotation": 15000,
+            "width": 12000,
+            "x": 58000,
+            "y": 32000
+          },
+          "type": "rectangle",
+          "visible": true
+        },
+        {
+          "children": [
+            "group-aspect-child"
+          ],
+          "constraints": {
+            "preserveAspect": true
+          },
+          "id": "group-aspect",
+          "locked": false,
+          "name": "group-aspect",
+          "opacity": 700,
+          "transform": {
+            "height": 8000,
+            "rotation": 0,
+            "width": 12000,
+            "x": 58000,
+            "y": 32000
+          },
+          "type": "group",
+          "visible": false
+        },
+        {
+          "children": [
+            "text-zone",
+            "text-aspect",
+            "image-zone",
+            "image-aspect",
+            "svg-zone",
+            "svg-aspect",
+            "line-zone",
+            "line-aspect",
+            "rectangle-zone",
+            "rectangle-aspect",
+            "ellipse-zone",
+            "ellipse-aspect",
+            "triangle-zone",
+            "triangle-aspect",
+            "barcode-zone",
+            "barcode-aspect",
+            "qr-zone",
+            "qr-aspect",
+            "group-zone",
+            "group-aspect"
+          ],
+          "id": "all",
+          "locked": false,
+          "name": "all",
+          "opacity": 1000,
+          "transform": {
+            "height": 38000,
+            "rotation": 0,
+            "width": 104000,
+            "x": 2000,
+            "y": 2000
+          },
+          "type": "group",
+          "visible": true
+        },
+        {
+          "cornerRadius": 0,
+          "id": "v5-db67b80e1ba756f7eac9b79315ce9966",
+          "locked": false,
+          "name": "A name longer than 256 characters: long name long name long name long name long name long name long name long name long name long name long name long name long name long name long name long name long name long name long name long name long name long name l",
+          "opacity": 1000,
+          "stroke": {
+            "cap": "butt",
+            "dash": "solid",
+            "join": "miter",
+            "paint": {
+              "color": "#000000",
+              "type": "solid"
+            },
+            "width": 400
+          },
+          "transform": {
+            "height": 4000,
+            "rotation": 0,
+            "width": 20000,
+            "x": 2000,
+            "y": 42000
+          },
+          "type": "rectangle",
+          "visible": true
+        },
+        {
+          "constraints": {
+            "preserveAspect": true,
+            "zone": "left"
+          },
+          "fill": {
+            "color": "#000000",
+            "type": "solid"
+          },
+          "id": "drawn-constrained",
+          "innerRadius": 500,
+          "locked": false,
+          "name": "drawn-constrained",
+          "opacity": 1000,
+          "points": 5,
+          "randomAmount": 0,
+          "randomSeed": 1,
+          "rounded": 0,
+          "stroke": {
+            "cap": "butt",
+            "dash": "solid",
+            "join": "miter",
+            "paint": {
+              "color": "#000000",
+              "type": "solid"
+            },
+            "width": 400
+          },
+          "transform": {
+            "height": 6000,
+            "rotation": 0,
+            "width": 6000,
+            "x": 24000,
+            "y": 42000
+          },
+          "type": "star",
+          "visible": true
+        }
+      ],
+      "id": "page-1",
+      "safeArea": {
+        "height": 50000,
+        "width": 72000,
+        "x": 0,
+        "y": 0
+      },
+      "size": {
+        "height": 50000,
+        "width": 72000
+      },
+      "zones": [
+        {
+          "bounds": {
+            "height": 50000,
+            "width": 36000,
+            "x": 0,
+            "y": 0
+          },
+          "id": "left"
+        },
+        {
+          "bounds": {
+            "height": 50000,
+            "width": 36000,
+            "x": 36000,
+            "y": 0
+          },
+          "id": "right"
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "byteLength": 1298,
+      "dataBase64": "iVBORw0KGgoAAAANSUhEUgAAACgAAAAeCAAAAAB7tgMBAAAE2UlEQVR4AQHOBDH7AAAAAAAAAAAABAsRGB4lLDI5P0ZMU1lgZm1zeoGHjpSboaiutbvCyM8AAAcNFBohJy40O0FITlVcYmlvdnyDiZCWnaOqsbe+xMvR2N7l6/L4/wAABw0UGiEnLjQ7QUhOVVxiaW92fIOJkJado6qxt77Ey9HY3uXr8vj/AAAHDRQaIScuNDtBSE5VXGJpb3Z8g4mQlp2jqrG3vsTL0dje5evy+P8AAAAAAAAAAAAECxEYHiUsMjk/RkxTWWBmbXN6gYeOlJuhqK61u8LIzwAABw0UGiEnLjQ7QUhOVVxiaW92fIOJkJado6qxt77Ey9HY3uXr8vj/AAAHDRQaIScuNDtBSE5VXGJpb3Z8g4mQlp2jqrG3vsTL0dje5evy+P8AAAcNFBohJy40O0FITlVcYmlvdnyDiZCWnaOqsbe+xMvR2N7l6/L4/wAAAAAAAAAAAAQLERgeJSwyOT9GTFNZYGZtc3qBh46Um6GorrW7wsjPAAAHDRQaIScuNDtBSE5VXGJpb3Z8g4mQlp2jqrG3vsTL0dje5evy+P8AAAcNFBohJy40O0FITlVcYmlvdnyDiZCWnaOqsbe+xMvR2N7l6/L4/wAABw0UGiEnLjQ7QUhOVVxiaW92fIOJkJado6qxt77Ey9HY3uXr8vj/AAAAAAAAAAAABAsRGB4lLDI5P0ZMU1lgZm1zeoGHjpSboaiutbvCyM8AAAcNFBohJy40O0FITlVcYmlvdnyDiZCWnaOqsbe+xMvR2N7l6/L4/wAABw0UGiEnLjQ7QUhOVVxiaW92fIOJkJado6qxt77Ey9HY3uXr8vj/AAAHDRQaIScuNDtBSE5VXGJpb3Z8g4mQlp2jqrG3vsTL0dje5evy+P8AAAAAAAAAAAAECxEYHiUsMjk/RkxTWWBmbXN6gYeOlJuhqK61u8LIzwAABw0UGiEnLjQ7QUhOVVxiaW92fIOJkJado6qxt77Ey9HY3uXr8vj/AAAHDRQaIScuNDtBSE5VXGJpb3Z8g4mQlp2jqrG3vsTL0dje5evy+P8AAAcNFBohJy40O0FITlVcYmlvdnyDiZCWnaOqsbe+xMvR2N7l6/L4/wAAAAAAAAAAAAQLERgeJSwyOT9GTFNZYGZtc3qBh46Um6GorrW7wsjPAAAHDRQaIScuNDtBSE5VXGJpb3Z8g4mQlp2jqrG3vsTL0dje5evy+P8AAAcNFBohJy40O0FITlVcYmlvdnyDiZCWnaOqsbe+xMvR2N7l6/L4/wAABw0UGiEnLjQ7QUhOVVxiaW92fIOJkJado6qxt77Ey9HY3uXr8vj/AAAAAAAAAAAABAsRGB4lLDI5P0ZMU1lgZm1zeoGHjpSboaiutbvCyM8AAAcNFBohJy40O0FITlVcYmlvdnyDiZCWnaOqsbe+xMvR2N7l6/L4/wAABw0UGiEnLjQ7QUhOVVxiaW92fIOJkJado6qxt77Ey9HY3uXr8vj/AAAHDRQaIScuNDtBSE5VXGJpb3Z8g4mQlp2jqrG3vsTL0dje5evy+P8AAAAAAAAAAAAECxEYHiUsMjk/RkxTWWBmbXN6gYeOlJuhqK61u8LIzwAABw0UGiEnLjQ7QUhOVVxiaW92fIOJkJado6qxt77Ey9HY3uXr8vj/I7kgB+a8uwMAAAAASUVORK5CYII=",
+      "mediaType": "image/png",
+      "name": "ramp.png",
+      "sha256": "1b9aa143cd010f6e15d01679fad598a6e26d4c055a83d99ce14aaf564e4e361f"
+    },
+    {
+      "byteLength": 186,
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMCIgaGVpZ2h0PSIxMCIgdmlld0JveD0iMCAwIDIwIDEwIj48cmVjdCB4PSIxIiB5PSIxIiB3aWR0aD0iMTgiIGhlaWdodD0iOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIi8+PGNpcmNsZSBjeD0iMTAiIGN5PSI1IiByPSIzIi8+PC9zdmc+",
+      "mediaType": "image/svg+xml",
+      "name": "artwork.svg",
+      "sha256": "5895c3eb72851e224d06fc38c28f0f8ab4d8b9e49aafffda478585c9e9713d6c"
+    }
+  ],
+  "stories": [
+    {
+      "defaults": {
+        "align": "left",
+        "font": "bitmap-8x8",
+        "lineHeight": 1200,
+        "size": 3000
+      },
+      "id": "text-zone",
+      "text": "Common"
+    },
+    {
+      "defaults": {
+        "align": "left",
+        "font": "bitmap-8x8",
+        "lineHeight": 1200,
+        "size": 3000
+      },
+      "id": "text-aspect",
+      "text": "Common"
+    }
+  ],
+  "title": "A title longer than 256 characters: long title long title long title long title long title long title long title long title long title long title long title long title long title long title long title long title long title long title long title long title ",
+  "version": 6
+}

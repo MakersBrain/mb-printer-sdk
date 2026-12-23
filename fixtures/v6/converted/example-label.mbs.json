@@ -1,0 +1,209 @@
+{
+  "createdAt": "2026-12-20T20:01:17.084Z",
+  "data": {
+    "fields": [
+      {
+        "key": "qr",
+        "label": "qr"
+      },
+      {
+        "key": "name",
+        "label": "name"
+      },
+      {
+        "key": "ref",
+        "label": "ref"
+      },
+      {
+        "key": "price_short",
+        "label": "price_short"
+      },
+      {
+        "key": "batch",
+        "label": "batch"
+      }
+    ],
+    "previewRecord": 0
+  },
+  "fonts": [
+    {
+      "family": "Built-in 8x8",
+      "id": "bitmap-8x8",
+      "source": {
+        "builtin": "bitmap-8x8"
+      },
+      "style": "normal",
+      "weight": 400
+    }
+  ],
+  "format": "makersbrain.studio",
+  "id": "a5f09815-610a-434e-8e53-246e3bb9f08f",
+  "modifiedAt": "2026-12-20T20:01:17.084Z",
+  "outputs": [
+    {
+      "colour": {
+        "space": "mono",
+        "spots": "process"
+      },
+      "dpi": 203,
+      "id": "thermal",
+      "kind": "thermal",
+      "name": "Thermal 30 × 20 mm, 203 dpi",
+      "raster": {
+        "dither": "auto",
+        "threshold": 128
+      }
+    }
+  ],
+  "pages": [
+    {
+      "bleed": 0,
+      "elements": [
+        {
+          "data": "{{qr}}",
+          "errorCorrection": "M",
+          "fitToBox": false,
+          "id": "qr",
+          "locked": false,
+          "name": "qr-code",
+          "opacity": 1000,
+          "quietZone": 4,
+          "transform": {
+            "height": 16500,
+            "rotation": 0,
+            "width": 16500,
+            "x": 500,
+            "y": 250
+          },
+          "type": "qr-code",
+          "visible": true
+        },
+        {
+          "id": "ref",
+          "inset": 0,
+          "locked": false,
+          "name": "text",
+          "opacity": 1000,
+          "overflow": "no-wrap",
+          "story": "ref",
+          "transform": {
+            "height": 3000,
+            "rotation": 0,
+            "width": 12000,
+            "x": 17500,
+            "y": 1500
+          },
+          "type": "text",
+          "verticalAlign": "middle",
+          "visible": true
+        },
+        {
+          "id": "price",
+          "inset": 0,
+          "locked": false,
+          "name": "text",
+          "opacity": 1000,
+          "overflow": "no-wrap",
+          "story": "price",
+          "transform": {
+            "height": 3500,
+            "rotation": 0,
+            "width": 12000,
+            "x": 17500,
+            "y": 6500
+          },
+          "type": "text",
+          "verticalAlign": "middle",
+          "visible": true
+        },
+        {
+          "id": "batch",
+          "inset": 0,
+          "locked": false,
+          "name": "text",
+          "opacity": 1000,
+          "overflow": "no-wrap",
+          "story": "batch",
+          "transform": {
+            "height": 2500,
+            "rotation": 0,
+            "width": 12000,
+            "x": 17500,
+            "y": 12000
+          },
+          "type": "text",
+          "verticalAlign": "middle",
+          "visible": true
+        },
+        {
+          "id": "name",
+          "inset": 0,
+          "locked": false,
+          "name": "text",
+          "opacity": 1000,
+          "overflow": "no-wrap",
+          "story": "name",
+          "transform": {
+            "height": 2750,
+            "rotation": 0,
+            "width": 28500,
+            "x": 750,
+            "y": 17000
+          },
+          "type": "text",
+          "verticalAlign": "middle",
+          "visible": true
+        }
+      ],
+      "id": "page-1",
+      "size": {
+        "height": 20000,
+        "width": 30000
+      }
+    }
+  ],
+  "stories": [
+    {
+      "defaults": {
+        "align": "center",
+        "font": "bitmap-8x8",
+        "lineHeight": 1200,
+        "size": 2000
+      },
+      "id": "ref",
+      "text": "{{ref}}"
+    },
+    {
+      "defaults": {
+        "align": "center",
+        "font": "bitmap-8x8",
+        "lineHeight": 1200,
+        "size": 2250
+      },
+      "id": "price",
+      "text": "{{price_short}}€"
+    },
+    {
+      "defaults": {
+        "align": "center",
+        "font": "bitmap-8x8",
+        "lineHeight": 1200,
+        "size": 1500
+      },
+      "id": "batch",
+      "text": "{{batch}}"
+    },
+    {
+      "defaults": {
+        "align": "center",
+        "font": "bitmap-8x8",
+        "lineHeight": 1200,
+        "size": 1750
+      },
+      "id": "name",
+      "text": "{{name}}"
+    }
+  ],
+  "title": "Workshop template",
+  "version": 6
+}

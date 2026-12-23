@@ -1,0 +1,8 @@
+{
+  "notices": [
+    {
+      "code": "data.label_dropped",
+      "message": "Derived column 0 has a label of its own, which is dropped: v6 derived columns have no label."
+    }
+  ]
+}

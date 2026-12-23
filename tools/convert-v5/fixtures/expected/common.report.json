@@ -1,0 +1,146 @@
+{
+  "notices": [
+    {
+      "code": "document.title_cut",
+      "message": "The name has 303 characters; the title keeps the first 256."
+    },
+    {
+      "code": "constraint.dropped",
+      "element": 0,
+      "message": "The element's inside-media constraint is dropped: v6 keeps only aspect and zone (W8).",
+      "page": 0
+    },
+    {
+      "code": "constraint.dropped",
+      "element": 1,
+      "message": "The element's min-size constraint is dropped: v6 keeps only aspect and zone (W8).",
+      "page": 0
+    },
+    {
+      "code": "constraint.dropped",
+      "element": 2,
+      "message": "The element's inside-media constraint is dropped: v6 keeps only aspect and zone (W8).",
+      "page": 0
+    },
+    {
+      "code": "constraint.dropped",
+      "element": 3,
+      "message": "The element's min-size constraint is dropped: v6 keeps only aspect and zone (W8).",
+      "page": 0
+    },
+    {
+      "code": "constraint.dropped",
+      "element": 4,
+      "message": "The element's inside-media constraint is dropped: v6 keeps only aspect and zone (W8).",
+      "page": 0
+    },
+    {
+      "code": "constraint.dropped",
+      "element": 5,
+      "message": "The element's min-size constraint is dropped: v6 keeps only aspect and zone (W8).",
+      "page": 0
+    },
+    {
+      "code": "constraint.dropped",
+      "element": 6,
+      "message": "The element's inside-media constraint is dropped: v6 keeps only aspect and zone (W8).",
+      "page": 0
+    },
+    {
+      "code": "constraint.dropped",
+      "element": 7,
+      "message": "The element's min-size constraint is dropped: v6 keeps only aspect and zone (W8).",
+      "page": 0
+    },
+    {
+      "code": "constraint.dropped",
+      "element": 8,
+      "message": "The element's inside-media constraint is dropped: v6 keeps only aspect and zone (W8).",
+      "page": 0
+    },
+    {
+      "code": "constraint.dropped",
+      "element": 9,
+      "message": "The element's min-size constraint is dropped: v6 keeps only aspect and zone (W8).",
+      "page": 0
+    },
+    {
+      "code": "constraint.dropped",
+      "element": 10,
+      "message": "The element's inside-media constraint is dropped: v6 keeps only aspect and zone (W8).",
+      "page": 0
+    },
+    {
+      "code": "constraint.dropped",
+      "element": 11,
+      "message": "The element's min-size constraint is dropped: v6 keeps only aspect and zone (W8).",
+      "page": 0
+    },
+    {
+      "code": "constraint.dropped",
+      "element": 12,
+      "message": "The element's inside-media constraint is dropped: v6 keeps only aspect and zone (W8).",
+      "page": 0
+    },
+    {
+      "code": "constraint.dropped",
+      "element": 13,
+      "message": "The element's min-size constraint is dropped: v6 keeps only aspect and zone (W8).",
+      "page": 0
+    },
+    {
+      "code": "constraint.dropped",
+      "element": 14,
+      "message": "The element's inside-media constraint is dropped: v6 keeps only aspect and zone (W8).",
+      "page": 0
+    },
+    {
+      "code": "constraint.dropped",
+      "element": 15,
+      "message": "The element's min-size constraint is dropped: v6 keeps only aspect and zone (W8).",
+      "page": 0
+    },
+    {
+      "code": "constraint.dropped",
+      "element": 16,
+      "message": "The element's inside-media constraint is dropped: v6 keeps only aspect and zone (W8).",
+      "page": 0
+    },
+    {
+      "code": "constraint.dropped",
+      "element": 17,
+      "message": "The element's min-size constraint is dropped: v6 keeps only aspect and zone (W8).",
+      "page": 0
+    },
+    {
+      "code": "constraint.dropped",
+      "element": 19,
+      "message": "The element's inside-media constraint is dropped: v6 keeps only aspect and zone (W8).",
+      "page": 0
+    },
+    {
+      "code": "constraint.dropped",
+      "element": 21,
+      "message": "The element's min-size constraint is dropped: v6 keeps only aspect and zone (W8).",
+      "page": 0
+    },
+    {
+      "code": "id.replaced",
+      "element": 23,
+      "message": "The element id \"élément 1\" does not match the v6 id pattern; it is v5-db67b80e1ba756f7eac9b79315ce9966, in every reference to it too.",
+      "page": 0
+    },
+    {
+      "code": "element.name_cut",
+      "element": 23,
+      "message": "The element's name has 298 characters; the first 256 are kept.",
+      "page": 0
+    },
+    {
+      "code": "constraint.dropped",
+      "element": 24,
+      "message": "The element's min-size and inside-media constraints are dropped: v6 keeps only aspect and zone (W8).",
+      "page": 0
+    }
+  ]
+}

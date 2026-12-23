@@ -1,0 +1,10 @@
+{
+  "notices": [
+    {
+      "code": "image.crop_output_changes",
+      "element": 0,
+      "message": "The crop is x 250, y 250, width 500, height 500, which v6 reads as permille of the image, as the editor shows it, and v5 printed as pixels; the image is 40 by 30 pixels, so it now prints another part of it (question 4).",
+      "page": 0
+    }
+  ]
+}

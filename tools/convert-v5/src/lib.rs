@@ -27,17 +27,26 @@
 //! | `text` | T1 to T9 | E1-16 |
 //! | `output` | O1 to O6, D1 to D4 | E1-17 |
 //! | [`canonical`] | H6 | E1-12 |
+//! | `mb_studio_render::model::validate` | the output is valid v6 | E1-18 |
 //!
-//! Every area of a v5 document is mapped now: [`UNMAPPED`], which listed the
-//! areas not converted yet while the stories landed, is empty, and the
-//! command line no longer warns. A converted document passes
-//! `mb_studio_render::model::validate`, which the tests check for every
-//! output; E1-18 makes the converter refuse an output that fails it.
+//! Every area of a v5 document is mapped. Last, [`convert`] checks the
+//! document it made with `mb_studio_render::model::validate` (story E1-05),
+//! the schema and the rules, as a flat file, and refuses the file with
+//! [`Refusal::InvalidV6`] when it fails (story E1-18): so no invalid document
+//! is ever written. A v5 file reaches that refusal only through a template
+//! expression that v6 rule 8 refuses (an unclosed `{{`, or a transform one
+//! of the two evaluators does not know) in a text, a barcode or QR code's
+//! data or a derived column, or through a document larger than the 16 MiB
+//! a flat file may be, which E3 writes as a `.mbs` package; every other
+//! value v6 cannot hold is refused earlier, with
+//! [`Refusal::NotRepresentable`] and a reason.
 //!
 //! The crate also holds the v5 corpus it is tested on (`fixtures/v5`, written
-//! by mb-studio's `tools/convert-v5-corpus`) and the thermal output users get
+//! by mb-studio's `tools/convert-v5-corpus`), the thermal output users get
 //! today for each corpus file (`fixtures/expected/<name>.thermal.json`,
-//! written and checked by `tests/thermal_records.rs`).
+//! written and checked by `tests/thermal_records.rs`), and the converted
+//! document and report of each (`fixtures/expected/<name>.mbs.json` and
+//! `<name>.report.json`, checked byte for byte by `tests/golden.rs`).
 
 pub mod canonical;
 mod editor_state;
@@ -56,17 +65,15 @@ mod text;
 use std::fmt;
 use std::str::FromStr;
 
-use mb_studio_render::model::{StudioDocument, is_date_time};
+use mb_studio_render::model::{
+    Container, DocumentLimits, Element, ErrorCode, StudioDocument, is_date_time, validate,
+};
+use serde_json::Value;
 
 pub use editor_view::EditorView;
-pub use read::{Refusal, VersionFound};
+pub use read::{InvalidV6, Refusal, VersionFound};
 pub use report::{Notice, NoticeCode, Report};
 pub use text::BITMAP_FONT;
-
-/// The areas of a v5 document that this version of the converter does not
-/// convert yet, each with the story that adds it. Each story removed its
-/// entry, and none is left; the command line warns while any is.
-pub const UNMAPPED: &[&str] = &[];
 
 /// The time given for the times a file does not hold (row H3): an RFC 3339
 /// date-time, as the v6 schema's `format: date-time` reads it.
@@ -143,8 +150,9 @@ impl Conversion {
 ///
 /// A [`Refusal`] when the file is not JSON, is not version 5, is not a v5
 /// document that mb-printer-core reads and validates, needs a time that
-/// `options` does not give, or holds a value v6 cannot hold without printing
-/// differently ([`Refusal::NotRepresentable`]).
+/// `options` does not give, holds a value v6 cannot hold without printing
+/// differently ([`Refusal::NotRepresentable`]), or converts to a document
+/// that `mb_studio_render::model::validate` refuses ([`Refusal::InvalidV6`]).
 pub fn convert(input: &[u8], options: &Options) -> Result<Conversion, Refusal> {
     let source = read::read(input)?;
     let mut report = Report::default();
@@ -155,8 +163,90 @@ pub fn convert(input: &[u8], options: &Options) -> Result<Conversion, Refusal> {
     paints::map(&source, &mut document, &mut report)?;
     text::map(&source, &placement, &mut document, &mut report)?;
     output::map(&source, &mut document, &mut report)?;
+    check_valid(&document, &placement)?;
     report.sort();
     Ok(Conversion { document, report })
+}
+
+/// Refuses a converted document that `model::validate` refuses, as the
+/// flat file [`Conversion::document_json`] writes, with the default limits.
+///
+/// A document larger than a flat file may be is refused before anything
+/// else is checked, so it is checked again as a package's `document.json`,
+/// without the resources' `dataBase64`, and every other error is reported
+/// with `document.too_large`.
+fn check_valid(document: &StudioDocument, placement: &pages::Placement) -> Result<(), Refusal> {
+    let bytes = canonical::to_bytes(document);
+    let limits = DocumentLimits::default();
+    let Err(mut errors) = validate(&bytes, Container::Flat, &limits) else {
+        return Ok(());
+    };
+    if errors.iter().any(|error| error.code == ErrorCode::TooLarge) {
+        let mut value = canonical::to_value(document);
+        if let Some(resources) = value.get_mut("resources").and_then(Value::as_array_mut) {
+            for resource in resources.iter_mut().filter_map(Value::as_object_mut) {
+                resource.remove("dataBase64");
+            }
+        }
+        if let Err(more) = validate(canonical::write(&value), Container::Package, &limits) {
+            errors.extend(more);
+        }
+    }
+    let errors = errors
+        .into_iter()
+        .map(|error| {
+            let element = error
+                .details
+                .field
+                .as_deref()
+                .and_then(|field| v5_element(field, document, placement));
+            InvalidV6 { error, element }
+        })
+        .collect();
+    Err(Refusal::InvalidV6(errors))
+}
+
+/// The index in the v5 file of the element that a v6 field pointer is on:
+/// `/pages/<p>/elements/<e>...`, or `/stories/<s>...` for the text frame
+/// that shows the story.
+fn v5_element(
+    field: &str,
+    document: &StudioDocument,
+    placement: &pages::Placement,
+) -> Option<usize> {
+    let mut parts = field.strip_prefix('/')?.split('/');
+    let (page, index) = match parts.next()? {
+        "pages" => {
+            let page: usize = parts.next()?.parse().ok()?;
+            if parts.next()? != "elements" {
+                return None;
+            }
+            (page, parts.next()?.parse().ok()?)
+        }
+        "stories" => {
+            let story = document.stories.get(parts.next()?.parse::<usize>().ok()?)?;
+            frame_of(&story.id, document)?
+        }
+        _ => return None,
+    };
+    placement.elements.iter().position(|placed| {
+        placed
+            .as_ref()
+            .is_some_and(|placed| placed.page == page && placed.index == index)
+    })
+}
+
+/// The page and index of the text frame that shows the story `story`.
+fn frame_of(story: &str, document: &StudioDocument) -> Option<(usize, usize)> {
+    let shows = |element: &Element| match element {
+        Element::Text { story: shown, .. } => shown.as_str() == story,
+        _ => false,
+    };
+    document
+        .pages
+        .iter()
+        .enumerate()
+        .find_map(|(page, content)| Some((page, content.elements.iter().position(shows)?)))
 }
 
 /// Reads the bytes of a v5 file as the editor reads it, with the notices

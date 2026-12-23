@@ -1,0 +1,16 @@
+{
+  "notices": [
+    {
+      "code": "document.id_derived",
+      "message": "The file has no editor id; the id is v5-ee2236027210eaa83227a4cd6ab5ce05, from the SHA-256 of the file's bytes, and a Sheets template that refers to the id the editor invented for it must be picked again."
+    },
+    {
+      "code": "document.time_assumed",
+      "message": "The file has no editor createdAt; createdAt is the --converted-at time, 2026-12-21T12:00:00Z."
+    },
+    {
+      "code": "document.time_assumed",
+      "message": "The file has no editor modifiedAt; modifiedAt is the --converted-at time, 2026-12-21T12:00:00Z."
+    }
+  ]
+}

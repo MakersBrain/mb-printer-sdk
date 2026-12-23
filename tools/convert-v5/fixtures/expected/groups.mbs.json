@@ -1,0 +1,515 @@
+{
+  "createdAt": "2026-12-21T09:00:00.000Z",
+  "fonts": [
+    {
+      "family": "Built-in 8x8",
+      "id": "bitmap-8x8",
+      "source": {
+        "builtin": "bitmap-8x8"
+      },
+      "style": "normal",
+      "weight": 400
+    }
+  ],
+  "format": "makersbrain.studio",
+  "id": "9b0c2f0e-1111-4c6e-9a51-000000000002",
+  "modifiedAt": "2026-12-21T10:30:00.000Z",
+  "outputs": [
+    {
+      "colour": {
+        "space": "mono",
+        "spots": "process"
+      },
+      "dpi": 203,
+      "id": "thermal",
+      "kind": "thermal",
+      "name": "Thermal 60 × 40 mm, 203 dpi",
+      "raster": {
+        "dither": "auto",
+        "threshold": 128
+      }
+    }
+  ],
+  "pages": [
+    {
+      "bleed": 0,
+      "elements": [
+        {
+          "cornerRadius": 0,
+          "fill": {
+            "color": "#000000",
+            "type": "solid"
+          },
+          "id": "outer-rect",
+          "locked": false,
+          "name": "outer-rect",
+          "opacity": 1000,
+          "transform": {
+            "height": 8000,
+            "rotation": 0,
+            "width": 12000,
+            "x": 2000,
+            "y": 2000
+          },
+          "type": "rectangle",
+          "visible": true
+        },
+        {
+          "fill": {
+            "color": "#000000",
+            "type": "solid"
+          },
+          "id": "inner-ellipse",
+          "locked": false,
+          "name": "inner-ellipse",
+          "opacity": 600,
+          "transform": {
+            "height": 6000,
+            "rotation": 0,
+            "width": 8000,
+            "x": 4000,
+            "y": 4000
+          },
+          "type": "ellipse",
+          "visible": true
+        },
+        {
+          "id": "inner-text",
+          "inset": 0,
+          "locked": false,
+          "name": "inner-text",
+          "opacity": 1000,
+          "overflow": "word-wrap",
+          "story": "inner-text",
+          "transform": {
+            "height": 4000,
+            "rotation": 0,
+            "width": 14000,
+            "x": 2000,
+            "y": 11000
+          },
+          "type": "text",
+          "verticalAlign": "top",
+          "visible": true
+        },
+        {
+          "children": [
+            "inner-ellipse",
+            "inner-text"
+          ],
+          "id": "inner",
+          "locked": false,
+          "name": "inner",
+          "opacity": 500,
+          "transform": {
+            "height": 11000,
+            "rotation": 0,
+            "width": 14000,
+            "x": 2000,
+            "y": 4000
+          },
+          "type": "group",
+          "visible": true
+        },
+        {
+          "children": [
+            "outer-rect",
+            "inner"
+          ],
+          "id": "outer",
+          "locked": false,
+          "name": "outer",
+          "opacity": 800,
+          "transform": {
+            "height": 13000,
+            "rotation": 0,
+            "width": 14000,
+            "x": 2000,
+            "y": 2000
+          },
+          "type": "group",
+          "visible": true
+        },
+        {
+          "cornerRadius": 0,
+          "id": "first",
+          "locked": false,
+          "name": "first",
+          "opacity": 1000,
+          "stroke": {
+            "cap": "butt",
+            "dash": "dashed",
+            "join": "miter",
+            "paint": {
+              "color": "#000000",
+              "type": "solid"
+            },
+            "width": 400
+          },
+          "transform": {
+            "height": 6000,
+            "rotation": 0,
+            "width": 10000,
+            "x": 20000,
+            "y": 2000
+          },
+          "type": "rectangle",
+          "visible": true
+        },
+        {
+          "fill": {
+            "color": "#000000",
+            "type": "solid"
+          },
+          "id": "between",
+          "locked": false,
+          "name": "between",
+          "opacity": 1000,
+          "transform": {
+            "height": 6000,
+            "rotation": 0,
+            "width": 10000,
+            "x": 22000,
+            "y": 4000
+          },
+          "type": "ellipse",
+          "visible": true
+        },
+        {
+          "cornerRadius": 0,
+          "fill": {
+            "color": "#000000",
+            "type": "solid"
+          },
+          "id": "last",
+          "locked": false,
+          "name": "last",
+          "opacity": 1000,
+          "transform": {
+            "height": 6000,
+            "rotation": 0,
+            "width": 10000,
+            "x": 24000,
+            "y": 6000
+          },
+          "type": "rectangle",
+          "visible": true
+        },
+        {
+          "children": [
+            "first",
+            "last"
+          ],
+          "id": "interleaved",
+          "locked": false,
+          "name": "interleaved",
+          "opacity": 1000,
+          "transform": {
+            "height": 10000,
+            "rotation": 0,
+            "width": 14000,
+            "x": 20000,
+            "y": 2000
+          },
+          "type": "group",
+          "visible": true
+        },
+        {
+          "cornerRadius": 0,
+          "id": "hidden-child",
+          "locked": false,
+          "name": "hidden-child",
+          "opacity": 1000,
+          "stroke": {
+            "cap": "butt",
+            "dash": "solid",
+            "join": "miter",
+            "paint": {
+              "color": "#000000",
+              "type": "solid"
+            },
+            "width": 400
+          },
+          "transform": {
+            "height": 6000,
+            "rotation": 0,
+            "width": 10000,
+            "x": 2000,
+            "y": 18000
+          },
+          "type": "rectangle",
+          "visible": true
+        },
+        {
+          "id": "hidden-hidden",
+          "inset": 0,
+          "locked": false,
+          "name": "hidden-hidden",
+          "opacity": 1000,
+          "overflow": "word-wrap",
+          "story": "hidden-hidden",
+          "transform": {
+            "height": 4000,
+            "rotation": 0,
+            "width": 14000,
+            "x": 2000,
+            "y": 25000
+          },
+          "type": "text",
+          "verticalAlign": "top",
+          "visible": false
+        },
+        {
+          "data": "hidden",
+          "errorCorrection": "M",
+          "fitToBox": true,
+          "id": "hidden-fitted-qr",
+          "locked": false,
+          "name": "hidden-fitted-qr",
+          "opacity": 1000,
+          "quietZone": 4,
+          "transform": {
+            "height": 10000,
+            "rotation": 0,
+            "width": 10000,
+            "x": 14000,
+            "y": 18000
+          },
+          "type": "qr-code",
+          "visible": true
+        },
+        {
+          "children": [
+            "hidden-child",
+            "hidden-hidden",
+            "hidden-fitted-qr"
+          ],
+          "id": "hidden",
+          "locked": false,
+          "name": "hidden",
+          "opacity": 1000,
+          "transform": {
+            "height": 11000,
+            "rotation": 0,
+            "width": 22000,
+            "x": 2000,
+            "y": 18000
+          },
+          "type": "group",
+          "visible": false
+        },
+        {
+          "id": "locked-child",
+          "locked": false,
+          "name": "locked-child",
+          "opacity": 1000,
+          "stroke": {
+            "cap": "butt",
+            "dash": "solid",
+            "join": "miter",
+            "paint": {
+              "color": "#000000",
+              "type": "solid"
+            },
+            "width": 400
+          },
+          "transform": {
+            "height": 6000,
+            "rotation": 0,
+            "width": 10000,
+            "x": 28000,
+            "y": 18000
+          },
+          "type": "ellipse",
+          "visible": true
+        },
+        {
+          "id": "locked-locked",
+          "inset": 0,
+          "locked": true,
+          "name": "locked-locked",
+          "opacity": 1000,
+          "overflow": "word-wrap",
+          "story": "locked-locked",
+          "transform": {
+            "height": 4000,
+            "rotation": 0,
+            "width": 14000,
+            "x": 28000,
+            "y": 25000
+          },
+          "type": "text",
+          "verticalAlign": "top",
+          "visible": true
+        },
+        {
+          "children": [
+            "locked-child",
+            "locked-locked"
+          ],
+          "id": "locked",
+          "locked": true,
+          "name": "locked",
+          "opacity": 1000,
+          "transform": {
+            "height": 11000,
+            "rotation": 0,
+            "width": 14000,
+            "x": 28000,
+            "y": 18000
+          },
+          "type": "group",
+          "visible": true
+        },
+        {
+          "id": "zone-inherits",
+          "inset": 0,
+          "locked": false,
+          "name": "zone-inherits",
+          "opacity": 1000,
+          "overflow": "word-wrap",
+          "story": "zone-inherits",
+          "transform": {
+            "height": 4000,
+            "rotation": 0,
+            "width": 20000,
+            "x": 2000,
+            "y": 32000
+          },
+          "type": "text",
+          "verticalAlign": "top",
+          "visible": true
+        },
+        {
+          "constraints": {
+            "zone": "right"
+          },
+          "id": "zone-own",
+          "inset": 0,
+          "locked": false,
+          "name": "zone-own",
+          "opacity": 1000,
+          "overflow": "word-wrap",
+          "story": "zone-own",
+          "transform": {
+            "height": 4000,
+            "rotation": 0,
+            "width": 20000,
+            "x": 32000,
+            "y": 32000
+          },
+          "type": "text",
+          "verticalAlign": "top",
+          "visible": true
+        },
+        {
+          "children": [
+            "zone-inherits",
+            "zone-own"
+          ],
+          "constraints": {
+            "zone": "left"
+          },
+          "id": "zoned",
+          "locked": false,
+          "name": "zoned",
+          "opacity": 1000,
+          "transform": {
+            "height": 4000,
+            "rotation": 0,
+            "width": 80000,
+            "x": 2000,
+            "y": 32000
+          },
+          "type": "group",
+          "visible": true
+        }
+      ],
+      "id": "page-1",
+      "safeArea": {
+        "height": 40000,
+        "width": 60000,
+        "x": 0,
+        "y": 0
+      },
+      "size": {
+        "height": 40000,
+        "width": 60000
+      },
+      "zones": [
+        {
+          "bounds": {
+            "height": 10000,
+            "width": 30000,
+            "x": 0,
+            "y": 30000
+          },
+          "id": "left"
+        },
+        {
+          "bounds": {
+            "height": 10000,
+            "width": 30000,
+            "x": 30000,
+            "y": 30000
+          },
+          "id": "right"
+        }
+      ]
+    }
+  ],
+  "stories": [
+    {
+      "defaults": {
+        "align": "left",
+        "font": "bitmap-8x8",
+        "lineHeight": 1200,
+        "size": 3000
+      },
+      "id": "inner-text",
+      "text": "Nested"
+    },
+    {
+      "defaults": {
+        "align": "left",
+        "font": "bitmap-8x8",
+        "lineHeight": 1200,
+        "size": 3000
+      },
+      "id": "hidden-hidden",
+      "text": "Hidden twice"
+    },
+    {
+      "defaults": {
+        "align": "left",
+        "font": "bitmap-8x8",
+        "lineHeight": 1200,
+        "size": 3000
+      },
+      "id": "locked-locked",
+      "text": "Locked twice"
+    },
+    {
+      "defaults": {
+        "align": "left",
+        "font": "bitmap-8x8",
+        "lineHeight": 1200,
+        "size": 3000
+      },
+      "id": "zone-inherits",
+      "text": "Group zone"
+    },
+    {
+      "defaults": {
+        "align": "left",
+        "font": "bitmap-8x8",
+        "lineHeight": 1200,
+        "size": 3000
+      },
+      "id": "zone-own",
+      "text": "Own zone"
+    }
+  ],
+  "title": "Groups",
+  "version": 6
+}

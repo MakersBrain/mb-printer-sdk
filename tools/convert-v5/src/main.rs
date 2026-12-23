@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use convert_v5::{ConvertedAt, Options, UNMAPPED, convert};
+use convert_v5::{ConvertedAt, Options, convert};
 
 const USAGE: &str = "\
 usage: convert-v5 <input.mbs.json> -o <output.mbs.json> [--report <report.json>] [--converted-at <date-time>]
@@ -240,13 +240,6 @@ fn main() -> ExitCode {
         }
         Command::Convert(arguments) => arguments,
     };
-    if !UNMAPPED.is_empty() {
-        eprintln!(
-            "convert-v5: warning: this converter is not finished: it does not convert {} \
-             yet, so its documents leave them out and do not validate as v6",
-            UNMAPPED.join(", ")
-        );
-    }
     match run(arguments) {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::from(REFUSED),

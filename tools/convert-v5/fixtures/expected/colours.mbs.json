@@ -1,0 +1,319 @@
+{
+  "createdAt": "2026-12-21T09:00:00.000Z",
+  "fonts": [
+    {
+      "family": "Built-in 8x8",
+      "id": "bitmap-8x8",
+      "source": {
+        "builtin": "bitmap-8x8"
+      },
+      "style": "normal",
+      "weight": 400
+    }
+  ],
+  "format": "makersbrain.studio",
+  "id": "9b0c2f0e-1111-4c6e-9a51-000000000013",
+  "modifiedAt": "2026-12-21T10:30:00.000Z",
+  "outputs": [
+    {
+      "colour": {
+        "space": "mono",
+        "spots": "process"
+      },
+      "dpi": 203,
+      "id": "thermal",
+      "kind": "thermal",
+      "name": "Thermal 66 × 25 mm, 203 dpi",
+      "raster": {
+        "dither": "auto",
+        "threshold": 128
+      }
+    }
+  ],
+  "pages": [
+    {
+      "background": {
+        "color": "#ffffff",
+        "type": "solid"
+      },
+      "bleed": 0,
+      "elements": [
+        {
+          "cornerRadius": 0,
+          "fill": {
+            "color": "#000080",
+            "type": "solid"
+          },
+          "id": "fill-1",
+          "locked": false,
+          "name": "fill-1",
+          "opacity": 1000,
+          "stroke": {
+            "cap": "butt",
+            "dash": "solid",
+            "join": "miter",
+            "paint": {
+              "color": "#0a141e",
+              "type": "solid"
+            },
+            "width": 400
+          },
+          "transform": {
+            "height": 8000,
+            "rotation": 0,
+            "width": 8000,
+            "x": 2000,
+            "y": 2000
+          },
+          "type": "rectangle",
+          "visible": true
+        },
+        {
+          "cornerRadius": 0,
+          "fill": {
+            "color": "#0a141e",
+            "type": "solid"
+          },
+          "id": "fill-2",
+          "locked": false,
+          "name": "fill-2",
+          "opacity": 1000,
+          "stroke": {
+            "cap": "butt",
+            "dash": "solid",
+            "join": "miter",
+            "paint": {
+              "color": "#c80000",
+              "type": "solid"
+            },
+            "width": 400
+          },
+          "transform": {
+            "height": 8000,
+            "rotation": 0,
+            "width": 8000,
+            "x": 11000,
+            "y": 2000
+          },
+          "type": "rectangle",
+          "visible": true
+        },
+        {
+          "cornerRadius": 0,
+          "fill": {
+            "color": "#c80000",
+            "type": "solid"
+          },
+          "id": "fill-3",
+          "locked": false,
+          "name": "fill-3",
+          "opacity": 1000,
+          "stroke": {
+            "cap": "butt",
+            "dash": "solid",
+            "join": "miter",
+            "paint": {
+              "color": "#cc6633",
+              "type": "solid"
+            },
+            "width": 400
+          },
+          "transform": {
+            "height": 8000,
+            "rotation": 0,
+            "width": 8000,
+            "x": 20000,
+            "y": 2000
+          },
+          "type": "rectangle",
+          "visible": true
+        },
+        {
+          "cornerRadius": 0,
+          "fill": {
+            "color": "#cc6633",
+            "type": "solid"
+          },
+          "id": "fill-4",
+          "locked": false,
+          "name": "fill-4",
+          "opacity": 1000,
+          "stroke": {
+            "cap": "butt",
+            "dash": "solid",
+            "join": "miter",
+            "paint": {
+              "color": "#336699",
+              "type": "solid"
+            },
+            "width": 400
+          },
+          "transform": {
+            "height": 8000,
+            "rotation": 0,
+            "width": 8000,
+            "x": 29000,
+            "y": 2000
+          },
+          "type": "rectangle",
+          "visible": true
+        },
+        {
+          "cornerRadius": 0,
+          "fill": {
+            "color": "#336699",
+            "type": "solid"
+          },
+          "id": "fill-5",
+          "locked": false,
+          "name": "fill-5",
+          "opacity": 1000,
+          "transform": {
+            "height": 8000,
+            "rotation": 0,
+            "width": 8000,
+            "x": 38000,
+            "y": 2000
+          },
+          "type": "rectangle",
+          "visible": true
+        },
+        {
+          "cornerRadius": 0,
+          "fill": {
+            "color": "#000000",
+            "type": "solid"
+          },
+          "id": "fill-6",
+          "locked": false,
+          "name": "fill-6",
+          "opacity": 1000,
+          "transform": {
+            "height": 8000,
+            "rotation": 0,
+            "width": 8000,
+            "x": 47000,
+            "y": 2000
+          },
+          "type": "rectangle",
+          "visible": true
+        },
+        {
+          "cornerRadius": 0,
+          "fill": {
+            "color": "#000000",
+            "type": "solid"
+          },
+          "id": "fill-7",
+          "locked": false,
+          "name": "fill-7",
+          "opacity": 1000,
+          "stroke": {
+            "cap": "butt",
+            "dash": "solid",
+            "join": "miter",
+            "paint": {
+              "color": "#000080",
+              "type": "solid"
+            },
+            "width": 400
+          },
+          "transform": {
+            "height": 8000,
+            "rotation": 0,
+            "width": 8000,
+            "x": 56000,
+            "y": 2000
+          },
+          "type": "rectangle",
+          "visible": true
+        },
+        {
+          "id": "stroke-line",
+          "locked": false,
+          "name": "stroke-line",
+          "opacity": 1000,
+          "stroke": {
+            "cap": "butt",
+            "dash": "solid",
+            "join": "miter",
+            "paint": {
+              "color": "#000000",
+              "type": "solid"
+            },
+            "width": 600
+          },
+          "transform": {
+            "height": 1000,
+            "rotation": 0,
+            "width": 60000,
+            "x": 2000,
+            "y": 12000
+          },
+          "type": "line",
+          "visible": true
+        },
+        {
+          "id": "run-colours",
+          "inset": 0,
+          "locked": false,
+          "name": "run-colours",
+          "opacity": 1000,
+          "overflow": "word-wrap",
+          "story": "run-colours",
+          "transform": {
+            "height": 8000,
+            "rotation": 0,
+            "width": 60000,
+            "x": 2000,
+            "y": 15000
+          },
+          "type": "text",
+          "verticalAlign": "top",
+          "visible": true
+        }
+      ],
+      "id": "page-1",
+      "paperColor": "#faf8f0",
+      "safeArea": {
+        "height": 25000,
+        "width": 66000,
+        "x": 0,
+        "y": 0
+      },
+      "size": {
+        "height": 25000,
+        "width": 66000
+      }
+    }
+  ],
+  "stories": [
+    {
+      "defaults": {
+        "align": "left",
+        "color": "#101010",
+        "font": "bitmap-8x8",
+        "lineHeight": 1200,
+        "size": 3000
+      },
+      "id": "run-colours",
+      "runs": [
+        {
+          "color": "#000080",
+          "text": "navy"
+        },
+        {
+          "color": "#000000",
+          "text": " rgba "
+        },
+        {
+          "color": "#333333",
+          "text": "short"
+        }
+      ],
+      "text": "navy rgba short"
+    }
+  ],
+  "title": "Colours",
+  "version": 6
+}

@@ -7,6 +7,7 @@
 use std::fmt;
 
 use mb_printer_core::Document;
+use mb_studio_render::model::{ErrorCode, MAX_DOCUMENT_BYTES, ModelError};
 use serde_json::Value;
 
 use crate::editor_state::{self, EditorState};
@@ -69,6 +70,49 @@ pub enum Refusal {
     /// cannot change without changing what prints, such as a barcode whose
     /// data is longer than v6 allows, with what and why.
     NotRepresentable(String),
+    /// The converted document fails `mb_studio_render::model::validate`
+    /// (story E1-05), as a flat file with the default limits, so it is not
+    /// written: a template expression that v6 rule 8 refuses, such as an
+    /// unclosed `{{` in a text or a transform neither evaluator knows, or a
+    /// document larger than the 16 MiB a flat file may be, which is then
+    /// checked as a package's `document.json` too, so every other error is
+    /// listed with it. Each error names its code and
+    /// its place, never a value of the file.
+    InvalidV6(Vec<InvalidV6>),
+}
+
+/// One reason a converted document fails `model::validate`
+/// ([`Refusal::InvalidV6`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InvalidV6 {
+    /// The error, with its code, fixed message and the JSON pointer of the
+    /// v6 field, which holds only schema names and indices.
+    pub error: ModelError,
+    /// The index in the v5 file's `elements` of the element the error is
+    /// on, when it is on an element or on the story of a text frame.
+    pub element: Option<usize>,
+}
+
+impl fmt::Display for InvalidV6 {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.error.code == ErrorCode::TooLarge {
+            return write!(
+                f,
+                "{}: the document is larger than the {} MiB a flat .mbs.json may be; the \
+                 converter writes flat files only; E3 writes it as a .mbs package",
+                self.error.code,
+                MAX_DOCUMENT_BYTES / (1024 * 1024)
+            );
+        }
+        write!(f, "{}", self.error.code)?;
+        if let Some(field) = &self.error.details.field {
+            write!(f, " at {field}")?;
+        }
+        if let Some(element) = self.element {
+            write!(f, " (v5 element {element})")?;
+        }
+        write!(f, ": {}", self.error.message)
+    }
 }
 
 impl fmt::Display for Refusal {
@@ -111,6 +155,18 @@ impl fmt::Display for Refusal {
                 f,
                 "the file cannot be converted without changing what it prints: {reason}"
             ),
+            Self::InvalidV6(errors) => {
+                f.write_str(
+                    "the converted document is not a valid v6 document, so it is not written: ",
+                )?;
+                for (index, error) in errors.iter().enumerate() {
+                    if index > 0 {
+                        f.write_str("; ")?;
+                    }
+                    write!(f, "{error}")?;
+                }
+                Ok(())
+            }
         }
     }
 }

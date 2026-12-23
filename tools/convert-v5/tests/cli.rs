@@ -165,21 +165,6 @@ fn a_single_file_with_its_report() {
 }
 
 #[test]
-fn the_finished_converter_does_not_warn() {
-    assert!(convert_v5::UNMAPPED.is_empty());
-    let folder = scratch("finished");
-    let output = command()
-        .arg(fixtures("v5").join("text.mbs.json"))
-        .args(["-o".as_ref(), folder.join("text.mbs.json").as_os_str()])
-        .output()
-        .unwrap();
-    assert!(output.status.success());
-    let stderr = stderr(&output);
-    assert!(!stderr.contains("warning"), "{stderr}");
-    assert!(stderr.starts_with("convert-v5: "), "{stderr}");
-}
-
-#[test]
 fn a_refused_file_writes_nothing() {
     let folder = scratch("refused");
     let document = folder.join("v4.mbs.json");

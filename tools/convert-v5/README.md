@@ -17,15 +17,15 @@ M15 and M19, and the element and zone ids of M18). E1-15 added the paints,
 resources and extensions (rows M11, M12, M16 to M18, M20 and O7), E1-16 the
 stories, the fonts and the bitmap face (rows T1 to T9), and E1-17 the thermal
 output profile and the data (rows O1 to O6 and D1 to D4). Every area is
-mapped: `UNMAPPED` in `src/lib.rs`, which listed the areas left while the
-stories landed, is empty, and the command no longer warns.
+mapped, and E1-18 finished the converter: it checks every document it makes
+with `model::validate` and refuses the file when the document fails (see
+"The output is valid v6" below), and its output for every corpus file is
+committed and checked byte for byte (see "Golden outputs"). The list of
+areas not yet mapped (`UNMAPPED`) and the command's warning while it was not
+empty are gone.
 
 A converted file passes the whole `model::validate`, the schema and the
 rules, with nothing invented to make it.
-
-`tests/support/mod.rs` (`assert_valid`) checks that for every output of the
-tests, with no placeholder. E1-18 makes the converter itself refuse an output
-that fails it.
 
 ## Running it
 
@@ -435,11 +435,11 @@ no field and no derived column (another program changed the fields), or a
 record value longer than 65,536 characters. None of these can be cut or
 dropped without changing the data the label prints.
 
-Derived expressions are not parse-checked yet, like E1-14's barcode and QR
-data: rule 8 of `studio-v6.md` needs both template evaluators to accept an
-expression, and a derived column whose expression either evaluator refuses
-makes the output fail `model::validate`. No corpus file has one. E1-18 makes
-the converter refuse an output that fails `model::validate`.
+Derived expressions, like texts and barcode and QR data, are checked by
+`model::validate` at the end (rule 8 of `studio-v6.md`: both template
+evaluators must accept every expression); one that fails refuses the file
+with `Refusal::InvalidV6` (see "The output is valid v6"). No corpus file has
+one.
 
 `tests/output.rs` has an assertion for every row, on the corpus and on
 edited corpus files for the cases it does not have.
@@ -534,6 +534,103 @@ A text longer than a story holds (1,000,000 characters), or a size or letter
 spacing beyond v6's 100 m, refuses the file (`Refusal::NotRepresentable`),
 and so does a face whose bytes neither the file nor its editor state has,
 which no file the SDK validates can reach.
+
+## The output is valid v6
+
+Last, `convert` writes the document in the canonical form and checks those
+bytes with `mb_studio_render::model::validate` (story E1-05), the schema and
+the rules, as a flat file with the default limits. When it fails, the file is
+refused with `Refusal::InvalidV6` and nothing is written. The message lists
+each error with its code, the v6 field as a JSON pointer of schema names and
+indices, the index of the v5 element it is on when there is one (for a story,
+the text frame that shows it), and the error's fixed sentence; never a value
+of the file:
+
+> the converted document is not a valid v6 document, so it is not written:
+> document.data_expression at /stories/1/text (v5 element 1): A {{...}}
+> expression does not parse.
+
+Every value v6 cannot hold that the converter can see is refused earlier,
+with `Refusal::NotRepresentable` and a reason, or changed with a notice; this
+check is what is left. A v5 file reaches it in two ways:
+
+- A template expression that v6 rule 8 refuses, in a text, a barcode or QR
+  code's data, or a derived column: an unclosed `{{`, or a transform one of
+  the two evaluators does not know (`{{price | bogus}}`). v5 printed such a
+  text or code as typed only when the design had no records; with records it
+  could not print any of them (`core/template/evaluate.ts` throws "unclosed
+  expression" or "unknown transform", and `resolveRecord` throws when it
+  prints), and its previews showed the error in place of a bad derived
+  column. A v6 text that prints the braces with a record, such as
+  `{{|default:{{}}`, which prints `{{`, prints itself unsubstituted without
+  one, so no v6 text prints as v5 did both with and without records, and
+  dropping or changing the text would change the label. The file is
+  refused: open it in today's Studio, close or remove the braces, save, and
+  convert it again.
+  `tests/output.rs` checks both cases on edited corpus files, and barcode and
+  QR data, which E1-14 left unchecked, the same way.
+- A document larger than the 16 MiB a flat file may be
+  (`document.too_large`), which only large images or fonts can make. `validate`
+  stops at that, so the document is checked again as a package's
+  `document.json`, without the resources' `dataBase64`, and every other
+  error is listed too. The message says that a flat `.mbs.json` may be at
+  most 16 MiB, that the converter writes flat files only, and that E3 writes
+  such a document as a `.mbs` package.
+
+`tests/support/mod.rs` (`assert_valid`) still checks every output of the
+tests from outside, on the bytes as written.
+
+## Golden outputs
+
+`fixtures/expected/<name>.mbs.json` and `<name>.report.json` are what the
+command writes for every corpus file:
+
+```sh
+cargo run -p convert-v5 -- tools/convert-v5/fixtures/v5 -o <folder> \
+    --converted-at 2026-12-21T12:00:00Z
+```
+
+`tests/golden.rs` runs that twice, and fails unless both runs and the
+committed files are the same bytes, naming the first line that differs and
+the `diff -u` command that shows the rest. It also checks that every golden
+document passes `model::validate` in the canonical form, that no output holds
+a marker such as `convert-v5.unmapped-paint` or another placeholder, and the
+exact notices of the four known files (below). After an intended change to
+the converter or the corpus, rewrite the goldens, with the copies in
+`fixtures/v6/converted/`, with
+
+```sh
+UPDATE_CONVERTED=1 cargo test -p convert-v5 --test golden
+```
+
+and review the diff: every changed byte is a change to what E3 writes.
+
+The reports of the four known files list every step that loses or
+interprets something:
+
+- `atelier-products` and `example-label`, the two Sheets templates: one
+  `font.bitmap` for each text, 3 and 4 (elements 1 to 3 and 1 to 4), as the
+  editor showed them in DejaVu Sans and they printed in the bitmap face.
+  Nothing else: they show no cut line, so no view state is dropped
+  (`view.dropped`), and their ids, times, data, QR codes and dither map
+  without loss.
+- `product-label` and `sdk-v5-text`, which have no editor state:
+  `document.id_derived` (`v5-ee2236027210eaa83227a4cd6ab5ce05` and
+  `v5-9d6165846154cd0b54435510ad5ff43b`) and two `document.time_assumed`
+  for `createdAt` and `modifiedAt`.
+
+Four changes have no notice, by the rows that decide them:
+
+- T6 (question 3): the texts of `product-label` and `sdk-v5-text` get the
+  line height 1200 that the editor sent to direct printing, where cloud
+  prints had the v4 layout.
+- P14: the fitted QR code of `atelier-products`, which v5 printed through
+  the editor's SVG drawing, is a `qr-code` that E4 draws.
+- O4: `product-label` and `sdk-v5-text`, which have no dither setting, get
+  the `auto` dither the editor printed them with, where the SDK reading the
+  saved file alone used `Threshold(128)`.
+- M5: `orientation` and `coordinateSystem` are dropped from all four, as
+  nothing reads them: the elements are already where the editor drew them.
 
 ## The canonical form (H6)
 
@@ -693,7 +790,11 @@ UPDATE_THERMAL_RECORDS=1 cargo test -p convert-v5
 
 ## Lifetime
 
-The crate, the synthetic corpus and its records, `editorDrawings` included,
-are deleted with the converter once E3 has converted the team's files (D6).
-Only the four known files stay: E1-18 copies their converted outputs and
-thermal records to `fixtures/v6/converted/`.
+The crate, the synthetic corpus, its records and goldens, `editorDrawings`
+included, are deleted with the converter once E3 has converted the team's
+files (D6). Only the four known files stay: their converted documents,
+reports and thermal records are copied to the repository's
+`fixtures/v6/converted/`, whose README says what they are and how E4 checks
+printing against their `editor` records. mb-studio's
+`docs/v6-schema/README.md` holds the runbook E3 follows to convert them and
+the team's own Drive files.
