@@ -38,6 +38,26 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
   `fit_to_head`, until the document code leaves `mb-printer-core`. No plan,
   head raster or error text changes.
 
+- The npm package's WebAssembly module is built small, as spike S3
+  measured (story E2-05): `scripts/build_wasm_packages.sh` compiles the
+  cdylib alone with the new `wasm-release` profile (LTO, one codegen unit,
+  `opt-level = "s"`) and runs `wasm-opt -Oz` from binaryen 129, which it
+  installs into `.tools/binaryen` from the release archive after a SHA-256
+  check, and prints the module's raw and brotli sizes. The module goes from
+  9,509,562 to 5,972,641 bytes (about 2.30 to 1.99 MB brotli) and no longer
+  carries a name section; the API and every output are unchanged.
+  Native release builds keep the `release` profile. `npm run test:wasm-node`
+  now tests the module in `pkg/` and so needs `npm run build` first, as
+  `npm run test:wasm-browser` does.
+- The release workflow, which has not run yet, is fixed before its first tag
+  (story E2-04). It publishes `mb-printer-executor` after core and before
+  native and WASM, which require it, and `scripts/check_release_order.py`
+  checks that order against `cargo metadata` in CI. `mb-printer-agent` and
+  `mb-printer-agent-proto` have `publish = false` and are no longer
+  packaged. The SBOM comes from Syft v1.42.3, installed with the allowed
+  `anchore/sbom-action/download-syft`. The registry steps run only when the
+  repository variable `PUBLISH_TO_REGISTRIES` is `true`, so a tag makes the
+  GitHub release only. Nothing in the published crates or the npm package changes.
 - The printer side has its own limits (story E2-06). `limits::PlanLimits`
   holds the copies, actions and owned bytes of a plan, the page and total
   pixels of the head fitting and the frames and bytes of a status reply,

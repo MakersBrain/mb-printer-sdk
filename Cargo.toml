@@ -25,6 +25,16 @@ base64 = "0.22"
 tracing = "0.1"
 async-snmp = { version = "=0.18.1", default-features = false }
 
+# The WebAssembly packages, as scripts/build_wasm_packages.sh builds them:
+# spike S3 measured this profile plus wasm-opt -Oz at 38 % less raw and 14 %
+# less brotli than the release profile, compiling 36 % faster in the browser.
+# A profile of its own leaves the native release builds as they are.
+[profile.wasm-release]
+inherits = "release"
+lto = true
+codegen-units = 1
+opt-level = "s"
+
 [workspace.lints.rust]
 future-incompatible = "warn"
 nonstandard-style = "deny"

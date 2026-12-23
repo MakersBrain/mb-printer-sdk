@@ -744,10 +744,10 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo check -p mb-printer-executor --target wasm32-unknown-unknown
 cargo check -p mb-printer-wasm --target wasm32-unknown-unknown
 npm run check:types --prefix crates/mb-printer-wasm
+npm run build --prefix crates/mb-printer-wasm
 npm run test:schema --prefix crates/mb-printer-wasm
 npm run test:wasm-node --prefix crates/mb-printer-wasm
 npm run test:wasm-browser --prefix crates/mb-printer-wasm
-npm run build --prefix crates/mb-printer-wasm
 ```
 
 If an aggregate `npm test` command is desired, add it explicitly to `package.json`; do not reference a nonexistent script.
