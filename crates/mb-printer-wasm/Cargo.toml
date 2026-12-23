@@ -24,6 +24,12 @@ mb-printer-core = { version = "=0.1.0", path = "../mb-printer-core" }
 mb-printer-executor = { version = "=0.1.0", path = "../mb-printer-executor" }
 serde_json.workspace = true
 serde.workspace = true
+# tests/thermal_plan_records.rs hashes rasters and plans and stores the page
+# rasters of fixtures/protocol/page-plans.json as base64. Both crates are
+# already in the workspace, through mb-printer-core.
+[dev-dependencies]
+base64 = "0.22"
+sha2.workspace = true
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "=0.2.127"
 wasm-bindgen-futures = "0.4"
