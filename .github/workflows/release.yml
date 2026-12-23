@@ -3,6 +3,11 @@ name: Release
 on:
   push:
     tags: ['v*']
+# A tag runs one release at a time: pushing the same tag again waits for the
+# run in progress instead of cancelling a release that may be half published.
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
 permissions:
   contents: write
   id-token: write
@@ -63,8 +68,10 @@ jobs:
           cargo package -p mb-printer-core --locked
           # convert-v5 is a development tool that depends on mb-studio-render,
           # which publish = false keeps out of the registry cargo package builds,
-          # so it cannot be packaged and is never released.
-          cargo package --workspace --exclude convert-v5 --locked --no-verify
+          # so it cannot be packaged and is never released. For the same reason
+          # mb-printer-agent cannot be packaged without mb-printer-agent-proto;
+          # both have publish = false and are never released.
+          cargo package --workspace --exclude convert-v5 --exclude mb-printer-agent --exclude mb-printer-agent-proto --locked --no-verify
       - run: cd target/package/mb-printer-core-$(cat VERSION) && cargo test --locked
       - run: npm ci && npm run build && npm run test:schema && npm run test:wasm-node
         working-directory: crates/mb-printer-wasm
@@ -72,19 +79,31 @@ jobs:
         working-directory: crates/mb-printer-wasm
         env:
           CHROMIUM_BIN: ${{ steps.chrome.outputs.chrome-path }}
-      - run: npm audit --omit=dev && npm pack
+      # --ignore-scripts skips prepack, which would run npm run build a second
+      # time; the build above made the package.
+      - run: npm audit --omit=dev && npm pack --ignore-scripts
         working-directory: crates/mb-printer-wasm
       - run: python3 scripts/generate_dependency_inventory.py && git diff --exit-code -- THIRD_PARTY_LICENSES.md
-      - uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
+      # The org allows only the sub-actions of anchore/sbom-action, so
+      # download-syft installs Syft and the next step runs it. syft-version
+      # pins the Syft release that this sbom-action release defaults to; the
+      # installer script it runs still comes from anchore/syft main, unpinned.
+      - id: syft
+        uses: anchore/sbom-action/download-syft@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
         with:
-          path: .
-          format: spdx-json
-          output-file: mb-printer-sdk.spdx.json
-          upload-artifact: false
+          syft-version: v1.42.3
+      - name: Write the SPDX SBOM
+        env:
+          SYFT: ${{ steps.syft.outputs.cmd }}
+          SYFT_CHECK_FOR_APP_UPDATE: 'false'
+        run: '"$SYFT" scan dir:. -o spdx-json=mb-printer-sdk.spdx.json'
       - name: Collect release artifacts and checksums
         run: |
           mkdir release-artifacts
-          cp target/package/*.crate release-artifacts/
+          # Only the crates that publish; mb-studio-render (publish = false) stays out.
+          for crate in mb-printer-core mb-printer-executor mb-printer-native mb-printer-wasm; do
+            cp target/package/"$crate"-[0-9]*.crate release-artifacts/
+          done
           cp crates/mb-printer-wasm/makersbrain-printer-sdk-*.tgz release-artifacts/
           cp LICENSE CHANGELOG.md VERSIONING.md NOTICE.md THIRD_PARTY_LICENSES.md mb-printer-sdk.spdx.json release-artifacts/
           cd release-artifacts
@@ -103,6 +122,9 @@ jobs:
         run: gh release create "$GITHUB_REF_NAME" release-artifacts/* --generate-notes --verify-tag
   publish:
     needs: package
+    # The registries wait for the owner: until the repository variable
+    # PUBLISH_TO_REGISTRIES is 'true', a tag makes the GitHub release only.
+    if: vars.PUBLISH_TO_REGISTRIES == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -120,12 +142,12 @@ jobs:
       - name: Publish Cargo crates in dependency order
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        # Each publish waits until the registry index has the crate (cargo
+        # 1.66 and later). scripts/check_release_order.py checks in CI that
+        # these lines follow the dependency order of cargo metadata.
         run: |
           cargo publish -p mb-printer-core --locked
-          for attempt in 1 2 3 4 5 6; do
-            cargo search mb-printer-core --limit 1 | grep -q "$(cat VERSION)" && break
-            sleep 10
-          done
+          cargo publish -p mb-printer-executor --locked
           cargo publish -p mb-printer-native --locked
           cargo publish -p mb-printer-wasm --locked
       - name: Publish npm package with provenance

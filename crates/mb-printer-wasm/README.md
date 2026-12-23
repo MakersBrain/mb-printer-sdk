@@ -65,6 +65,9 @@ portable implicit system-font lookup. Encrypted or password-protected PDFs are
 unsupported and return a distinct rejection. Malformed PDFs and pages over the
 configured raster limit are also rejected.
 
-Generated bindings use `wasm-bindgen-cli 0.2.127`. Package metadata records the
-generator and license, and the tarball includes the complete AGPL-3.0-or-later
+Generated bindings use `wasm-bindgen-cli 0.2.127`. The module is compiled with
+the workspace's `wasm-release` profile (LTO, one codegen unit, `opt-level =
+"s"`) and then optimised with `wasm-opt -Oz` from binaryen 129, which also
+drops its name section. Package metadata records the generator, the optimiser
+and the license, and the tarball includes the complete AGPL-3.0-or-later
 license text.

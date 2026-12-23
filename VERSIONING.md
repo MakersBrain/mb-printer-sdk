@@ -1,9 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 # Versioning and release policy
 
-The three Cargo crates and `@makersbrain/printer-sdk` use one lockstep SemVer
-version recorded in the workspace manifest, npm manifest, and `VERSION`. Release
-tags are exactly `v<version>`; CI rejects mismatches before packaging or publishing.
+The four published Cargo crates, `mb-printer-core`, `mb-printer-executor`,
+`mb-printer-native` and `mb-printer-wasm`, and `@makersbrain/printer-sdk` use one
+lockstep SemVer version recorded in the workspace manifest, npm manifest, and
+`VERSION`. Release tags are exactly `v<version>`; CI rejects mismatches before
+packaging or publishing. `mb-printer-agent` and `mb-printer-agent-proto` share the
+workspace version but have `publish = false` and are never released.
 
 Breaking Rust APIs, JavaScript exports, v4 schema semantics, or protocol-plan
 contracts require a major version. Backward-compatible additions require a minor
@@ -17,6 +20,10 @@ epic E3 of the universal editor plan ships the editor that reads and writes
 them. `mb-studio-render`, which tests them, is not
 published and is outside the lockstep release.
 
-Cargo crates publish in dependency order: core, native, then WASM. The npm package
-is built from the same commit and release WASM. Every release attaches checksums,
-an SPDX SBOM, and GitHub artifact provenance.
+Cargo crates publish in dependency order: core, executor, native, then WASM;
+`scripts/check_release_order.py` checks in CI that the release workflow follows
+the order of `cargo metadata`. The npm package is built from the same commit and
+release WASM. Every release attaches checksums, an SPDX SBOM, and GitHub artifact
+provenance. A tag makes the GitHub release; the release workflow publishes to
+crates.io and npm only when the repository variable `PUBLISH_TO_REGISTRIES` is
+`true`, which the owner sets once the SDK goes to the registries.
