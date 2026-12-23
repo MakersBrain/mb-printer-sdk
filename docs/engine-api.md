@@ -261,7 +261,7 @@ is.
 ## Today's functions
 
 Each of the 33 functions that `crates/mb-printer-wasm/src/wasm/bindings.rs`
-exports today (`executePlan` at line 519), in the order of that file, and the
+exports today (`executePlan` at line 591), in the order of that file, and the
 methods that replace it. A row whose last column starts with **Dropped:** or
 **Stays outside:** gives the reason. 32 of the 33 wrap a plain function of
 `crates/mb-printer-wasm/src/lib.rs`; `executePlan` calls
