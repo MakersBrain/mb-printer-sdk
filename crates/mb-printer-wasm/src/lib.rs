@@ -772,6 +772,11 @@ pub fn render_protocol_batch_plan_with_options(
         return Err(page::PageError::BatchPageCount.to_string());
     }
     let printer = capabilities::by_id(model).ok_or_else(|| format!("unknown model: {model}"))?;
+    // Refused before any render, as `page::plan_pages` refuses it, so that
+    // a batch to another printer does not render its documents first.
+    if printer.protocol != capabilities::Protocol::Brother {
+        return Err(page::PageError::BatchUnsupported.to_string());
+    }
     let job = job_options(options_json, true)?;
     let pages = documents
         .iter()
