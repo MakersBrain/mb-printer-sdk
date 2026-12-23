@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { WebBluetoothTransport } from "./dist/browser-adapters.js";
 
 const require = createRequire(import.meta.url);
-const wasm = require(process.argv[2] ?? "../../target/wasm-node-pkg/mb_printer_wasm.js");
+const wasm = require(process.argv[2] ?? "./pkg/node/mb_printer_wasm.cjs");
 const executePlan = (actions, transport, progress, signal, timing = {}) => wasm.executePlan(
   JSON.stringify({protocol:"m-series",source_commit:"wasm-node-fixture",actions}),
   transport,

@@ -28,7 +28,7 @@
   },
   "files": ["pkg", "dist", "LICENSE", "README.md"],
   "sideEffects": false,
-  "x-provenance": {"generator":"../../scripts/build_wasm_packages.sh","wasmBindgen":"0.2.127","license":"AGPL-3.0-or-later"},
+  "x-provenance": {"generator":"../../scripts/build_wasm_packages.sh","wasmBindgen":"0.2.127","binaryen":"129","license":"AGPL-3.0-or-later"},
   "scripts": {
     "build": "sh ../../scripts/build_wasm_packages.sh",
     "build:adapters": "tsc --noEmit false --declaration --outDir dist",
