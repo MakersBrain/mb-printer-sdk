@@ -27,6 +27,14 @@ jobs:
           toolchain: 1.98.0
           targets: wasm32-unknown-unknown
           components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: rust-and-packages
+          workspaces: |
+            . -> target
+            tools/generate-types -> target
+          # Pull requests restore main's cache but never write one.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fmt --all --check
       - run: python3 scripts/generate_schema_projection.py --check
       - name: Lint the Studio v6 type generator and check that the types match the schema
@@ -73,6 +81,17 @@ jobs:
           toolchain: 1.98.0
           targets: wasm32-unknown-unknown
           components: rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: npm-wasm-runtime
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # build_wasm_packages.sh installs wasm-bindgen-cli into .tools when it is
+      # missing. The key hashes the script, which pins the version, and there is
+      # no restore-keys fallback, so an old binary is never restored.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .tools/wasm-bindgen
+          key: wasm-bindgen-cli-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build_wasm_packages.sh') }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
@@ -112,6 +131,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c
         with:
           toolchain: 1.98.0
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: native-${{ matrix.os }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo check -p mb-printer-native --features "${{ matrix.features }}" --locked
   # macOS arm64 hosted runners are short of capacity: GitHub often fails to
   # hand the job a runner at all and cancels it after 15 minutes ("The job
@@ -127,6 +150,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c
         with:
           toolchain: 1.98.0
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: native-macos-latest
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo check -p mb-printer-native --features "serial,usb,ble,wifi,native-input" --locked
   native-macos-fallback:
     name: native-optional-features macOS fallback (macos-15-intel)
@@ -143,6 +170,10 @@ jobs:
         with:
           toolchain: 1.98.0
           targets: aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: native-macos-15-intel-aarch64
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo check -p mb-printer-native --features "serial,usb,ble,wifi,native-input" --target aarch64-apple-darwin --locked
   # Required check, under the name the matrix job used to have. It runs always
   # and passes only if the arm64 job succeeded, or if it was cancelled and the
