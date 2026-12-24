@@ -1,8 +1,27 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-or-later
+# Builds the npm package of one WebAssembly crate into its pkg/ and dist/:
+#   build_wasm_packages.sh mb-printer-wasm   @makersbrain/printer-sdk
+#   build_wasm_packages.sh mb-studio-wasm    @makersbrain/studio-sdk
+# MB_WASM_FEATURES=printers builds mb-printer-wasm without its default
+# feature `studio`: the printers-only module (story E2-12), into the same
+# folders. Each package's npm run build passes its crate.
 set -eu
 sdk_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-crate="$sdk_root/crates/mb-printer-wasm"
+usage="usage: build_wasm_packages.sh mb-printer-wasm|mb-studio-wasm"
+crate_name=${1:?$usage}
+case "$crate_name" in
+  mb-printer-wasm | mb-studio-wasm) ;;
+  *) echo "build_wasm_packages.sh: unknown crate $crate_name; $usage" >&2; exit 2 ;;
+esac
+features=${MB_WASM_FEATURES:-default}
+case "$features $crate_name" in
+  "default "*) feature_args= ;;
+  "printers mb-printer-wasm") feature_args=--no-default-features ;;
+  *) echo "build_wasm_packages.sh: MB_WASM_FEATURES=$features does not apply to $crate_name" >&2; exit 2 ;;
+esac
+crate="$sdk_root/crates/$crate_name"
+lib=$(printf '%s' "$crate_name" | tr - _)
 tool="$sdk_root/.tools/wasm-bindgen/bin/wasm-bindgen"
 if [ ! -x "$tool" ]; then
   cargo install wasm-bindgen-cli --version 0.2.127 --locked --root "$sdk_root/.tools/wasm-bindgen"
@@ -68,36 +87,45 @@ fi
 # The crate is a cdylib and an rlib, and cargo passes no -C lto to a crate
 # that is both, so the profile's LTO applies only to a build of the cdylib
 # alone (spike S3).
-cargo rustc --manifest-path "$sdk_root/Cargo.toml" -p mb-printer-wasm --lib --crate-type cdylib \
-  --target wasm32-unknown-unknown --profile wasm-release --locked
-wasm="$sdk_root/target/wasm32-unknown-unknown/wasm-release/mb_printer_wasm.wasm"
+# shellcheck disable=SC2086
+cargo rustc --manifest-path "$sdk_root/Cargo.toml" -p "$crate_name" --lib --crate-type cdylib \
+  --target wasm32-unknown-unknown --profile wasm-release --locked $feature_args
+wasm="$sdk_root/target/wasm32-unknown-unknown/wasm-release/$lib.wasm"
+# A fresh pkg/, so that nothing of a build with other features stays.
+rm -rf "$crate/pkg"
 "$tool" "$wasm" --target web --out-dir "$crate/pkg/web"
 "$tool" "$wasm" --target nodejs --out-dir "$crate/pkg/node"
 # The Node bindings load the web module, so it is the one module to optimise.
 # wasm-opt reads the enabled features from the target_features section and
 # writes no name section.
-module="$crate/pkg/web/mb_printer_wasm_bg.wasm"
+module="$crate/pkg/web/${lib}_bg.wasm"
 "$wasm_opt" -Oz "$module" -o "$module.opt"
 mv "$module.opt" "$module"
-mv "$crate/pkg/node/mb_printer_wasm.js" "$crate/pkg/node/mb_printer_wasm.cjs"
-perl -pi -e 's#/mb_printer_wasm_bg\.wasm#/../web/mb_printer_wasm_bg.wasm#' \
-  "$crate/pkg/node/mb_printer_wasm.cjs"
-rm -f "$crate/pkg/node/mb_printer_wasm_bg.wasm" \
-  "$crate/pkg/node/mb_printer_wasm_bg.wasm.d.ts"
-python3 "$sdk_root/scripts/stamp_wasm_bindings.py" "$crate/pkg"
+mv "$crate/pkg/node/$lib.js" "$crate/pkg/node/$lib.cjs"
+perl -pi -e "s#/${lib}_bg\\.wasm#/../web/${lib}_bg.wasm#" "$crate/pkg/node/$lib.cjs"
+rm -f "$crate/pkg/node/${lib}_bg.wasm" \
+  "$crate/pkg/node/${lib}_bg.wasm.d.ts"
+python3 "$sdk_root/scripts/stamp_wasm_bindings.py" "$crate/pkg" "$crate_name" "$features"
 cp "$sdk_root/LICENSE" "$crate/LICENSE"
-(cd "$crate" && npm run build:adapters && npm run check:types)
+case "$crate_name" in
+  mb-printer-wasm) (cd "$crate" && npm run build:adapters && npm run check:types) ;;
+  mb-studio-wasm) (cd "$crate" && npm run build:types && npm run check:types) ;;
+esac
+# Both packages export the label schemas until story E2-22 drops them from
+# the printer package.
 cp "$sdk_root/schema/mb-label-v4.schema.json" "$crate/dist/mb-label-v4.schema.json"
 cp "$sdk_root/schema/mb-label-v5.schema.json" "$crate/dist/mb-label-v5.schema.json"
-mkdir -p "$crate/dist/hardware-acceptance"
-cp "$sdk_root/fixtures/hardware/README.md" \
-  "$sdk_root/fixtures/hardware/matrix.json" \
-  "$sdk_root/fixtures/hardware/report.schema.json" \
-  "$sdk_root/fixtures/hardware/report-template.json" \
-  "$crate/dist/hardware-acceptance/"
+if [ "$crate_name" = mb-printer-wasm ]; then
+  mkdir -p "$crate/dist/hardware-acceptance"
+  cp "$sdk_root/fixtures/hardware/README.md" \
+    "$sdk_root/fixtures/hardware/matrix.json" \
+    "$sdk_root/fixtures/hardware/report.schema.json" \
+    "$sdk_root/fixtures/hardware/report-template.json" \
+    "$crate/dist/hardware-acceptance/"
+fi
 # Brotli at quality 11 with a 16 MiB window, as `brotli -q 11` compresses.
 # shellcheck disable=SC2016
-node -e '
+MB_WASM_BUILD="$features features" node -e '
 const fs = require("node:fs");
 const zlib = require("node:zlib");
 const {BROTLI_PARAM_QUALITY, BROTLI_PARAM_LGWIN, BROTLI_PARAM_SIZE_HINT} = zlib.constants;
@@ -106,6 +134,6 @@ for (const file of process.argv.slice(1)) {
   const brotli = zlib.brotliCompressSync(bytes, {params: {
     [BROTLI_PARAM_QUALITY]: 11, [BROTLI_PARAM_LGWIN]: 24, [BROTLI_PARAM_SIZE_HINT]: bytes.length,
   }}).length;
-  console.log(`${file.split("/crates/").pop()}: ${bytes.length} bytes raw, ${brotli} bytes brotli`);
+  console.log(`${file.split("/crates/").pop()} (${process.env.MB_WASM_BUILD}): ${bytes.length} bytes raw, ${brotli} bytes brotli`);
 }
 ' "$module"

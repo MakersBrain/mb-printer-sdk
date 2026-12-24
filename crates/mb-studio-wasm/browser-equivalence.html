@@ -11,6 +11,8 @@ try {
   await wasm.default();
   const info = JSON.parse(wasm.buildInfo());
   if (info.name !== "mb-studio-wasm" || "protocolSourceCommit" in info) throw new Error("buildInfo");
+  const exportCount = Object.keys(wasm).filter(name => name !== "default" && name !== "initSync" && typeof wasm[name] === "function").length;
+  if (exportCount !== 17 || "plan" in wasm) throw new Error(`export count ${exportCount}`);
   const fixture = await fetch("../../fixtures/wasm/equivalence.json").then((response) => response.json());
   const documentJson = JSON.stringify(fixture.document);
   if (wasm.validateDocument(documentJson) !== "[]") throw new Error("validation");

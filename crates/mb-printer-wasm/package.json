@@ -30,12 +30,13 @@
   "sideEffects": false,
   "x-provenance": {"generator":"../../scripts/build_wasm_packages.sh","wasmBindgen":"0.2.127","binaryen":"129","license":"AGPL-3.0-or-later"},
   "scripts": {
-    "build": "sh ../../scripts/build_wasm_packages.sh",
+    "build": "sh ../../scripts/build_wasm_packages.sh mb-printer-wasm",
+    "build:printers": "MB_WASM_FEATURES=printers sh ../../scripts/build_wasm_packages.sh mb-printer-wasm",
     "build:adapters": "tsc --noEmit false --declaration --outDir dist",
     "check:types": "tsc --noEmit",
     "test:schema": "python3 ../../scripts/generate_schema_projection.py --check && node schema-corpus.mjs && node hardware-acceptance.mjs",
-    "test:wasm-node": "sh ../../scripts/test_wasm_node.sh",
-    "test:wasm-browser": "sh ../../scripts/test_wasm_browser.sh",
+    "test:wasm-node": "sh ../../scripts/test_wasm_node.sh mb-printer-wasm",
+    "test:wasm-browser": "sh ../../scripts/test_wasm_browser.sh mb-printer-wasm",
     "prepack": "npm run build"
   },
   "devDependencies": {"ajv": "8.18.0", "typescript": "5.9.2"}
