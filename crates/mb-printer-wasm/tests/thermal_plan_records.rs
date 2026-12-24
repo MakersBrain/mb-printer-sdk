@@ -153,6 +153,8 @@ struct File {
 }
 
 impl Raster {
+    /// Used only to rewrite the file, from pages the full module renders.
+    #[cfg(feature = "studio")]
     fn of(width: u32, height: u32, bytes: &[u8]) -> Self {
         Self {
             width,
