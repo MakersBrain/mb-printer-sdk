@@ -7,6 +7,9 @@
 /crates/mb-printer-wasm/pkg-node/
 /crates/mb-printer-wasm/pkg/
 /crates/mb-printer-wasm/dist/
+/crates/mb-studio-wasm/node_modules/
+/crates/mb-studio-wasm/pkg/
+/crates/mb-studio-wasm/dist/
 __pycache__/
 *.py[cod]
 .agents/
