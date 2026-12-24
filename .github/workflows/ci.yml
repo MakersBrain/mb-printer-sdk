@@ -112,7 +112,12 @@ jobs:
       - run: cargo fmt --all --check
       - run: python3 scripts/generate_schema_projection.py --check
       - run: python3 scripts/check_research_boundary.py
-      - name: Check that release.yml publishes the crates in dependency order
+      # The Studio code lives on in mb-studio-sdk (story E2-13): until story
+      # E2-22 deletes it here, no change under the Studio tree lands here. Needs
+      # the full history (fetch-depth: 0) for the recorded source commit.
+      - name: Check that the Studio tree is as mb-studio-sdk was extracted
+        run: python3 scripts/check_studio_freeze.py
+      - name: Run the script unit tests and check the release order
         run: |
           python3 -m unittest discover -s scripts -p 'test_*.py'
           python3 scripts/check_release_order.py
