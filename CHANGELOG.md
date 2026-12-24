@@ -5,6 +5,39 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 
 ## Unreleased
 
+- The WebAssembly package renders a document to a page and plans from
+  pages, so that the editor can print in two steps while one package holds
+  both halves (story E2-09). `renderMonoPage(documentJson)` returns the page
+  the thermal print plans from, `{ kind: "mono", width, height, dpi, pixels,
+  media: { widthUm, heightUm, continuous } }` (the TypeScript types
+  `MonoPage` and `PageMedia`), with the pixels packed most significant bit
+  first in a `Uint8Array`. `plan(model, pages, optionsJson)` plans those
+  pages, each with its own media, with the print exports' options plus
+  `batch`, and returns today's plan JSON. For every recorded plan,
+  `renderMonoPage` then `plan` gives the plan text or the error text of
+  `renderProtocolPlanWithOptions`, or with `"batch": true` of
+  `renderProtocolBatchPlanWithOptions`, byte for byte. `plan` refuses
+  `pages` that is not an array, a page that is not mono, not packed to its
+  width and height, with a media size that is not a positive whole number of
+  micrometres, or over the printer-side pixel limits, and it gives more than
+  1,000 pages the job's count error without reading them. One limit is new:
+  the packed pixels of all the pages of one `plan` call together are at most
+  50 MB (`PlanLimits::max_total_pixels`), which the batch call that renders
+  and plans in one go does not have; a batch of 255 labels of 62 x 200 mm at
+  300 dpi reaches it. Each input stays within 16 MiB: each document in its
+  own `renderMonoPage` call, the options in `plan`. Neither export lets a
+  JavaScript exception from a getter, a proxy or a subclass cross
+  WebAssembly. `parseStatus(model, frames)`
+  takes the frames as `Uint8Array`s and returns the model's protocol, the
+  Brother or Phomemo status and, for a Brother printer, the matched media
+  preset, as the editor composes it today from `parseBrotherStatus`,
+  `parsePhomemoStatus` and `matchMedia`; it refuses the TSPL printers, which
+  have no status request, frames that are not an array, and more than
+  100,000 frames before reading any (new for a Brother printer, whose
+  status reads only the last frame). The Rust functions behind them are
+  `render_mono_page`, `plan_json` and `parse_status_json`. Nothing that
+  exists changes.
+
 - `mb-printer-core` plans a job from pages (story E2-08).
   `page::plan_pages` takes the printer, mono pages that each carry their
   dpi and media, `page::JobOptions` and `PlanLimits`, fits each page to the

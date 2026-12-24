@@ -177,6 +177,206 @@ fn materialize_error(error: super::MaterializeApiError) -> JsValue {
     }
     value.into()
 }
+/// A page as `renderMonoPage` returns it and `plan` takes it: plain numbers,
+/// the packed rows as a `Uint8Array` and the media in micrometres.
+fn mono_page_value(page: &mb_printer_core::page::Page) -> JsValue {
+    let value = js_sys::Object::new();
+    set(&value, "kind", &JsValue::from_str("mono"));
+    set(
+        &value,
+        "width",
+        &JsValue::from_f64(f64::from(page.raster.width())),
+    );
+    set(
+        &value,
+        "height",
+        &JsValue::from_f64(f64::from(page.raster.height())),
+    );
+    set(&value, "dpi", &JsValue::from_f64(f64::from(page.dpi)));
+    set(
+        &value,
+        "pixels",
+        &js_sys::Uint8Array::from(page.raster.bytes()),
+    );
+    let media = js_sys::Object::new();
+    set(
+        &media,
+        "widthUm",
+        &JsValue::from_f64(page.media.width_um as f64),
+    );
+    set(
+        &media,
+        "heightUm",
+        &JsValue::from_f64(page.media.height_um as f64),
+    );
+    set(
+        &media,
+        "continuous",
+        &JsValue::from_bool(page.media.continuous),
+    );
+    set(&value, "media", &media);
+    value.into()
+}
+
+/// A property of a JavaScript value, read with `Reflect.get`: `undefined`
+/// when the value is not an object, has no such property, or a getter or
+/// proxy trap throws. No JavaScript exception crosses WebAssembly from here.
+fn get(object: &JsValue, name: &str) -> JsValue {
+    js_sys::Reflect::get(object, &JsValue::from_str(name)).unwrap_or(JsValue::UNDEFINED)
+}
+
+/// A JavaScript number that is a whole number from `min` to `max`.
+fn whole(value: &JsValue, min: f64, max: f64) -> Option<f64> {
+    value
+        .as_f64()
+        .filter(|number| number.fract() == 0.0 && *number >= min && *number <= max)
+}
+
+/// The length of a JavaScript array, read with `Reflect.get`, or the error
+/// `not_array` unless `Array.isArray` holds and the length is a whole
+/// number. `Array.isArray` is called with `Reflect.apply`, because it throws
+/// for a revoked proxy.
+fn array_length(value: &JsValue, not_array: &str) -> Result<u32, String> {
+    let check = get(
+        &JsValue::from(js_sys::Array::new().constructor()),
+        "isArray",
+    );
+    let is_array = js_sys::Reflect::apply(
+        check.unchecked_ref::<js_sys::Function>(),
+        &JsValue::UNDEFINED,
+        &js_sys::Array::of1(value),
+    )
+    .is_ok_and(|answer| answer.is_truthy());
+    if !is_array {
+        return Err(not_array.into());
+    }
+    whole(&get(value, "length"), 0.0, f64::from(u32::MAX))
+        .map(|length| length as u32)
+        .ok_or_else(|| not_array.into())
+}
+
+/// An element of a JavaScript array, read with `Reflect.get`: `undefined`
+/// when a getter or proxy trap throws.
+fn element(array: &JsValue, index: u32) -> JsValue {
+    js_sys::Reflect::get_u32(array, index).unwrap_or(JsValue::UNDEFINED)
+}
+
+/// The length of a `Uint8Array`, read with `Reflect.get`, or `None` when
+/// the value is not one or its length is not a whole number.
+fn uint8_array_length(value: &JsValue) -> Option<u32> {
+    if !value.is_instance_of::<js_sys::Uint8Array>() {
+        return None;
+    }
+    whole(&get(value, "length"), 0.0, f64::from(u32::MAX)).map(|length| length as u32)
+}
+
+/// The bytes of a `Uint8Array` whose length read as `length`. They are first
+/// copied into a new plain `Uint8Array` by its constructor, called with
+/// `Reflect.construct`, so that neither a subclass nor a proxy runs its own
+/// code while WebAssembly copies them. `None` when that copy throws or has
+/// another length.
+fn uint8_array_bytes(value: &JsValue, length: u32) -> Option<Vec<u8>> {
+    let copy: js_sys::Uint8Array = js_sys::Reflect::construct(
+        &js_sys::Uint8Array::new_with_length(0).constructor(),
+        &js_sys::Array::of1(value),
+    )
+    .ok()?
+    .unchecked_into();
+    (copy.length() == length).then(|| copy.to_vec())
+}
+
+/// The `count` pages of a `plan` call, each checked and copied out of
+/// JavaScript. Every value is read with `Reflect.get`, so that no getter or
+/// proxy trap throws through WebAssembly.
+///
+/// The packed bytes of all the pages together hold at most
+/// `PlanLimits::max_total_pixels` dots, counted before each page is copied,
+/// and each page at most `PlanLimits::max_page_pixels`.
+fn read_pages(pages: &JsValue, count: u32) -> Result<Vec<mb_printer_core::page::Page>, String> {
+    let limits = super::plan_limits();
+    let limit = limits.max_total_pixels / 8;
+    let mut total = 0u64;
+    let mut read = Vec::new();
+    for index in 0..count {
+        let page = element(pages, index);
+        let invalid = |what: &str| format!("page {index}: {what}");
+        if !page.is_object() {
+            return Err(invalid("not an object"));
+        }
+        if get(&page, "kind").as_string().as_deref() != Some("mono") {
+            return Err(invalid("only a mono page can be planned"));
+        }
+        let pixels = get(&page, "pixels");
+        let length =
+            uint8_array_length(&pixels).ok_or_else(|| invalid("pixels must be a Uint8Array"))?;
+        total = total.saturating_add(u64::from(length));
+        if total > limit {
+            return Err("pages exceed processing limit".into());
+        }
+        let dimension = |name: &str| {
+            whole(&get(&page, name), 0.0, f64::from(u32::MAX))
+                .map(|value| value as u32)
+                .ok_or_else(|| invalid(&format!("{name} must be a whole number of dots")))
+        };
+        let (width, height) = (dimension("width")?, dimension("height")?);
+        let dpi = whole(&get(&page, "dpi"), 1.0, f64::from(u16::MAX))
+            .ok_or_else(|| invalid("dpi must be a whole number from 1 to 65535"))?
+            as u16;
+        let media = get(&page, "media");
+        let micrometres = |name: &str| {
+            whole(&get(&media, name), 1.0, js_sys::Number::MAX_SAFE_INTEGER)
+                .map(|value| value as i64)
+                .ok_or_else(|| {
+                    invalid(&format!(
+                        "media.{name} must be a positive whole number of micrometres"
+                    ))
+                })
+        };
+        let media = mb_printer_core::page::MediaSpec {
+            width_um: micrometres("widthUm")?,
+            height_um: micrometres("heightUm")?,
+            continuous: get(&media, "continuous")
+                .as_bool()
+                .ok_or_else(|| invalid("media.continuous must be a boolean"))?,
+        };
+        let bytes = uint8_array_bytes(&pixels, length)
+            .ok_or_else(|| invalid("pixels must be a Uint8Array"))?;
+        let raster = mb_printer_core::raster::PackedMonoRaster::try_new(
+            width,
+            height,
+            bytes,
+            limits.max_page_pixels,
+        )
+        .map_err(|error| invalid(&error.to_string()))?;
+        read.push(mb_printer_core::page::Page { raster, dpi, media });
+    }
+    Ok(read)
+}
+
+/// The frames of a `parseStatus` call, copied out of JavaScript once their
+/// bytes together are within the encoded input limit, read as `read_pages`
+/// reads pages. More frames than `PlanLimits::max_status_frames` are refused
+/// before any is read.
+fn read_frames(frames: &JsValue) -> Result<Vec<Vec<u8>>, String> {
+    let count = array_length(frames, "status frames must be an array")?;
+    if count as usize > super::plan_limits().max_status_frames {
+        return Err("status frames exceed processing limit".into());
+    }
+    let limit = mb_printer_core::limits::WireLimits::default().max_input_bytes;
+    let mut total = 0usize;
+    let mut read = Vec::new();
+    for index in 0..count {
+        let frame = element(frames, index);
+        let not_bytes = || format!("status frame {index} must be a Uint8Array");
+        let length = uint8_array_length(&frame).ok_or_else(not_bytes)?;
+        total = total.saturating_add(length as usize);
+        if total > limit {
+            return Err("request exceeds encoded input limit".into());
+        }
+        read.push(uint8_array_bytes(&frame, length).ok_or_else(not_bytes)?);
+    }
+    Ok(read)
+}
 #[wasm_bindgen(js_name=validateDocument)]
 pub fn validate_document(input: &str) -> String {
     super::validate_document_json(input)
@@ -353,6 +553,36 @@ pub fn render_protocol_batch_plan_with_options(
 ) -> Result<String, JsValue> {
     super::render_protocol_batch_plan_with_options(input, model, options_json)
         .map_err(|e| JsValue::from_str(&e))
+}
+#[wasm_bindgen(js_name=renderMonoPage, unchecked_return_type = "MonoPage")]
+pub fn render_mono_page(input: &str) -> Result<JsValue, JsValue> {
+    let page = super::render_mono_page(input).map_err(|e| JsValue::from_str(&e))?;
+    Ok(mono_page_value(&page))
+}
+#[wasm_bindgen(js_name=plan)]
+pub fn plan(
+    model: &str,
+    #[wasm_bindgen(unchecked_param_type = "MonoPage[]")] pages: JsValue,
+    options_json: &str,
+) -> Result<String, JsValue> {
+    let error = |e: String| JsValue::from_str(&e);
+    let count = array_length(&pages, "pages must be an array").map_err(error)?;
+    // `page::plan_pages` refuses more pages than a batch takes in any job.
+    // It is given none, so that its count error comes, after the options'
+    // errors, without the pages being read.
+    if count as usize > super::plan_limits().max_batch_pages {
+        return super::plan_json(model, &[], options_json).map_err(error);
+    }
+    let pages = read_pages(&pages, count).map_err(error)?;
+    super::plan_json(model, &pages, options_json).map_err(error)
+}
+#[wasm_bindgen(js_name=parseStatus)]
+pub fn parse_status(
+    model: &str,
+    #[wasm_bindgen(unchecked_param_type = "Uint8Array[]")] frames: JsValue,
+) -> Result<String, JsValue> {
+    let frames = read_frames(&frames).map_err(|e| JsValue::from_str(&e))?;
+    super::parse_status_json(model, &frames).map_err(|e| JsValue::from_str(&e))
 }
 
 /// Executes a serialized core plan through a structural browser transport.

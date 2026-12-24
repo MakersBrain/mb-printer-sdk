@@ -695,6 +695,15 @@ pub fn status_plan_json(model: &str) -> Result<String, String> {
 pub fn parse_phomemo_status_json(frames_json: &str) -> Result<String, String> {
     enforce_json_wire(&[frames_json])?;
     let frames: Vec<Vec<u8>> = serde_json::from_str(frames_json).map_err(|e| e.to_string())?;
+    serde_json::to_string(&phomemo_status(&frames)?).map_err(|e| e.to_string())
+}
+/// Decodes the 32-byte reply a Brother printer returns to `ESC i S`.
+pub fn parse_brother_status_json(data: &[u8]) -> Result<String, String> {
+    serde_json::to_string(&brother_status(data)?).map_err(|e| e.to_string())
+}
+
+/// The Phomemo status of `frames`, within the status limits of `PlanLimits`.
+fn phomemo_status(frames: &[Vec<u8>]) -> Result<protocol::PhomemoStatus, String> {
     let limits = plan_limits();
     let bytes = frames
         .iter()
@@ -704,15 +713,15 @@ pub fn parse_phomemo_status_json(frames_json: &str) -> Result<String, String> {
     {
         return Err("status frames exceed processing limit".into());
     }
-    serde_json::to_string(&protocol::phomemo_parse_status(&frames)).map_err(|e| e.to_string())
+    Ok(protocol::phomemo_parse_status(frames))
 }
-/// Decodes the 32-byte reply a Brother printer returns to `ESC i S`.
-pub fn parse_brother_status_json(data: &[u8]) -> Result<String, String> {
+
+/// The Brother status of one reply, within the status bytes of `PlanLimits`.
+fn brother_status(data: &[u8]) -> Result<protocol::BrotherStatus, String> {
     if data.len() > plan_limits().max_status_bytes {
         return Err("status frame exceeds processing limit".into());
     }
-    let status = protocol::brother_parse_status(data).map_err(|e| e.to_owned())?;
-    serde_json::to_string(&status).map_err(|e| e.to_string())
+    protocol::brother_parse_status(data).map_err(|e| e.to_owned())
 }
 
 /// Decode bounded IPP bytes using the same portable codec as native clients.
@@ -779,6 +788,103 @@ pub fn render_protocol_batch_plan_with_options(
     plan_pages_json(&printer, &pages, &job)
 }
 
+/// Renders a v5 document to the page its thermal print plans from: the
+/// render dithered with the document's own setting, packed eight dots to a
+/// byte, most significant bit first, with the document's dpi and media.
+///
+/// It is the first half of `render_protocol_plan_with_options`, which
+/// [`plan_json`] completes: the same document checks and errors, the same
+/// page.
+///
+/// # Errors
+///
+/// The text of the first fault: the encoded input limit, the JSON, the
+/// document's validation or the render.
+pub fn render_mono_page(input: &str) -> Result<page::Page, String> {
+    let limits = processing_limits();
+    let document = parse_document(input, &limits)?;
+    render_page(&document, &limits)
+}
+
+/// Plans pages that each carry their dpi and media for a printer model, as
+/// plan JSON: the second half of `render_protocol_plan_with_options`, and of
+/// `render_protocol_batch_plan_with_options` when the options say
+/// `"batch": true`.
+///
+/// `options_json` is the options JSON of the print exports plus `batch`, as
+/// `page::JobOptions::from_json` reads it. The plan and the error texts are
+/// the print exports' for the same pages and options.
+///
+/// # Errors
+///
+/// The text of the first fault: the encoded input limit, an unknown model,
+/// the options JSON, then the planning (`page::plan_pages`), with the texts
+/// the print exports give.
+pub fn plan_json(model: &str, pages: &[page::Page], options_json: &str) -> Result<String, String> {
+    enforce_json_wire(&[options_json])?;
+    let printer = capabilities::by_id(model).ok_or_else(|| format!("unknown model: {model}"))?;
+    let job = page::JobOptions::from_json(options_json).map_err(|e| e.to_string())?;
+    plan_pages_json(&printer, pages, &job)
+}
+
+/// Decodes the status frames a printer returned to its `status_plan`, as
+/// JSON: the model's protocol, the status, and for a Brother printer the
+/// media preset that matches the reported roll, when one does.
+///
+/// A Brother printer's status is its last frame, decoded as
+/// `parse_brother_status_json` does, with the preset `match_media_json`
+/// names for its width and length. The Phomemo families' frames are decoded
+/// together, as `parse_phomemo_status_json` does. The keys are in the order
+/// the editor builds its status from those exports: `protocol`, then the
+/// status, then `media`, left out when nothing matches. A printer that
+/// `status_plan` refuses is refused with its text.
+///
+/// # Errors
+///
+/// An unknown model, a printer without a status request, the status limits
+/// of `PlanLimits`, or the Brother status's own error.
+pub fn parse_status_json(model: &str, frames: &[Vec<u8>]) -> Result<String, String> {
+    #[derive(serde::Serialize)]
+    struct Status<T> {
+        protocol: capabilities::Protocol,
+        #[serde(flatten)]
+        status: T,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        media: Option<media::MediaPreset>,
+    }
+    let printer = capabilities::by_id(model).ok_or_else(|| format!("unknown model: {model}"))?;
+    match printer.protocol {
+        capabilities::Protocol::Brother => {
+            let status = brother_status(frames.last().map_or(&[][..], Vec::as_slice))?;
+            let media = media::match_media(
+                &printer,
+                f64::from(status.media_width_mm),
+                f64::from(status.media_length_mm),
+            );
+            serde_json::to_string(&Status {
+                protocol: printer.protocol,
+                status,
+                media,
+            })
+            .map_err(|e| e.to_string())
+        }
+        capabilities::Protocol::MSeries
+        | capabilities::Protocol::M02
+        | capabilities::Protocol::M04
+        | capabilities::Protocol::M110
+        | capabilities::Protocol::DSeries
+        | capabilities::Protocol::P12 => serde_json::to_string(&Status {
+            protocol: printer.protocol,
+            status: phomemo_status(frames)?,
+            media: None,
+        })
+        .map_err(|e| e.to_string()),
+        capabilities::Protocol::Tspl => {
+            Err(protocol::PlanError::Unsupported("status request").to_string())
+        }
+    }
+}
+
 /// The page the print exports plan from: the document rendered and dithered
 /// with its own setting, packed, with its dpi and its media.
 fn render_page(
@@ -837,6 +943,9 @@ fn print_path_error(error: page::PageError) -> String {
 #[cfg(target_arch = "wasm32")]
 #[path = "wasm/bindings.rs"]
 mod bindings;
+#[cfg(target_arch = "wasm32")]
+#[path = "wasm/page_types.rs"]
+mod page_types;
 
 #[cfg(test)]
 mod limit_tests {
