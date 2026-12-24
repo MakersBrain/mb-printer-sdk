@@ -1,0 +1,1686 @@
+{
+  "spdxLicense": "AGPL-3.0-or-later",
+  "description": "The error codes of the printer module, mb-printer-wasm and @makersbrain/printer-sdk (story E2-37): every code with its fixed English message in codes, and in cases a request to an export that fails with one of them, the wire error of section 8.2 of the architecture review plan that the export rejects with, and the text the export threw before story E2-37, which the plan and status records hold. A request's args are the export's arguments in its order, as JSON; {\"$bytes\": hex} and {\"$zeros\": n} are Uint8Arrays, {\"$string\": text, \"$times\": n} is the text n times over, {\"$repeat\": value, \"$times\": n} an array of n such values and {\"$transport\": {\"payloadLimit\": n}} a transport for executePlan that accepts every write. crates/mb-printer-wasm/tests/printer_errors.rs runs the native cases through the Rust functions and checks the codes, wasm-node-equivalence.cjs runs every case in Node and browser-equivalence.html in Chromium; run the Rust test with UPDATE_PRINTER_ERRORS=1 to rewrite the codes and the native cases.",
+  "codes": [
+    {
+      "code": "request.too_large",
+      "message": "The request is larger than the printer module accepts."
+    },
+    {
+      "code": "request.invalid_json",
+      "message": "The request is not JSON of the form the printer module reads."
+    },
+    {
+      "code": "request.invalid_argument",
+      "message": "An argument of the call is not of the type the printer module reads."
+    },
+    {
+      "code": "printer.unknown_model",
+      "message": "The printer model is not one the printer module knows."
+    },
+    {
+      "code": "printer.status_unsupported",
+      "message": "This printer cannot report its status."
+    },
+    {
+      "code": "page.invalid",
+      "message": "A page is not a packed one-bit page of its size, resolution and media."
+    },
+    {
+      "code": "plan.page_too_large",
+      "message": "The label is too large for the printer."
+    },
+    {
+      "code": "plan.pages_too_large",
+      "message": "The pages hold more dots than the printer module plans in one call."
+    },
+    {
+      "code": "plan.media_dependent_head",
+      "message": "The printer's print width depends on the media loaded, so the label cannot be fitted to it."
+    },
+    {
+      "code": "plan.single_page_count",
+      "message": "A job that is not a batch prints exactly one page."
+    },
+    {
+      "code": "plan.batch_page_count",
+      "message": "A batch has no page or more pages than one job takes."
+    },
+    {
+      "code": "plan.batch_unsupported",
+      "message": "This printer cannot print a batch of different labels as one job."
+    },
+    {
+      "code": "plan.batch_mixed",
+      "message": "The labels of a batch must share the roll width, resolution and media type."
+    },
+    {
+      "code": "plan.batch_label_count",
+      "message": "A batch has more labels, copies included, than the printer's cutter counts."
+    },
+    {
+      "code": "plan.continuous_unsupported",
+      "message": "This printer does not print on continuous rolls."
+    },
+    {
+      "code": "plan.continuous_length",
+      "message": "The label is shorter or longer than the printer feeds on a continuous roll."
+    },
+    {
+      "code": "plan.continuous_options",
+      "message": "Continuous print options need a label on a continuous roll."
+    },
+    {
+      "code": "plan.extra_feed_range",
+      "message": "The extra feed is outside the printer's range."
+    },
+    {
+      "code": "plan.copy_count_range",
+      "message": "There are more copies than the printer's cutter counts."
+    },
+    {
+      "code": "plan.out_of_range",
+      "message": "A print setting or the label size is outside the printer's range."
+    },
+    {
+      "code": "plan.unsupported",
+      "message": "The printer does not support this print setting."
+    },
+    {
+      "code": "plan.too_large",
+      "message": "The print job is larger than the printer module plans."
+    },
+    {
+      "code": "status.too_large",
+      "message": "The printer's status reply is larger than the printer module reads."
+    },
+    {
+      "code": "status.invalid_reply",
+      "message": "The printer's status reply is not one the printer module reads."
+    },
+    {
+      "code": "ipp.invalid",
+      "message": "The IPP message is not valid."
+    },
+    {
+      "code": "ipp.too_large",
+      "message": "The IPP message exceeds its size limits."
+    },
+    {
+      "code": "execute.invalid_plan",
+      "message": "The plan is not one the printer module executes."
+    },
+    {
+      "code": "execute.invalid_timing",
+      "message": "The timing override is not valid."
+    },
+    {
+      "code": "execute.invalid_transport",
+      "message": "The printer connection reports invalid payload limits."
+    }
+  ],
+  "cases": [
+    {
+      "name": "options over the encoded input limit",
+      "export": "plan",
+      "args": [
+        "m03",
+        [
+          {
+            "dpi": 203,
+            "height": 80,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 800
+            },
+            "width": 80
+          }
+        ],
+        {
+          "$string": " ",
+          "$times": 16777217
+        }
+      ],
+      "native": true,
+      "text": "request exceeds encoded input limit",
+      "error": {
+        "version": 1,
+        "code": "request.too_large",
+        "message": "The request is larger than the printer module accepts."
+      }
+    },
+    {
+      "name": "status frames over the encoded input limit together",
+      "export": "parseStatus",
+      "args": [
+        "m110",
+        [
+          {
+            "$zeros": 16777217
+          }
+        ]
+      ],
+      "native": false,
+      "text": "request exceeds encoded input limit",
+      "error": {
+        "version": 1,
+        "code": "request.too_large",
+        "message": "The request is larger than the printer module accepts."
+      }
+    },
+    {
+      "name": "an unknown options field",
+      "export": "plan",
+      "args": [
+        "m03",
+        [
+          {
+            "dpi": 203,
+            "height": 80,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 800
+            },
+            "width": 80
+          }
+        ],
+        "{\"e2-37-marker\":true}"
+      ],
+      "native": true,
+      "text": "unknown field `e2-37-marker`, expected one of `density`, `feed`, `continuous`, `speed`, `copies`, `gapTenthsMm`, `offsetTenthsMm`, `offsetX`, `offsetY`, `labelWidthTenthsMm`, `labelHeightTenthsMm`, `brotherMedia`, `cut`, `cutEvery`, `compress`, `highQuality`, `streaming`, `lzo`, `phomemoMedia`",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_json",
+        "message": "The request is not JSON of the form the printer module reads."
+      }
+    },
+    {
+      "name": "options that are not JSON",
+      "export": "plan",
+      "args": [
+        "m03",
+        [
+          {
+            "dpi": 203,
+            "height": 80,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 800
+            },
+            "width": 80
+          }
+        ],
+        "e2-37-marker"
+      ],
+      "native": true,
+      "text": "expected value at line 1 column 1",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_json",
+        "message": "The request is not JSON of the form the printer module reads."
+      }
+    },
+    {
+      "name": "an IPP message without its fields",
+      "export": "encodeIpp",
+      "args": [
+        "{\"e2-37-marker\":1}",
+        1024
+      ],
+      "native": true,
+      "text": "missing field `version` at line 1 column 18",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_json",
+        "message": "The request is not JSON of the form the printer module reads."
+      }
+    },
+    {
+      "name": "pages that are not an array",
+      "export": "plan",
+      "args": [
+        "m03",
+        null,
+        "{}"
+      ],
+      "native": false,
+      "text": "pages must be an array",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_argument",
+        "message": "An argument of the call is not of the type the printer module reads."
+      }
+    },
+    {
+      "name": "status frames that are not an array",
+      "export": "parseStatus",
+      "args": [
+        "m110",
+        null
+      ],
+      "native": false,
+      "text": "status frames must be an array",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_argument",
+        "message": "An argument of the call is not of the type the printer module reads."
+      }
+    },
+    {
+      "name": "a status frame that is not a Uint8Array",
+      "export": "parseStatus",
+      "args": [
+        "m110",
+        [
+          {
+            "$bytes": "1a0599"
+          },
+          [
+            26,
+            5,
+            153
+          ]
+        ]
+      ],
+      "native": false,
+      "text": "status frame 1 must be a Uint8Array",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_argument",
+        "message": "An argument of the call is not of the type the printer module reads.",
+        "details": {
+          "item": 1
+        }
+      }
+    },
+    {
+      "name": "a first status frame that is not a Uint8Array",
+      "export": "parseStatus",
+      "args": [
+        "m110",
+        [
+          [
+            26,
+            5,
+            153
+          ]
+        ]
+      ],
+      "native": false,
+      "text": "status frame 0 must be a Uint8Array",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_argument",
+        "message": "An argument of the call is not of the type the printer module reads.",
+        "details": {
+          "item": 0
+        }
+      }
+    },
+    {
+      "name": "IPP limits below the header",
+      "export": "decodeIpp",
+      "args": [
+        {
+          "$bytes": "020000000000000103"
+        },
+        4
+      ],
+      "native": true,
+      "text": "IPP limits must all be positive and permit the eight-byte header",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_argument",
+        "message": "An argument of the call is not of the type the printer module reads."
+      }
+    },
+    {
+      "name": "an unknown model to plan",
+      "export": "plan",
+      "args": [
+        "e2-37-marker",
+        [
+          {
+            "dpi": 203,
+            "height": 80,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 800
+            },
+            "width": 80
+          }
+        ],
+        "{}"
+      ],
+      "native": true,
+      "text": "unknown model: e2-37-marker",
+      "error": {
+        "version": 1,
+        "code": "printer.unknown_model",
+        "message": "The printer model is not one the printer module knows."
+      }
+    },
+    {
+      "name": "an unknown model for its presets",
+      "export": "mediaPresets",
+      "args": [
+        "e2-37-marker"
+      ],
+      "native": true,
+      "text": "unknown model: e2-37-marker",
+      "error": {
+        "version": 1,
+        "code": "printer.unknown_model",
+        "message": "The printer model is not one the printer module knows."
+      }
+    },
+    {
+      "name": "an unknown model to match media",
+      "export": "matchMedia",
+      "args": [
+        "e2-37-marker",
+        62,
+        29
+      ],
+      "native": true,
+      "text": "unknown model: e2-37-marker",
+      "error": {
+        "version": 1,
+        "code": "printer.unknown_model",
+        "message": "The printer model is not one the printer module knows."
+      }
+    },
+    {
+      "name": "an unknown model for its status plan",
+      "export": "statusPlan",
+      "args": [
+        "e2-37-marker"
+      ],
+      "native": true,
+      "text": "unknown model: e2-37-marker",
+      "error": {
+        "version": 1,
+        "code": "printer.unknown_model",
+        "message": "The printer model is not one the printer module knows."
+      }
+    },
+    {
+      "name": "an unknown model to parse a status",
+      "export": "parseStatus",
+      "args": [
+        "e2-37-marker",
+        []
+      ],
+      "native": true,
+      "text": "unknown model: e2-37-marker",
+      "error": {
+        "version": 1,
+        "code": "printer.unknown_model",
+        "message": "The printer model is not one the printer module knows."
+      }
+    },
+    {
+      "name": "the status plan of a printer without one",
+      "export": "statusPlan",
+      "args": [
+        "pm241"
+      ],
+      "native": true,
+      "text": "protocol does not support this operation: status request",
+      "error": {
+        "version": 1,
+        "code": "printer.status_unsupported",
+        "message": "This printer cannot report its status."
+      }
+    },
+    {
+      "name": "the status of a printer without a status plan",
+      "export": "parseStatus",
+      "args": [
+        "pm241",
+        [
+          {
+            "$bytes": "1a0599"
+          }
+        ]
+      ],
+      "native": true,
+      "text": "protocol does not support this operation: status request",
+      "error": {
+        "version": 1,
+        "code": "printer.status_unsupported",
+        "message": "This printer cannot report its status."
+      }
+    },
+    {
+      "name": "a page that is not an object",
+      "export": "plan",
+      "args": [
+        "m03",
+        [
+          {
+            "dpi": 203,
+            "height": 80,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 800
+            },
+            "width": 80
+          },
+          null
+        ],
+        "{\"batch\":true}"
+      ],
+      "native": false,
+      "text": "page 1: not an object",
+      "error": {
+        "version": 1,
+        "code": "page.invalid",
+        "message": "A page is not a packed one-bit page of its size, resolution and media.",
+        "details": {
+          "page": 1
+        }
+      }
+    },
+    {
+      "name": "a first page that is not an object",
+      "export": "plan",
+      "args": [
+        "m03",
+        [
+          null
+        ],
+        "{}"
+      ],
+      "native": false,
+      "text": "page 0: not an object",
+      "error": {
+        "version": 1,
+        "code": "page.invalid",
+        "message": "A page is not a packed one-bit page of its size, resolution and media.",
+        "details": {
+          "page": 0
+        }
+      }
+    },
+    {
+      "name": "a page that is not mono",
+      "export": "plan",
+      "args": [
+        "m03",
+        [
+          {
+            "dpi": 203,
+            "height": 80,
+            "kind": "grey",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 800
+            },
+            "width": 80
+          }
+        ],
+        "{}"
+      ],
+      "native": false,
+      "text": "page 0: only a mono page can be planned",
+      "error": {
+        "version": 1,
+        "code": "page.invalid",
+        "message": "A page is not a packed one-bit page of its size, resolution and media.",
+        "details": {
+          "page": 0,
+          "field": "/kind"
+        }
+      }
+    },
+    {
+      "name": "pixels that are not a Uint8Array",
+      "export": "plan",
+      "args": [
+        "m03",
+        [
+          {
+            "dpi": 203,
+            "height": 80,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": [
+              0,
+              0
+            ],
+            "width": 80
+          }
+        ],
+        "{}"
+      ],
+      "native": false,
+      "text": "page 0: pixels must be a Uint8Array",
+      "error": {
+        "version": 1,
+        "code": "page.invalid",
+        "message": "A page is not a packed one-bit page of its size, resolution and media.",
+        "details": {
+          "page": 0,
+          "field": "/pixels"
+        }
+      }
+    },
+    {
+      "name": "pixels of the wrong length",
+      "export": "plan",
+      "args": [
+        "m03",
+        [
+          {
+            "dpi": 203,
+            "height": 80,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 799
+            },
+            "width": 80
+          }
+        ],
+        "{}"
+      ],
+      "native": false,
+      "text": "page 0: pixel buffer has the wrong length",
+      "error": {
+        "version": 1,
+        "code": "page.invalid",
+        "message": "A page is not a packed one-bit page of its size, resolution and media.",
+        "details": {
+          "page": 0,
+          "field": "/pixels"
+        }
+      }
+    },
+    {
+      "name": "a width that is not a whole number",
+      "export": "plan",
+      "args": [
+        "m03",
+        [
+          {
+            "dpi": 203,
+            "height": 80,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 800
+            },
+            "width": 1.5
+          }
+        ],
+        "{}"
+      ],
+      "native": false,
+      "text": "page 0: width must be a whole number of dots",
+      "error": {
+        "version": 1,
+        "code": "page.invalid",
+        "message": "A page is not a packed one-bit page of its size, resolution and media.",
+        "details": {
+          "page": 0,
+          "field": "/width"
+        }
+      }
+    },
+    {
+      "name": "a height that is not a whole number",
+      "export": "plan",
+      "args": [
+        "m03",
+        [
+          {
+            "dpi": 203,
+            "height": -1,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 800
+            },
+            "width": 80
+          }
+        ],
+        "{}"
+      ],
+      "native": false,
+      "text": "page 0: height must be a whole number of dots",
+      "error": {
+        "version": 1,
+        "code": "page.invalid",
+        "message": "A page is not a packed one-bit page of its size, resolution and media.",
+        "details": {
+          "page": 0,
+          "field": "/height"
+        }
+      }
+    },
+    {
+      "name": "a dpi of 0",
+      "export": "plan",
+      "args": [
+        "m03",
+        [
+          {
+            "dpi": 0,
+            "height": 80,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 800
+            },
+            "width": 80
+          }
+        ],
+        "{}"
+      ],
+      "native": false,
+      "text": "page 0: dpi must be a whole number from 1 to 65535",
+      "error": {
+        "version": 1,
+        "code": "page.invalid",
+        "message": "A page is not a packed one-bit page of its size, resolution and media.",
+        "details": {
+          "page": 0,
+          "field": "/dpi"
+        }
+      }
+    },
+    {
+      "name": "a media width of 0",
+      "export": "plan",
+      "args": [
+        "m03",
+        [
+          {
+            "dpi": 203,
+            "height": 80,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 0
+            },
+            "pixels": {
+              "$zeros": 800
+            },
+            "width": 80
+          }
+        ],
+        "{}"
+      ],
+      "native": false,
+      "text": "page 0: media.widthUm must be a positive whole number of micrometres",
+      "error": {
+        "version": 1,
+        "code": "page.invalid",
+        "message": "A page is not a packed one-bit page of its size, resolution and media.",
+        "details": {
+          "page": 0,
+          "field": "/media/widthUm"
+        }
+      }
+    },
+    {
+      "name": "a negative media height",
+      "export": "plan",
+      "args": [
+        "m03",
+        [
+          {
+            "dpi": 203,
+            "height": 80,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": -5,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 800
+            },
+            "width": 80
+          }
+        ],
+        "{}"
+      ],
+      "native": false,
+      "text": "page 0: media.heightUm must be a positive whole number of micrometres",
+      "error": {
+        "version": 1,
+        "code": "page.invalid",
+        "message": "A page is not a packed one-bit page of its size, resolution and media.",
+        "details": {
+          "page": 0,
+          "field": "/media/heightUm"
+        }
+      }
+    },
+    {
+      "name": "a media mode that is not a boolean",
+      "export": "plan",
+      "args": [
+        "m03",
+        [
+          {
+            "dpi": 203,
+            "height": 80,
+            "kind": "mono",
+            "media": {
+              "continuous": 1,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 800
+            },
+            "width": 80
+          }
+        ],
+        "{}"
+      ],
+      "native": false,
+      "text": "page 0: media.continuous must be a boolean",
+      "error": {
+        "version": 1,
+        "code": "page.invalid",
+        "message": "A page is not a packed one-bit page of its size, resolution and media.",
+        "details": {
+          "page": 0,
+          "field": "/media/continuous"
+        }
+      }
+    },
+    {
+      "name": "a raster shorter than its size",
+      "export": "protocolPlan",
+      "args": [
+        "m03",
+        2,
+        2,
+        "[0]"
+      ],
+      "native": true,
+      "text": "raster length does not equal width_bytes * height",
+      "error": {
+        "version": 1,
+        "code": "page.invalid",
+        "message": "A page is not a packed one-bit page of its size, resolution and media."
+      }
+    },
+    {
+      "name": "a page too large for the head",
+      "export": "plan",
+      "args": [
+        "p12",
+        [
+          {
+            "dpi": 203,
+            "height": 799,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 100000,
+              "widthUm": 100000
+            },
+            "pixels": {
+              "$zeros": 79900
+            },
+            "width": 799
+          }
+        ],
+        "{}"
+      ],
+      "native": true,
+      "text": "canvas is too large",
+      "error": {
+        "version": 1,
+        "code": "plan.page_too_large",
+        "message": "The label is too large for the printer."
+      }
+    },
+    {
+      "name": "a raster over the page pixels",
+      "export": "protocolPlan",
+      "args": [
+        "m03",
+        65535,
+        1000,
+        "[]"
+      ],
+      "native": true,
+      "text": "raster dimensions exceed processing limit",
+      "error": {
+        "version": 1,
+        "code": "plan.page_too_large",
+        "message": "The label is too large for the printer."
+      }
+    },
+    {
+      "name": "pages over the total pixels of one call",
+      "export": "plan",
+      "args": [
+        "ql-1100",
+        {
+          "$repeat": {
+            "dpi": 300,
+            "height": 1000,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 100000,
+              "widthUm": 62000
+            },
+            "pixels": {
+              "$zeros": 1000000
+            },
+            "width": 8000
+          },
+          "$times": 60
+        },
+        "{\"batch\":true}"
+      ],
+      "native": false,
+      "text": "pages exceed processing limit",
+      "error": {
+        "version": 1,
+        "code": "plan.pages_too_large",
+        "message": "The pages hold more dots than the printer module plans in one call."
+      }
+    },
+    {
+      "name": "a printer whose head width depends on the media",
+      "export": "plan",
+      "args": [
+        "d-series",
+        [
+          {
+            "dpi": 203,
+            "height": 160,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 20000,
+              "widthUm": 30000
+            },
+            "pixels": {
+              "$zeros": 4800
+            },
+            "width": 240
+          }
+        ],
+        "{}"
+      ],
+      "native": true,
+      "text": "unsupported resource element: printer has media-dependent head width",
+      "error": {
+        "version": 1,
+        "code": "plan.media_dependent_head",
+        "message": "The printer's print width depends on the media loaded, so the label cannot be fitted to it."
+      }
+    },
+    {
+      "name": "two pages that are not a batch",
+      "export": "plan",
+      "args": [
+        "m03",
+        [
+          {
+            "dpi": 203,
+            "height": 80,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 800
+            },
+            "width": 80
+          },
+          {
+            "dpi": 203,
+            "height": 80,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 800
+            },
+            "width": 80
+          }
+        ],
+        "{}"
+      ],
+      "native": true,
+      "text": "a job that is not a batch plans exactly one page",
+      "error": {
+        "version": 1,
+        "code": "plan.single_page_count",
+        "message": "A job that is not a batch prints exactly one page."
+      }
+    },
+    {
+      "name": "no page",
+      "export": "plan",
+      "args": [
+        "m03",
+        [],
+        "{}"
+      ],
+      "native": true,
+      "text": "a job that is not a batch plans exactly one page",
+      "error": {
+        "version": 1,
+        "code": "plan.single_page_count",
+        "message": "A job that is not a batch prints exactly one page."
+      }
+    },
+    {
+      "name": "a batch of no page",
+      "export": "plan",
+      "args": [
+        "ql-1100",
+        [],
+        "{\"batch\":true}"
+      ],
+      "native": true,
+      "text": "batch document count exceeds processing limit",
+      "error": {
+        "version": 1,
+        "code": "plan.batch_page_count",
+        "message": "A batch has no page or more pages than one job takes."
+      }
+    },
+    {
+      "name": "a batch of more pages than a job takes",
+      "export": "plan",
+      "args": [
+        "ql-1100",
+        {
+          "$repeat": {
+            "dpi": 300,
+            "height": 343,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 29000,
+              "widthUm": 62000
+            },
+            "pixels": {
+              "$zeros": 31556
+            },
+            "width": 732
+          },
+          "$times": 1001
+        },
+        "{\"batch\":true}"
+      ],
+      "native": true,
+      "text": "batch document count exceeds processing limit",
+      "error": {
+        "version": 1,
+        "code": "plan.batch_page_count",
+        "message": "A batch has no page or more pages than one job takes."
+      }
+    },
+    {
+      "name": "a batch for a printer without native batches",
+      "export": "plan",
+      "args": [
+        "m03",
+        [
+          {
+            "dpi": 203,
+            "height": 80,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 800
+            },
+            "width": 80
+          }
+        ],
+        "{\"batch\":true}"
+      ],
+      "native": true,
+      "text": "printer protocol does not support native variable-raster batches",
+      "error": {
+        "version": 1,
+        "code": "plan.batch_unsupported",
+        "message": "This printer cannot print a batch of different labels as one job."
+      }
+    },
+    {
+      "name": "a batch of two resolutions",
+      "export": "plan",
+      "args": [
+        "ql-1100",
+        [
+          {
+            "dpi": 300,
+            "height": 343,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 29000,
+              "widthUm": 62000
+            },
+            "pixels": {
+              "$zeros": 31556
+            },
+            "width": 732
+          },
+          {
+            "dpi": 203,
+            "height": 232,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 29000,
+              "widthUm": 62000
+            },
+            "pixels": {
+              "$zeros": 14384
+            },
+            "width": 496
+          }
+        ],
+        "{\"batch\":true}"
+      ],
+      "native": true,
+      "text": "batch documents must use the same roll width, DPI, and media mode",
+      "error": {
+        "version": 1,
+        "code": "plan.batch_mixed",
+        "message": "The labels of a batch must share the roll width, resolution and media type."
+      }
+    },
+    {
+      "name": "a batch of more labels than the cutter counts",
+      "export": "plan",
+      "args": [
+        "ql-1100",
+        [
+          {
+            "dpi": 300,
+            "height": 343,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 29000,
+              "widthUm": 62000
+            },
+            "pixels": {
+              "$zeros": 31556
+            },
+            "width": 732
+          },
+          {
+            "dpi": 300,
+            "height": 343,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 29000,
+              "widthUm": 62000
+            },
+            "pixels": {
+              "$zeros": 31556
+            },
+            "width": 732
+          }
+        ],
+        "{\"copies\":200,\"batch\":true}"
+      ],
+      "native": true,
+      "text": "batch label count exceeds cut-every range",
+      "error": {
+        "version": 1,
+        "code": "plan.batch_label_count",
+        "message": "A batch has more labels, copies included, than the printer's cutter counts."
+      }
+    },
+    {
+      "name": "a continuous page for a printer without continuous media",
+      "export": "plan",
+      "args": [
+        "m03",
+        [
+          {
+            "dpi": 203,
+            "height": 799,
+            "kind": "mono",
+            "media": {
+              "continuous": true,
+              "heightUm": 100000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 7990
+            },
+            "width": 80
+          }
+        ],
+        "{}"
+      ],
+      "native": true,
+      "text": "printer does not support qualified continuous-media jobs",
+      "error": {
+        "version": 1,
+        "code": "plan.continuous_unsupported",
+        "message": "This printer does not print on continuous rolls."
+      }
+    },
+    {
+      "name": "a continuous page shorter than the printer feeds",
+      "export": "plan",
+      "args": [
+        "ql-1110nwb",
+        [
+          {
+            "dpi": 300,
+            "height": 118,
+            "kind": "mono",
+            "media": {
+              "continuous": true,
+              "heightUm": 10000,
+              "widthUm": 62000
+            },
+            "pixels": {
+              "$zeros": 10856
+            },
+            "width": 732
+          }
+        ],
+        "{}"
+      ],
+      "native": true,
+      "text": "continuous document length is outside the printer capability range",
+      "error": {
+        "version": 1,
+        "code": "plan.continuous_length",
+        "message": "The label is shorter or longer than the printer feeds on a continuous roll."
+      }
+    },
+    {
+      "name": "continuous options for a die-cut page",
+      "export": "plan",
+      "args": [
+        "ql-1100",
+        [
+          {
+            "dpi": 300,
+            "height": 343,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 29000,
+              "widthUm": 62000
+            },
+            "pixels": {
+              "$zeros": 31556
+            },
+            "width": 732
+          }
+        ],
+        "{\"copies\":1,\"continuous\":{\"cutMode\":\"after-each\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}"
+      ],
+      "native": true,
+      "text": "continuous print options require continuous media",
+      "error": {
+        "version": 1,
+        "code": "plan.continuous_options",
+        "message": "Continuous print options need a label on a continuous roll."
+      }
+    },
+    {
+      "name": "an extra feed outside the printer's range",
+      "export": "plan",
+      "args": [
+        "ql-1100",
+        [
+          {
+            "dpi": 300,
+            "height": 1181,
+            "kind": "mono",
+            "media": {
+              "continuous": true,
+              "heightUm": 100000,
+              "widthUm": 62000
+            },
+            "pixels": {
+              "$zeros": 108652
+            },
+            "width": 732
+          }
+        ],
+        "{\"copies\":1,\"continuous\":{\"cutMode\":\"after-each\",\"extraFeedBeforeUm\":2000,\"extraFeedAfterUm\":0,\"chainCopies\":false}}"
+      ],
+      "native": true,
+      "text": "continuous extra feed is outside the printer capability range",
+      "error": {
+        "version": 1,
+        "code": "plan.extra_feed_range",
+        "message": "The extra feed is outside the printer's range."
+      }
+    },
+    {
+      "name": "more copies than the cutter counts",
+      "export": "plan",
+      "args": [
+        "ql-1100",
+        [
+          {
+            "dpi": 300,
+            "height": 1181,
+            "kind": "mono",
+            "media": {
+              "continuous": true,
+              "heightUm": 100000,
+              "widthUm": 62000
+            },
+            "pixels": {
+              "$zeros": 108652
+            },
+            "width": 732
+          }
+        ],
+        "{\"copies\":256,\"continuous\":{\"cutMode\":\"after-job\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}"
+      ],
+      "native": true,
+      "text": "copy count exceeds cut-every range",
+      "error": {
+        "version": 1,
+        "code": "plan.copy_count_range",
+        "message": "There are more copies than the printer's cutter counts."
+      }
+    },
+    {
+      "name": "a density outside the protocol's range",
+      "export": "plan",
+      "args": [
+        "m03",
+        [
+          {
+            "dpi": 203,
+            "height": 80,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 800
+            },
+            "width": 80
+          }
+        ],
+        "{\"density\":99}"
+      ],
+      "native": true,
+      "text": "value is outside protocol range: density",
+      "error": {
+        "version": 1,
+        "code": "plan.out_of_range",
+        "message": "A print setting or the label size is outside the printer's range."
+      }
+    },
+    {
+      "name": "LZO compression",
+      "export": "plan",
+      "args": [
+        "m110",
+        [
+          {
+            "dpi": 203,
+            "height": 80,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 800
+            },
+            "width": 80
+          }
+        ],
+        "{\"lzo\":true}"
+      ],
+      "native": true,
+      "text": "protocol does not support this operation: LZO compression is not qualified for bundled printers",
+      "error": {
+        "version": 1,
+        "code": "plan.unsupported",
+        "message": "The printer does not support this print setting."
+      }
+    },
+    {
+      "name": "more copies than a job takes",
+      "export": "plan",
+      "args": [
+        "m03",
+        [
+          {
+            "dpi": 203,
+            "height": 80,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 800
+            },
+            "width": 80
+          }
+        ],
+        "{\"copies\":1001}"
+      ],
+      "native": true,
+      "text": "protocol plan exceeds processing limit: copies",
+      "error": {
+        "version": 1,
+        "code": "plan.too_large",
+        "message": "The print job is larger than the printer module plans."
+      }
+    },
+    {
+      "name": "more status frames than a reply holds",
+      "export": "parseStatus",
+      "args": [
+        "m110",
+        {
+          "$repeat": {
+            "$bytes": "1a"
+          },
+          "$times": 100001
+        }
+      ],
+      "native": true,
+      "text": "status frames exceed processing limit",
+      "error": {
+        "version": 1,
+        "code": "status.too_large",
+        "message": "The printer's status reply is larger than the printer module reads."
+      }
+    },
+    {
+      "name": "a Brother reply over the status bytes",
+      "export": "parseStatus",
+      "args": [
+        "ql-1100",
+        [
+          {
+            "$zeros": 8388609
+          }
+        ]
+      ],
+      "native": true,
+      "text": "status frame exceeds processing limit",
+      "error": {
+        "version": 1,
+        "code": "status.too_large",
+        "message": "The printer's status reply is larger than the printer module reads."
+      }
+    },
+    {
+      "name": "a Brother reply that is not 32 bytes",
+      "export": "parseStatus",
+      "args": [
+        "ql-1100",
+        [
+          {
+            "$bytes": "8020"
+          }
+        ]
+      ],
+      "native": true,
+      "text": "Brother status must be exactly 32 bytes",
+      "error": {
+        "version": 1,
+        "code": "status.invalid_reply",
+        "message": "The printer's status reply is not one the printer module reads."
+      }
+    },
+    {
+      "name": "a Brother reply of another header",
+      "export": "parseStatus",
+      "args": [
+        "ql-1100",
+        [
+          {
+            "$zeros": 32
+          }
+        ]
+      ],
+      "native": true,
+      "text": "unexpected Brother status header",
+      "error": {
+        "version": 1,
+        "code": "status.invalid_reply",
+        "message": "The printer's status reply is not one the printer module reads."
+      }
+    },
+    {
+      "name": "no Brother reply",
+      "export": "parseStatus",
+      "args": [
+        "ql-1100",
+        []
+      ],
+      "native": true,
+      "text": "Brother status must be exactly 32 bytes",
+      "error": {
+        "version": 1,
+        "code": "status.invalid_reply",
+        "message": "The printer's status reply is not one the printer module reads."
+      }
+    },
+    {
+      "name": "a truncated IPP message",
+      "export": "decodeIpp",
+      "args": [
+        {
+          "$bytes": "0200"
+        },
+        1024
+      ],
+      "native": true,
+      "text": "truncated IPP message at byte 2: needed 2 more bytes",
+      "error": {
+        "version": 1,
+        "code": "ipp.invalid",
+        "message": "The IPP message is not valid."
+      }
+    },
+    {
+      "name": "an IPP message over its limit",
+      "export": "decodeIpp",
+      "args": [
+        {
+          "$zeros": 16
+        },
+        8
+      ],
+      "native": true,
+      "text": "IPP message is 16 bytes, exceeding the 8-byte limit",
+      "error": {
+        "version": 1,
+        "code": "ipp.too_large",
+        "message": "The IPP message exceeds its size limits."
+      }
+    },
+    {
+      "name": "plan JSON that does not parse",
+      "export": "executePlan",
+      "args": [
+        "e2-37-marker",
+        {
+          "$transport": {
+            "payloadLimit": 64
+          }
+        },
+        {},
+        null
+      ],
+      "native": false,
+      "text": "plan JSON is malformed",
+      "error": {
+        "version": 1,
+        "code": "execute.invalid_plan",
+        "message": "The plan is not one the printer module executes."
+      }
+    },
+    {
+      "name": "a negative timing override",
+      "export": "executePlan",
+      "args": [
+        "{\"protocol\":\"m-series\",\"source_commit\":\"e2-37-marker\",\"actions\":[{\"action\":\"command-write\",\"name\":\"e2-37-marker\",\"bytes\":[1,2,3],\"atomic\":true}]}",
+        {
+          "$transport": {
+            "payloadLimit": 64
+          }
+        },
+        {
+          "additionalDelayMs": -1
+        }
+      ],
+      "native": false,
+      "text": "invalid timing override",
+      "error": {
+        "version": 1,
+        "code": "execute.invalid_timing",
+        "message": "The timing override is not valid."
+      }
+    },
+    {
+      "name": "a timing override that is not an object",
+      "export": "executePlan",
+      "args": [
+        "{\"protocol\":\"m-series\",\"source_commit\":\"e2-37-marker\",\"actions\":[{\"action\":\"command-write\",\"name\":\"e2-37-marker\",\"bytes\":[1,2,3],\"atomic\":true}]}",
+        {
+          "$transport": {
+            "payloadLimit": 64
+          }
+        },
+        5
+      ],
+      "native": false,
+      "text": "timing override must be an object",
+      "error": {
+        "version": 1,
+        "code": "execute.invalid_timing",
+        "message": "The timing override is not valid."
+      }
+    },
+    {
+      "name": "both timing overrides",
+      "export": "executePlan",
+      "args": [
+        "{\"protocol\":\"m-series\",\"source_commit\":\"e2-37-marker\",\"actions\":[{\"action\":\"command-write\",\"name\":\"e2-37-marker\",\"bytes\":[1,2,3],\"atomic\":true}]}",
+        {
+          "$transport": {
+            "payloadLimit": 64
+          }
+        },
+        {
+          "additionalDelayMs": 1,
+          "unsafeDiagnosticReductionMs": 1
+        }
+      ],
+      "native": false,
+      "text": "timing increase and unsafe reduction are mutually exclusive",
+      "error": {
+        "version": 1,
+        "code": "execute.invalid_timing",
+        "message": "The timing override is not valid."
+      }
+    },
+    {
+      "name": "a transport without a payload limit",
+      "export": "executePlan",
+      "args": [
+        "{\"protocol\":\"m-series\",\"source_commit\":\"e2-37-marker\",\"actions\":[{\"action\":\"command-write\",\"name\":\"e2-37-marker\",\"bytes\":[1,2,3],\"atomic\":true}]}",
+        {
+          "$transport": {
+            "payloadLimit": 0
+          }
+        },
+        {}
+      ],
+      "native": false,
+      "text": "browser transport has invalid payload limits",
+      "error": {
+        "version": 1,
+        "code": "execute.invalid_transport",
+        "message": "The printer connection reports invalid payload limits."
+      }
+    }
+  ]
+}
