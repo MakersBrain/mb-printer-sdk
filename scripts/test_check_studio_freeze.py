@@ -8,10 +8,12 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import check_studio_freeze
 
@@ -79,6 +81,26 @@ class StudioFreezeTest(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertIn("fixtures/v6/new.json", errors)
         self.assertIn("schema/studio-v6.md", errors)
+
+    def test_fails_on_a_new_studio_crate(self) -> None:
+        self.write("crates/mb-studio-extra/src/lib.rs", "// a new Studio crate\n")
+        self.commit("new Studio crate")
+        status, errors = self.check()
+        self.assertEqual(status, 1)
+        self.assertIn("crates/mb-studio-extra/src/lib.rs", errors)
+
+    def test_fails_on_a_new_studio_crate_with_literal_pathspecs_inherited(self) -> None:
+        self.write("crates/mb-studio-extra/src/lib.rs", "// a new Studio crate\n")
+        self.commit("new Studio crate")
+        with mock.patch.dict(os.environ, {"GIT_LITERAL_PATHSPECS": "1"}):
+            status, errors = self.check()
+        self.assertEqual(status, 1)
+        self.assertIn("crates/mb-studio-extra/src/lib.rs", errors)
+
+    def test_passes_on_a_new_printer_crate(self) -> None:
+        self.write("crates/mb-printer-extra/src/lib.rs", "// a new printer crate\n")
+        self.commit("new printer crate")
+        self.assertEqual(self.check(), (0, ""))
 
     def test_passes_when_a_change_is_reverted(self) -> None:
         self.write("schema/studio-v6.md", "# v6, changed\n")

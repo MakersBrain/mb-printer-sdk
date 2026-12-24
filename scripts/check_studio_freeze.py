@@ -18,6 +18,7 @@ Usage: python3 scripts/check_studio_freeze.py [--root PATH] [--commit REV]
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -25,13 +26,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 RECORD = "scripts/studio-freeze-source-commit"
-# The Studio tree: the Studio crates and tools, the Studio and label schemas,
-# the Studio fixture folders and the two Studio docs (Appendix B.1 of
-# mb-studio's docs/stories/e2-sdk-split.md, first group, without the shared
-# scripts and repository files).
+# The Studio tree: every crates/mb-studio-* folder (a pathspec glob, whose *
+# also matches /, so a new Studio crate is frozen too), the Studio tools, the
+# Studio and label schemas, the Studio fixture folders and the two Studio docs
+# (Appendix B.1 of mb-studio's docs/stories/e2-sdk-split.md, first group,
+# without the shared scripts and repository files).
 FROZEN = [
-    "crates/mb-studio-render/",
-    "crates/mb-studio-wasm/",
+    "crates/mb-studio-*",
     "tools/convert-v5/",
     "tools/generate-types/",
     "schema/studio-v6.schema.json",
@@ -41,6 +42,8 @@ FROZEN = [
     "schema/mb-label-v4.schema.json",
     "schema/mb-label-v5.schema.json",
     "schema/mb-label-v5.projection.json",
+    # Renamed to mb-label-v5.projection.json in ca0ba05; frozen so it stays gone.
+    "schema/mb-label-v4.projection.json",
     "fixtures/v4/",
     "fixtures/v5/",
     "fixtures/v6/",
@@ -54,8 +57,16 @@ FROZEN = [
 
 
 def git(root: Path, *args: str) -> str:
+    # The paths are pathspec globs: an inherited GIT_LITERAL_PATHSPECS or
+    # GIT_NOGLOB_PATHSPECS would read them literally and let a new Studio crate
+    # through.
+    environment = {
+        key: value
+        for key, value in os.environ.items()
+        if key not in {"GIT_LITERAL_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS"}
+    }
     return subprocess.run(
-        ["git", *args], cwd=root, check=True, capture_output=True, text=True
+        ["git", *args], cwd=root, env=environment, check=True, capture_output=True, text=True
     ).stdout
 
 
