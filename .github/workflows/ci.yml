@@ -139,7 +139,7 @@ jobs:
         run: cd target/package/mb-printer-core-$(cat VERSION) && cargo test --locked
       - name: Test unpacked Studio render crate archive
         # cargo package --no-verify writes only the .crate, so unpack it first.
-        run: tar -xzf target/package/mb-studio-render-$(cat VERSION).crate -C target/package && cd target/package/mb-studio-render-$(cat VERSION) && cargo test --locked
+        run: tar -xzf target/package/mb-studio-render-$(cat VERSION).crate -C target/package && cd target/package/mb-studio-render-$(cat VERSION) && cargo test --all-features --locked
       - name: Check that mb-printer-core mirrors the protocol fixtures
         run: diff -qr fixtures/protocol crates/mb-printer-core/fixtures/protocol
       - name: Check that mb-studio-render mirrors the label and Studio schemas and fixtures
