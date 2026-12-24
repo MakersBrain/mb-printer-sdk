@@ -124,10 +124,16 @@ fn continuous_job_options_are_capability_checked_and_control_brother_cutting() {
 fn continuous_pages_are_capability_checked_without_job_options() {
     let roll = [continuous(100_000, 203)];
     assert!(mb_printer_wasm::plan_json("ql-1110nwb", &roll, "{}").is_ok());
-    let unsupported = mb_printer_wasm::plan_json("m03", &roll, "{}").unwrap_err();
+    let unsupported = mb_printer_wasm::plan_json("m03", &roll, "{}")
+        .unwrap_err()
+        .text()
+        .to_owned();
     assert!(unsupported.contains("does not support qualified continuous-media jobs"));
     let too_short = [continuous(10_000, 203)];
-    let invalid_length = mb_printer_wasm::plan_json("ql-1110nwb", &too_short, "{}").unwrap_err();
+    let invalid_length = mb_printer_wasm::plan_json("ql-1110nwb", &too_short, "{}")
+        .unwrap_err()
+        .text()
+        .to_owned();
     assert!(invalid_length.contains("length is outside the printer capability range"));
 }
 
@@ -138,7 +144,9 @@ fn every_page_in_a_continuous_batch_is_length_checked() {
         &[continuous(100_000, 300), continuous(10_000, 300)],
         r#"{"batch":true}"#,
     )
-    .unwrap_err();
+    .unwrap_err()
+    .text()
+    .to_owned();
     assert!(error.contains("length is outside the printer capability range"));
 }
 
@@ -155,41 +163,58 @@ fn plan_reads_options_as_job_options() {
         mb_printer_wasm::plan_json("ql-1110nwb", &[label(), label()], &value.to_string())
     };
     assert_eq!(
-        single("null").unwrap_err(),
+        single("null").unwrap_err().text().to_owned(),
         "invalid type: null, expected struct Options"
     );
     assert!(
         single(r#"{"copies":"2"}"#)
             .unwrap_err()
+            .text()
+            .to_owned()
             .starts_with("invalid type: string")
     );
     assert_eq!(
-        batch(r#"{"copies":"2"}"#).unwrap_err(),
-        single(r#"{"copies":"2"}"#).unwrap_err()
+        batch(r#"{"copies":"2"}"#).unwrap_err().text().to_owned(),
+        single(r#"{"copies":"2"}"#).unwrap_err().text().to_owned()
     );
     // Options that are not an object plan with the defaults.
     assert_eq!(single("[]").unwrap(), single("{}").unwrap());
     assert_eq!(single(r#"{"batch":false}"#).unwrap(), single("{}").unwrap());
     // A batch to a printer that is not a Brother is refused.
     assert_eq!(
-        mb_printer_wasm::plan_json("m03", &[label()], r#"{"batch":true}"#).unwrap_err(),
+        mb_printer_wasm::plan_json("m03", &[label()], r#"{"batch":true}"#)
+            .unwrap_err()
+            .text()
+            .to_owned(),
         "printer protocol does not support native variable-raster batches"
     );
     // A job that is not a batch plans one page; a batch plans at least one.
     assert_eq!(
-        mb_printer_wasm::plan_json("m03", &[label(), label()], "{}").unwrap_err(),
+        mb_printer_wasm::plan_json("m03", &[label(), label()], "{}")
+            .unwrap_err()
+            .text()
+            .to_owned(),
         "a job that is not a batch plans exactly one page"
     );
     assert_eq!(
-        mb_printer_wasm::plan_json("m03", &[], "{}").unwrap_err(),
+        mb_printer_wasm::plan_json("m03", &[], "{}")
+            .unwrap_err()
+            .text()
+            .to_owned(),
         "a job that is not a batch plans exactly one page"
     );
     assert_eq!(
-        mb_printer_wasm::plan_json("ql-1100", &[], r#"{"batch":true}"#).unwrap_err(),
+        mb_printer_wasm::plan_json("ql-1100", &[], r#"{"batch":true}"#)
+            .unwrap_err()
+            .text()
+            .to_owned(),
         "batch document count exceeds processing limit"
     );
     assert_eq!(
-        mb_printer_wasm::plan_json("nope", &[label()], "{}").unwrap_err(),
+        mb_printer_wasm::plan_json("nope", &[label()], "{}")
+            .unwrap_err()
+            .text()
+            .to_owned(),
         "unknown model: nope"
     );
 }
@@ -234,12 +259,17 @@ fn wasm_facade_infers_brother_62x29_media_and_printable_rows() {
 fn wasm_facade_rejects_oversized_options_and_copies() {
     let oversized = " ".repeat(mb_printer_core::limits::WireLimits::default().max_input_bytes + 1);
     assert_eq!(
-        mb_printer_wasm::plan_json("m03", &[label()], &oversized).unwrap_err(),
+        mb_printer_wasm::plan_json("m03", &[label()], &oversized)
+            .unwrap_err()
+            .text()
+            .to_owned(),
         "request exceeds encoded input limit"
     );
     assert!(
         mb_printer_wasm::plan_json("m03", &[label()], r#"{"copies":1001}"#)
             .unwrap_err()
+            .text()
+            .to_owned()
             .contains("copies")
     );
 }
@@ -301,31 +331,34 @@ fn wasm_build_info_reports_package_and_commit() {
 fn composed_status(model: &str, frames: &[Vec<u8>]) -> Result<serde_json::Value, String> {
     let printer = mb_printer_core::capabilities::by_id(model).unwrap();
     let mut status = serde_json::json!({ "protocol": printer.protocol });
-    let decoded: serde_json::Value =
-        if printer.protocol == mb_printer_core::capabilities::Protocol::Brother {
-            let decoded: serde_json::Value = serde_json::from_str(
-                &mb_printer_wasm::parse_brother_status_json(frames.last().unwrap())?,
+    let decoded: serde_json::Value = if printer.protocol
+        == mb_printer_core::capabilities::Protocol::Brother
+    {
+        let decoded: serde_json::Value = serde_json::from_str(
+            &mb_printer_wasm::parse_brother_status_json(frames.last().unwrap())
+                .map_err(|error| error.text().to_owned())?,
+        )
+        .unwrap();
+        let media: serde_json::Value = serde_json::from_str(
+            &mb_printer_wasm::match_media_json(
+                model,
+                decoded["mediaWidthMm"].as_f64().unwrap(),
+                decoded["mediaLengthMm"].as_f64().unwrap(),
             )
-            .unwrap();
-            let media: serde_json::Value = serde_json::from_str(
-                &mb_printer_wasm::match_media_json(
-                    model,
-                    decoded["mediaWidthMm"].as_f64().unwrap(),
-                    decoded["mediaLengthMm"].as_f64().unwrap(),
-                )
-                .unwrap(),
-            )
-            .unwrap();
-            if !media.is_null() {
-                status["media"] = media;
-            }
-            decoded
-        } else {
-            serde_json::from_str(&mb_printer_wasm::parse_phomemo_status_json(
-                &serde_json::to_string(frames).unwrap(),
-            )?)
-            .unwrap()
-        };
+            .unwrap(),
+        )
+        .unwrap();
+        if !media.is_null() {
+            status["media"] = media;
+        }
+        decoded
+    } else {
+        serde_json::from_str(
+            &mb_printer_wasm::parse_phomemo_status_json(&serde_json::to_string(frames).unwrap())
+                .map_err(|error| error.text().to_owned())?,
+        )
+        .unwrap()
+    };
     for (key, value) in decoded.as_object().unwrap() {
         status[key] = value.clone();
     }
@@ -359,7 +392,8 @@ fn parse_status_matches_the_editor_composition() {
             .iter()
             .map(|frame| hex(frame.as_str().unwrap()))
             .collect();
-        let text = mb_printer_wasm::parse_status_json(model, &frames);
+        let text = mb_printer_wasm::parse_status_json(model, &frames)
+            .map_err(|error| error.text().to_owned());
         let recorded = match &text {
             Ok(status) => serde_json::json!({ "status": status }),
             Err(error) => serde_json::json!({ "error": error }),
@@ -376,18 +410,27 @@ fn parse_status_matches_the_editor_composition() {
 #[test]
 fn parse_status_refuses_what_the_status_plan_refuses() {
     let status = |model: &str, frames: &[Vec<u8>]| {
-        mb_printer_wasm::parse_status_json(model, frames).unwrap_err()
+        mb_printer_wasm::parse_status_json(model, frames)
+            .unwrap_err()
+            .text()
+            .to_owned()
     };
     assert_eq!(status("nope", &[]), "unknown model: nope");
     // TSPL printers have no status request.
     assert_eq!(
         status("pm241", &[vec![0x1a, 0x05, 0x99]]),
-        mb_printer_wasm::status_plan_json("pm241").unwrap_err()
+        mb_printer_wasm::status_plan_json("pm241")
+            .unwrap_err()
+            .text()
+            .to_owned()
     );
     // A Brother reply is the last frame; none is a reply of no bytes.
     assert_eq!(
         status("ql-1100", &[]),
-        mb_printer_wasm::parse_brother_status_json(&[]).unwrap_err()
+        mb_printer_wasm::parse_brother_status_json(&[])
+            .unwrap_err()
+            .text()
+            .to_owned()
     );
     let limits = mb_printer_core::limits::PlanLimits::default();
     assert_eq!(

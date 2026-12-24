@@ -9,8 +9,11 @@
 #![forbid(unsafe_code)]
 use mb_printer_core::{capabilities, ipp, media, page, protocol};
 
+pub mod error;
 #[cfg(target_arch = "wasm32")]
 mod transport;
+
+pub use error::{ErrorCode, ErrorDetails, PrinterError};
 
 /// The largest JSON an export returns: 128 MiB, the output cap the
 /// document-side exports of mb-studio-sdk have too
@@ -26,25 +29,144 @@ fn plan_limits() -> mb_printer_core::limits::PlanLimits {
     limits
 }
 
-fn enforce_json_wire(inputs: &[&str]) -> Result<(), String> {
+/// `request.too_large`, with the text the exports gave for it.
+pub(crate) fn request_too_large() -> PrinterError {
+    PrinterError::new(
+        ErrorCode::RequestTooLarge,
+        "request exceeds encoded input limit",
+    )
+}
+
+/// `request.invalid_json` for a JSON argument that did not parse, with the
+/// parser's text, which can quote the request.
+fn invalid_json(error: serde_json::Error) -> PrinterError {
+    PrinterError::new(ErrorCode::RequestInvalidJson, error.to_string())
+}
+
+/// The printer of `model`, or `printer.unknown_model`.
+fn printer(model: &str) -> Result<capabilities::PrinterDefinition, PrinterError> {
+    capabilities::by_id(model).ok_or_else(|| {
+        PrinterError::new(
+            ErrorCode::PrinterUnknownModel,
+            format!("unknown model: {model}"),
+        )
+    })
+}
+
+/// The JSON of a value that always serialises: the catalogue, presets,
+/// statuses and plans are derived `Serialize` impls of strings, numbers,
+/// booleans, sequences and structs, without a map of non-string keys.
+fn json<T: serde::Serialize>(value: &T) -> String {
+    serde_json::to_string(value).unwrap_or_default()
+}
+
+fn enforce_json_wire(inputs: &[&str]) -> Result<(), PrinterError> {
     let limit = mb_printer_core::limits::WireLimits::default().max_input_bytes;
     let total = inputs
         .iter()
         .try_fold(0usize, |total, input| total.checked_add(input.len()));
     if total.is_none_or(|bytes| bytes > limit) {
-        Err("request exceeds encoded input limit".into())
+        Err(request_too_large())
     } else {
         Ok(())
     }
 }
 
-fn bounded_json<T: serde::Serialize>(value: &T, max_output_bytes: usize) -> Result<String, String> {
-    let encoded = serde_json::to_string(value).map_err(|error| error.to_string())?;
+/// `plan.too_large` for a plan whose JSON is over the output cap.
+fn output_too_large() -> PrinterError {
+    PrinterError::new(
+        ErrorCode::PlanTooLarge,
+        "encoded output exceeds processing limit",
+    )
+}
+
+fn bounded_json<T: serde::Serialize>(
+    value: &T,
+    max_output_bytes: usize,
+) -> Result<String, PrinterError> {
+    let encoded = json(value);
     if encoded.len() > max_output_bytes {
-        Err("encoded output exceeds processing limit".into())
+        Err(output_too_large())
     } else {
         Ok(encoded)
     }
+}
+
+/// A plan with its writes taken out (story E2-37): the plan JSON with each
+/// write's `bytes` empty, and the bytes of the writes in the order of the
+/// actions that hold them. `plan` and `statusPlan` return it as the plan
+/// object with each write's `bytes` a `Uint8Array`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlanBytes {
+    /// The plan JSON with `"bytes":[]` in each command and raster write.
+    pub skeleton: String,
+    /// The bytes of each write, in the order of the actions.
+    pub writes: Vec<Vec<u8>>,
+}
+
+impl PlanBytes {
+    /// The writes of `actions` taken out, and the JSON of `plan` without
+    /// them, held to `max_output_bytes` of the JSON the plan had before
+    /// story E2-37, with each write as an array of numbers.
+    fn take<T: serde::Serialize>(
+        plan: &mut T,
+        actions: impl Fn(&mut T) -> &mut Vec<protocol::Action>,
+        max_output_bytes: usize,
+    ) -> Result<Self, PrinterError> {
+        let mut writes = Vec::new();
+        for action in actions(plan).iter_mut() {
+            if let protocol::Action::CommandWrite { bytes, .. }
+            | protocol::Action::RasterWrite { bytes, .. } = action
+            {
+                writes.push(std::mem::take(bytes));
+            }
+        }
+        let skeleton = json(plan);
+        let length = writes.iter().fold(skeleton.len(), |length, write| {
+            length.saturating_add(encoded_bytes_len(write) - 2)
+        });
+        if length > max_output_bytes {
+            return Err(output_too_large());
+        }
+        Ok(Self { skeleton, writes })
+    }
+
+    /// The plan JSON as the exports returned it before story E2-37: each
+    /// write's bytes as a JSON array of numbers.
+    pub fn to_json(&self) -> String {
+        const EMPTY: &str = "\"bytes\":[]";
+        let mut text = String::with_capacity(self.skeleton.len());
+        let mut rest = self.skeleton.as_str();
+        for write in &self.writes {
+            // `"bytes":[]` cannot occur inside a JSON string, where a quote
+            // is escaped, so each match is a write's empty bytes.
+            let Some(at) = rest.find(EMPTY) else { break };
+            text.push_str(&rest[..at + EMPTY.len() - 1]);
+            for (index, byte) in write.iter().enumerate() {
+                if index > 0 {
+                    text.push(',');
+                }
+                text.push_str(&byte.to_string());
+            }
+            text.push(']');
+            rest = &rest[at + EMPTY.len()..];
+        }
+        text.push_str(rest);
+        text
+    }
+}
+
+/// The length of `bytes` as a JSON array of numbers.
+fn encoded_bytes_len(bytes: &[u8]) -> usize {
+    let digits: usize = bytes
+        .iter()
+        .map(|byte| match byte {
+            0..=9 => 1,
+            10..=99 => 2,
+            _ => 3,
+        })
+        .sum();
+    2 + digits + bytes.len().saturating_sub(1)
 }
 
 pub fn capabilities_json() -> String {
@@ -81,17 +203,23 @@ pub fn protocol_plan_json(
     width_bytes: u16,
     height: u32,
     bytes_json: &str,
-) -> Result<String, String> {
+) -> Result<String, PrinterError> {
     enforce_json_wire(&[bytes_json])?;
     let limits = plan_limits();
-    let printer = capabilities::by_id(model).ok_or_else(|| format!("unknown model: {model}"))?;
-    let data: Vec<u8> = serde_json::from_str(bytes_json).map_err(|e| e.to_string())?;
+    let printer = printer(model)?;
+    let data: Vec<u8> = serde_json::from_str(bytes_json).map_err(invalid_json)?;
+    let too_large = || {
+        PrinterError::new(
+            ErrorCode::PlanPageTooLarge,
+            "raster dimensions exceed processing limit",
+        )
+    };
     let pixels = u64::from(width_bytes)
         .checked_mul(8)
         .and_then(|width| width.checked_mul(u64::from(height)))
-        .ok_or_else(|| "raster dimensions exceed processing limit".to_owned())?;
+        .ok_or_else(too_large)?;
     if pixels > limits.max_page_pixels || data.len() > limits.max_plan_bytes {
-        return Err("raster dimensions exceed processing limit".into());
+        return Err(too_large());
     }
     let raster = protocol::Raster {
         width_bytes,
@@ -109,48 +237,87 @@ pub fn protocol_plan_json(
         ),
         ..Default::default()
     };
-    let plan =
-        protocol::plan_with(&printer, &raster, &options, &limits).map_err(|e| e.to_string())?;
+    let plan = protocol::plan_with(&printer, &raster, &options, &limits).map_err(plan_error)?;
     bounded_json(&plan, PLAN_OUTPUT_BYTES)
 }
 /// Every media a model can carry, already filtered by head width and tape width.
-pub fn media_presets_json(model: &str) -> Result<String, String> {
-    let printer = capabilities::by_id(model).ok_or_else(|| format!("unknown model: {model}"))?;
-    serde_json::to_string(&media::presets_for(&printer)).map_err(|e| e.to_string())
+pub fn media_presets_json(model: &str) -> Result<String, PrinterError> {
+    Ok(json(&media::presets_for(&printer(model)?)))
 }
 /// Names the media a printer reported, or `null` when nothing matches.
-pub fn match_media_json(model: &str, width_mm: f64, height_mm: f64) -> Result<String, String> {
-    let printer = capabilities::by_id(model).ok_or_else(|| format!("unknown model: {model}"))?;
-    serde_json::to_string(&media::match_media(&printer, width_mm, height_mm))
-        .map_err(|e| e.to_string())
+pub fn match_media_json(
+    model: &str,
+    width_mm: f64,
+    height_mm: f64,
+) -> Result<String, PrinterError> {
+    Ok(json(&media::match_media(
+        &printer(model)?,
+        width_mm,
+        height_mm,
+    )))
 }
-/// Document-free plan that only asks the printer for its status.
-pub fn status_plan_json(model: &str) -> Result<String, String> {
-    let printer = capabilities::by_id(model).ok_or_else(|| format!("unknown model: {model}"))?;
-    let plan = protocol::status_plan(&printer).map_err(|e| e.to_string())?;
-    serde_json::to_string(&serde_json::json!({"protocol":plan.protocol,"actions":plan.actions}))
-        .map_err(|e| e.to_string())
+
+/// The status plan of a model, as `statusPlan` returns it: its actions,
+/// then its protocol, without a source commit.
+#[derive(serde::Serialize)]
+struct StatusPlan {
+    actions: Vec<protocol::Action>,
+    protocol: capabilities::Protocol,
+}
+
+fn status_plan(model: &str) -> Result<StatusPlan, PrinterError> {
+    let printer = printer(model)?;
+    let plan = protocol::status_plan(&printer).map_err(status_plan_error)?;
+    Ok(StatusPlan {
+        actions: plan.actions,
+        protocol: plan.protocol,
+    })
+}
+
+/// `printer.status_unsupported` for a printer without a status request,
+/// with the text the exports gave for it.
+fn status_plan_error(error: protocol::PlanError) -> PrinterError {
+    match error {
+        protocol::PlanError::Unsupported("status request") => {
+            PrinterError::new(ErrorCode::PrinterStatusUnsupported, error.to_string())
+        }
+        error => plan_error(error),
+    }
+}
+
+/// Document-free plan that only asks the printer for its status, as JSON
+/// with each write as an array of numbers.
+pub fn status_plan_json(model: &str) -> Result<String, PrinterError> {
+    Ok(json(&status_plan(model)?))
+}
+
+/// Document-free plan that only asks the printer for its status, with its
+/// writes taken out, as `statusPlan` returns it (story E2-37).
+/// [`PlanBytes::to_json`] gives the text of [`status_plan_json`].
+pub fn status_plan_bytes(model: &str) -> Result<PlanBytes, PrinterError> {
+    let mut plan = status_plan(model)?;
+    PlanBytes::take(&mut plan, |plan| &mut plan.actions, usize::MAX)
 }
 /// Decodes the `1a <type> <payload>` notification frames a Phomemo printer
 /// returns to the `1f 11` queries. Input is a JSON array of byte arrays.
 ///
 /// The WebAssembly module no longer exports it (story E2-22): `parseStatus`
 /// replaced it, and the tests compare `parse_status_json` with it.
-pub fn parse_phomemo_status_json(frames_json: &str) -> Result<String, String> {
+pub fn parse_phomemo_status_json(frames_json: &str) -> Result<String, PrinterError> {
     enforce_json_wire(&[frames_json])?;
-    let frames: Vec<Vec<u8>> = serde_json::from_str(frames_json).map_err(|e| e.to_string())?;
-    serde_json::to_string(&phomemo_status(&frames)?).map_err(|e| e.to_string())
+    let frames: Vec<Vec<u8>> = serde_json::from_str(frames_json).map_err(invalid_json)?;
+    Ok(json(&phomemo_status(&frames)?))
 }
 /// Decodes the 32-byte reply a Brother printer returns to `ESC i S`.
 ///
 /// The WebAssembly module no longer exports it (story E2-22): `parseStatus`
 /// replaced it, and the tests compare `parse_status_json` with it.
-pub fn parse_brother_status_json(data: &[u8]) -> Result<String, String> {
-    serde_json::to_string(&brother_status(data)?).map_err(|e| e.to_string())
+pub fn parse_brother_status_json(data: &[u8]) -> Result<String, PrinterError> {
+    Ok(json(&brother_status(data)?))
 }
 
 /// The Phomemo status of `frames`, within the status limits of `PlanLimits`.
-fn phomemo_status(frames: &[Vec<u8>]) -> Result<protocol::PhomemoStatus, String> {
+fn phomemo_status(frames: &[Vec<u8>]) -> Result<protocol::PhomemoStatus, PrinterError> {
     let limits = plan_limits();
     let bytes = frames
         .iter()
@@ -158,39 +325,67 @@ fn phomemo_status(frames: &[Vec<u8>]) -> Result<protocol::PhomemoStatus, String>
     if frames.len() > limits.max_status_frames
         || bytes.is_none_or(|bytes| bytes > limits.max_status_bytes)
     {
-        return Err("status frames exceed processing limit".into());
+        return Err(status_frames_too_large());
     }
     Ok(protocol::phomemo_parse_status(frames))
 }
 
 /// The Brother status of one reply, within the status bytes of `PlanLimits`.
-fn brother_status(data: &[u8]) -> Result<protocol::BrotherStatus, String> {
+fn brother_status(data: &[u8]) -> Result<protocol::BrotherStatus, PrinterError> {
     if data.len() > plan_limits().max_status_bytes {
-        return Err("status frame exceeds processing limit".into());
+        return Err(PrinterError::new(
+            ErrorCode::StatusTooLarge,
+            "status frame exceeds processing limit",
+        ));
     }
-    protocol::brother_parse_status(data).map_err(|e| e.to_owned())
+    protocol::brother_parse_status(data)
+        .map_err(|text| PrinterError::new(ErrorCode::StatusInvalidReply, text))
+}
+
+/// `status.too_large` for more status frames than `PlanLimits` reads.
+pub(crate) fn status_frames_too_large() -> PrinterError {
+    PrinterError::new(
+        ErrorCode::StatusTooLarge,
+        "status frames exceed processing limit",
+    )
 }
 
 /// Decode bounded IPP bytes using the same portable codec as native clients.
-pub fn decode_ipp_json(data: &[u8], maximum_message_bytes: usize) -> Result<String, String> {
+pub fn decode_ipp_json(data: &[u8], maximum_message_bytes: usize) -> Result<String, PrinterError> {
     let limits = ipp::Limits {
         max_message_bytes: maximum_message_bytes,
         ..ipp::Limits::default()
     };
-    let message = ipp::decode(data, limits).map_err(|error| error.to_string())?;
-    serde_json::to_string(&message).map_err(|error| error.to_string())
+    let message = ipp::decode(data, limits).map_err(|error| {
+        let code = match error {
+            ipp::DecodeError::InvalidLimits => ErrorCode::RequestInvalidArgument,
+            ipp::DecodeError::MessageTooLarge { .. } | ipp::DecodeError::Limit { .. } => {
+                ErrorCode::IppTooLarge
+            }
+            _ => ErrorCode::IppInvalid,
+        };
+        PrinterError::new(code, error.to_string())
+    })?;
+    Ok(json(&message))
 }
 
 /// Encode a typed IPP message without accessing HTTP, TLS, Tokio, or browser
 /// globals. Promise/AbortSignal transport adapters remain in TypeScript.
-pub fn encode_ipp_json(input: &str, maximum_message_bytes: usize) -> Result<Vec<u8>, String> {
-    let message: ipp::Message = serde_json::from_str(input).map_err(|error| error.to_string())?;
+pub fn encode_ipp_json(input: &str, maximum_message_bytes: usize) -> Result<Vec<u8>, PrinterError> {
+    let message: ipp::Message = serde_json::from_str(input).map_err(invalid_json)?;
     message
         .encode(ipp::Limits {
             max_message_bytes: maximum_message_bytes,
             ..ipp::Limits::default()
         })
-        .map_err(|error| error.to_string())
+        .map_err(|error| {
+            let code = match error {
+                ipp::EncodeError::InvalidLimits => ErrorCode::RequestInvalidArgument,
+                ipp::EncodeError::Limit { .. } => ErrorCode::IppTooLarge,
+                _ => ErrorCode::IppInvalid,
+            };
+            PrinterError::new(code, error.to_string())
+        })
 }
 /// Plans pages that each carry their dpi and media for a printer model, as
 /// plan JSON: one page, or a batch when the options say `"batch": true`.
@@ -202,14 +397,38 @@ pub fn encode_ipp_json(input: &str, maximum_message_bytes: usize) -> Result<Vec<
 ///
 /// # Errors
 ///
-/// The text of the first fault: the encoded input limit, an unknown model,
-/// the options JSON, then the planning (`page::plan_pages`), with the texts
-/// those exports gave.
-pub fn plan_json(model: &str, pages: &[page::Page], options_json: &str) -> Result<String, String> {
+/// The first fault: the encoded input limit, an unknown model, the options
+/// JSON, then the planning (`page::plan_pages`), each with the text those
+/// exports gave ([`PrinterError::text`]).
+pub fn plan_json(
+    model: &str,
+    pages: &[page::Page],
+    options_json: &str,
+) -> Result<String, PrinterError> {
+    bounded_json(&plan_pages(model, pages, options_json)?, PLAN_OUTPUT_BYTES)
+}
+
+/// Plans pages as [`plan_json`] does, with the plan's writes taken out, as
+/// `plan` returns it (story E2-37). [`PlanBytes::to_json`] gives the text
+/// of [`plan_json`], and the errors are its errors.
+pub fn plan_bytes(
+    model: &str,
+    pages: &[page::Page],
+    options_json: &str,
+) -> Result<PlanBytes, PrinterError> {
+    let mut plan = plan_pages(model, pages, options_json)?;
+    PlanBytes::take(&mut plan, |plan| &mut plan.actions, PLAN_OUTPUT_BYTES)
+}
+
+fn plan_pages(
+    model: &str,
+    pages: &[page::Page],
+    options_json: &str,
+) -> Result<protocol::Plan, PrinterError> {
     enforce_json_wire(&[options_json])?;
-    let printer = capabilities::by_id(model).ok_or_else(|| format!("unknown model: {model}"))?;
-    let job = page::JobOptions::from_json(options_json).map_err(|e| e.to_string())?;
-    plan_pages_json(&printer, pages, &job)
+    let printer = printer(model)?;
+    let job = page::JobOptions::from_json(options_json).map_err(invalid_json)?;
+    page::plan_pages(&printer, pages, &job, &plan_limits()).map_err(print_path_error)
 }
 
 /// Decodes the status frames a printer returned to its `status_plan`, as
@@ -228,7 +447,7 @@ pub fn plan_json(model: &str, pages: &[page::Page], options_json: &str) -> Resul
 ///
 /// An unknown model, a printer without a status request, the status limits
 /// of `PlanLimits`, or the Brother status's own error.
-pub fn parse_status_json(model: &str, frames: &[Vec<u8>]) -> Result<String, String> {
+pub fn parse_status_json(model: &str, frames: &[Vec<u8>]) -> Result<String, PrinterError> {
     #[derive(serde::Serialize)]
     struct Status<T> {
         protocol: capabilities::Protocol,
@@ -237,7 +456,7 @@ pub fn parse_status_json(model: &str, frames: &[Vec<u8>]) -> Result<String, Stri
         #[serde(skip_serializing_if = "Option::is_none")]
         media: Option<media::MediaPreset>,
     }
-    let printer = capabilities::by_id(model).ok_or_else(|| format!("unknown model: {model}"))?;
+    let printer = printer(model)?;
     match printer.protocol {
         capabilities::Protocol::Brother => {
             let status = brother_status(frames.last().map_or(&[][..], Vec::as_slice))?;
@@ -246,27 +465,25 @@ pub fn parse_status_json(model: &str, frames: &[Vec<u8>]) -> Result<String, Stri
                 f64::from(status.media_width_mm),
                 f64::from(status.media_length_mm),
             );
-            serde_json::to_string(&Status {
+            Ok(json(&Status {
                 protocol: printer.protocol,
                 status,
                 media,
-            })
-            .map_err(|e| e.to_string())
+            }))
         }
         capabilities::Protocol::MSeries
         | capabilities::Protocol::M02
         | capabilities::Protocol::M04
         | capabilities::Protocol::M110
         | capabilities::Protocol::DSeries
-        | capabilities::Protocol::P12 => serde_json::to_string(&Status {
+        | capabilities::Protocol::P12 => Ok(json(&Status {
             protocol: printer.protocol,
             status: phomemo_status(frames)?,
             media: None,
-        })
-        .map_err(|e| e.to_string()),
-        capabilities::Protocol::Tspl => {
-            Err(protocol::PlanError::Unsupported("status request").to_string())
-        }
+        })),
+        capabilities::Protocol::Tspl => Err(status_plan_error(protocol::PlanError::Unsupported(
+            "status request",
+        ))),
     }
 }
 
@@ -281,34 +498,58 @@ pub fn parse_status_json(model: &str, frames: &[Vec<u8>]) -> Result<String, Stri
 pub fn head_raster(
     page: &page::Page,
     printer: &capabilities::PrinterDefinition,
-) -> Result<protocol::Raster, String> {
+) -> Result<protocol::Raster, PrinterError> {
     page::fit_to_head(&page.raster.unpack(), printer, &page.media, &plan_limits())
         .map_err(print_path_error)
 }
 
-/// Plans pages with the printer-side limits, as plan JSON within the output
-/// cap.
-fn plan_pages_json(
-    printer: &capabilities::PrinterDefinition,
-    pages: &[page::Page],
-    job: &page::JobOptions,
-) -> Result<String, String> {
-    let plan = page::plan_pages(printer, pages, job, &plan_limits()).map_err(print_path_error)?;
-    bounded_json(&plan, PLAN_OUTPUT_BYTES)
+/// The error of a page error on the print path, with its text: the head
+/// fitting's as the renderer's `render_for_printer` gave it before story
+/// E2-11 (`RenderError::TooLarge` and `RenderError::Resource`), the others
+/// as they are.
+fn print_path_error(error: page::PageError) -> PrinterError {
+    use page::PageError;
+    let code = match &error {
+        PageError::InvalidPage | PageError::TooLarge => {
+            return PrinterError::new(ErrorCode::PlanPageTooLarge, "canvas is too large");
+        }
+        PageError::MediaDependentHeadWidth => {
+            return PrinterError::new(
+                ErrorCode::PlanMediaDependentHead,
+                format!("unsupported resource element: {error}"),
+            );
+        }
+        PageError::Plan(error) => return plan_error(error.clone()),
+        PageError::SinglePageCount => ErrorCode::PlanSinglePageCount,
+        PageError::BatchPageCount => ErrorCode::PlanBatchPageCount,
+        PageError::BatchUnsupported => ErrorCode::PlanBatchUnsupported,
+        PageError::MixedBatch => ErrorCode::PlanBatchMixed,
+        PageError::BatchLabelCount => ErrorCode::PlanBatchLabelCount,
+        PageError::ContinuousMediaUnsupported => ErrorCode::PlanContinuousUnsupported,
+        PageError::ContinuousLength => ErrorCode::PlanContinuousLength,
+        PageError::ContinuousOptionsWithoutContinuousMedia => ErrorCode::PlanContinuousOptions,
+        // No bundled printer with continuous media lacks a cut mode or
+        // chained copies, so these have no code of their own.
+        PageError::CutModeUnsupported | PageError::ChainedRasterUnsupported => {
+            ErrorCode::PlanUnsupported
+        }
+        PageError::ExtraFeedOutOfRange => ErrorCode::PlanExtraFeedRange,
+        PageError::CutEveryRange => ErrorCode::PlanCopyCountRange,
+        // The media sizes, and any error a later core adds.
+        _ => ErrorCode::PlanOutOfRange,
+    };
+    PrinterError::new(code, error.to_string())
 }
 
-/// The text of a page error on the print path: the head fitting's as the
-/// renderer's `render_for_printer` gave it before story E2-11
-/// (`RenderError::TooLarge` and `RenderError::Resource`), the others as they
-/// are.
-fn print_path_error(error: page::PageError) -> String {
-    match error {
-        page::PageError::InvalidPage | page::PageError::TooLarge => "canvas is too large".into(),
-        page::PageError::MediaDependentHeadWidth => {
-            format!("unsupported resource element: {error}")
-        }
-        error => error.to_string(),
-    }
+/// The error of a protocol plan error, with its text.
+fn plan_error(error: protocol::PlanError) -> PrinterError {
+    let code = match error {
+        protocol::PlanError::RasterLength => ErrorCode::PageInvalid,
+        protocol::PlanError::Range(_) => ErrorCode::PlanOutOfRange,
+        protocol::PlanError::Unsupported(_) => ErrorCode::PlanUnsupported,
+        protocol::PlanError::Limit(_) => ErrorCode::PlanTooLarge,
+    };
+    PrinterError::new(code, error.to_string())
 }
 #[cfg(target_arch = "wasm32")]
 #[path = "wasm/bindings.rs"]
@@ -316,6 +557,9 @@ mod bindings;
 #[cfg(target_arch = "wasm32")]
 #[path = "wasm/page_types.rs"]
 mod page_types;
+#[cfg(target_arch = "wasm32")]
+#[path = "wasm/plan_types.rs"]
+mod plan_types;
 
 #[cfg(test)]
 mod limit_tests {

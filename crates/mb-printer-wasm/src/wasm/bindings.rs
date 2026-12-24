@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+use super::{ErrorCode, ErrorDetails, PlanBytes, PrinterError};
 use mb_printer_core::protocol::Plan;
 use mb_printer_executor::{
     Cancellation, ExecuteError, ExecutionOptions, NeverCancelled, Progress, ReferenceTiming,
@@ -7,18 +8,69 @@ use mb_printer_executor::{
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
 
-fn execution_request_error(code: &'static str, message: &str) -> JsValue {
-    let error = js_sys::Error::new(message);
-    let _ = js_sys::Reflect::set(
-        error.as_ref(),
-        &JsValue::from_str("code"),
-        &JsValue::from_str(code),
-    );
-    error.into()
-}
-
 fn set(object: &js_sys::Object, name: &str, value: &JsValue) {
     let _ = js_sys::Reflect::set(object, &JsValue::from_str(name), value);
+}
+
+/// The wire error of section 8.2 (story E2-37): a plain object of
+/// `version` 1, the `code`, its fixed `message` and the `details` when there
+/// are any, as `PrinterError::wire_json` writes it. The error's text, which
+/// can hold request data, stays in WebAssembly.
+fn wire(error: &PrinterError) -> JsValue {
+    let value = js_sys::Object::new();
+    set(&value, "version", &JsValue::from_f64(1.0));
+    set(&value, "code", &JsValue::from_str(error.code().as_str()));
+    set(&value, "message", &JsValue::from_str(error.message()));
+    let details = error.details();
+    if !details.is_empty() {
+        let object = js_sys::Object::new();
+        for (name, index) in [
+            ("item", details.item),
+            ("page", details.page),
+            ("action", details.action),
+        ] {
+            if let Some(index) = index {
+                set(&object, name, &JsValue::from_f64(f64::from(index)));
+            }
+        }
+        if let Some(field) = details.field {
+            set(&object, "field", &JsValue::from_str(field));
+        }
+        set(&value, "details", &object);
+    }
+    value.into()
+}
+
+/// The wire error of `code` for `text`.
+fn wire_code(code: ErrorCode, text: &'static str) -> JsValue {
+    wire(&PrinterError::new(code, text))
+}
+
+/// The plan object of a plan with its writes taken out: its JSON parsed,
+/// with each write's `bytes` set to a `Uint8Array` of its bytes, in the
+/// order of the actions. The keys keep the order of the plan JSON.
+fn plan_object(plan: PlanBytes) -> Result<JsValue, JsValue> {
+    let value = js_sys::JSON::parse(&plan.skeleton).map_err(|_| {
+        wire_code(
+            ErrorCode::PlanTooLarge,
+            "encoded output exceeds processing limit",
+        )
+    })?;
+    let actions = get(&value, "actions");
+    let mut writes = plan.writes.iter();
+    let count = array_length(&actions, ErrorCode::PlanTooLarge, "").unwrap_or(0);
+    for index in 0..count {
+        let action = element(&actions, index);
+        if js_sys::Reflect::has(&action, &JsValue::from_str("bytes")).unwrap_or(false) {
+            let Some(write) = writes.next() else { break };
+            set(
+                action.unchecked_ref(),
+                "bytes",
+                &js_sys::Uint8Array::from(write.as_slice()),
+            );
+        }
+    }
+    Ok(value)
 }
 
 fn progress_value(progress: &Progress) -> JsValue {
@@ -104,9 +156,14 @@ fn map_execution_result(result: Result<Progress, ExecuteError>) -> JsValue {
     }
 }
 
+/// `execute.invalid_timing` for `text`.
+fn invalid_timing(text: &'static str) -> JsValue {
+    wire_code(ErrorCode::ExecuteInvalidTiming, text)
+}
+
 fn timing_value(value: &JsValue, name: &str) -> Result<u64, JsValue> {
     let value = js_sys::Reflect::get(value, &JsValue::from_str(name))
-        .map_err(|_| execution_request_error("invalid-options", "invalid timing override"))?;
+        .map_err(|_| invalid_timing("invalid timing override"))?;
     if value.is_null() || value.is_undefined() {
         return Ok(0);
     }
@@ -118,7 +175,7 @@ fn timing_value(value: &JsValue, name: &str) -> Result<u64, JsValue> {
     });
     number
         .map(|number| number as u64)
-        .ok_or_else(|| execution_request_error("invalid-options", "invalid timing override"))
+        .ok_or_else(|| invalid_timing("invalid timing override"))
 }
 
 fn parse_timing(value: &JsValue) -> Result<ReferenceTiming, JsValue> {
@@ -126,10 +183,7 @@ fn parse_timing(value: &JsValue) -> Result<ReferenceTiming, JsValue> {
         return Ok(ReferenceTiming::Preserve);
     }
     if !value.is_object() {
-        return Err(execution_request_error(
-            "invalid-options",
-            "timing override must be an object",
-        ));
+        return Err(invalid_timing("timing override must be an object"));
     }
     let increase = timing_value(value, "additionalDelayMs")?;
     let reduction = timing_value(value, "unsafeDiagnosticReductionMs")?;
@@ -137,8 +191,7 @@ fn parse_timing(value: &JsValue) -> Result<ReferenceTiming, JsValue> {
         (0, 0) => Ok(ReferenceTiming::Preserve),
         (increase, 0) => Ok(ReferenceTiming::IncreaseBy(increase)),
         (0, reduction) => Ok(ReferenceTiming::UnsafeDiagnosticReduceBy(reduction)),
-        _ => Err(execution_request_error(
-            "invalid-options",
+        _ => Err(invalid_timing(
             "timing increase and unsafe reduction are mutually exclusive",
         )),
     }
@@ -159,10 +212,14 @@ fn whole(value: &JsValue, min: f64, max: f64) -> Option<f64> {
 }
 
 /// The length of a JavaScript array, read with `Reflect.get`, or the error
-/// `not_array` unless `Array.isArray` holds and the length is a whole
-/// number. `Array.isArray` is called with `Reflect.apply`, because it throws
-/// for a revoked proxy.
-fn array_length(value: &JsValue, not_array: &str) -> Result<u32, String> {
+/// of `code` and `not_array` unless `Array.isArray` holds and the length is
+/// a whole number. `Array.isArray` is called with `Reflect.apply`, because
+/// it throws for a revoked proxy.
+fn array_length(
+    value: &JsValue,
+    code: ErrorCode,
+    not_array: &'static str,
+) -> Result<u32, PrinterError> {
     let check = get(
         &JsValue::from(js_sys::Array::new().constructor()),
         "isArray",
@@ -173,12 +230,13 @@ fn array_length(value: &JsValue, not_array: &str) -> Result<u32, String> {
         &js_sys::Array::of1(value),
     )
     .is_ok_and(|answer| answer.is_truthy());
+    let not_array = || PrinterError::new(code, not_array);
     if !is_array {
-        return Err(not_array.into());
+        return Err(not_array());
     }
     whole(&get(value, "length"), 0.0, f64::from(u32::MAX))
         .map(|length| length as u32)
-        .ok_or_else(|| not_array.into())
+        .ok_or_else(not_array)
 }
 
 /// An element of a JavaScript array, read with `Reflect.get`: `undefined`
@@ -218,62 +276,92 @@ fn uint8_array_bytes(value: &JsValue, length: u32) -> Option<Vec<u8>> {
 /// The packed bytes of all the pages together hold at most
 /// `PlanLimits::max_total_pixels` dots, counted before each page is copied,
 /// and each page at most `PlanLimits::max_page_pixels`.
-fn read_pages(pages: &JsValue, count: u32) -> Result<Vec<mb_printer_core::page::Page>, String> {
+fn read_pages(
+    pages: &JsValue,
+    count: u32,
+) -> Result<Vec<mb_printer_core::page::Page>, PrinterError> {
     let limits = super::plan_limits();
     let limit = limits.max_total_pixels / 8;
     let mut total = 0u64;
     let mut read = Vec::new();
     for index in 0..count {
         let page = element(pages, index);
-        let invalid = |what: &str| format!("page {index}: {what}");
+        // `page.invalid` with the page's index and the field at fault.
+        let invalid = |field: Option<&'static str>, what: &str| {
+            PrinterError::new(ErrorCode::PageInvalid, format!("page {index}: {what}")).with_details(
+                ErrorDetails {
+                    page: Some(index),
+                    field,
+                    ..ErrorDetails::default()
+                },
+            )
+        };
         if !page.is_object() {
-            return Err(invalid("not an object"));
+            return Err(invalid(None, "not an object"));
         }
         if get(&page, "kind").as_string().as_deref() != Some("mono") {
-            return Err(invalid("only a mono page can be planned"));
+            return Err(invalid(Some("/kind"), "only a mono page can be planned"));
         }
         let pixels = get(&page, "pixels");
-        let length =
-            uint8_array_length(&pixels).ok_or_else(|| invalid("pixels must be a Uint8Array"))?;
+        let not_bytes = || invalid(Some("/pixels"), "pixels must be a Uint8Array");
+        let length = uint8_array_length(&pixels).ok_or_else(not_bytes)?;
         total = total.saturating_add(u64::from(length));
         if total > limit {
-            return Err("pages exceed processing limit".into());
+            return Err(PrinterError::new(
+                ErrorCode::PlanPagesTooLarge,
+                "pages exceed processing limit",
+            ));
         }
-        let dimension = |name: &str| {
+        let dimension = |name: &'static str, field: &'static str| {
             whole(&get(&page, name), 0.0, f64::from(u32::MAX))
                 .map(|value| value as u32)
-                .ok_or_else(|| invalid(&format!("{name} must be a whole number of dots")))
+                .ok_or_else(|| {
+                    invalid(
+                        Some(field),
+                        &format!("{name} must be a whole number of dots"),
+                    )
+                })
         };
-        let (width, height) = (dimension("width")?, dimension("height")?);
+        let (width, height) = (
+            dimension("width", "/width")?,
+            dimension("height", "/height")?,
+        );
         let dpi = whole(&get(&page, "dpi"), 1.0, f64::from(u16::MAX))
-            .ok_or_else(|| invalid("dpi must be a whole number from 1 to 65535"))?
+            .ok_or_else(|| invalid(Some("/dpi"), "dpi must be a whole number from 1 to 65535"))?
             as u16;
         let media = get(&page, "media");
-        let micrometres = |name: &str| {
+        let micrometres = |name: &'static str, field: &'static str| {
             whole(&get(&media, name), 1.0, js_sys::Number::MAX_SAFE_INTEGER)
                 .map(|value| value as i64)
                 .ok_or_else(|| {
-                    invalid(&format!(
-                        "media.{name} must be a positive whole number of micrometres"
-                    ))
+                    invalid(
+                        Some(field),
+                        &format!("media.{name} must be a positive whole number of micrometres"),
+                    )
                 })
         };
         let media = mb_printer_core::page::MediaSpec {
-            width_um: micrometres("widthUm")?,
-            height_um: micrometres("heightUm")?,
-            continuous: get(&media, "continuous")
-                .as_bool()
-                .ok_or_else(|| invalid("media.continuous must be a boolean"))?,
+            width_um: micrometres("widthUm", "/media/widthUm")?,
+            height_um: micrometres("heightUm", "/media/heightUm")?,
+            continuous: get(&media, "continuous").as_bool().ok_or_else(|| {
+                invalid(
+                    Some("/media/continuous"),
+                    "media.continuous must be a boolean",
+                )
+            })?,
         };
-        let bytes = uint8_array_bytes(&pixels, length)
-            .ok_or_else(|| invalid("pixels must be a Uint8Array"))?;
+        let bytes = uint8_array_bytes(&pixels, length).ok_or_else(not_bytes)?;
         let raster = mb_printer_core::raster::PackedMonoRaster::try_new(
             width,
             height,
             bytes,
             limits.max_page_pixels,
         )
-        .map_err(|error| invalid(&error.to_string()))?;
+        .map_err(|error| {
+            let field =
+                matches!(error, mb_printer_core::raster::RasterError::Length).then_some("/pixels");
+            invalid(field, &error.to_string())
+        })?;
         read.push(mb_printer_core::page::Page { raster, dpi, media });
     }
     Ok(read)
@@ -283,21 +371,34 @@ fn read_pages(pages: &JsValue, count: u32) -> Result<Vec<mb_printer_core::page::
 /// bytes together are within the encoded input limit, read as `read_pages`
 /// reads pages. More frames than `PlanLimits::max_status_frames` are refused
 /// before any is read.
-fn read_frames(frames: &JsValue) -> Result<Vec<Vec<u8>>, String> {
-    let count = array_length(frames, "status frames must be an array")?;
+fn read_frames(frames: &JsValue) -> Result<Vec<Vec<u8>>, PrinterError> {
+    let count = array_length(
+        frames,
+        ErrorCode::RequestInvalidArgument,
+        "status frames must be an array",
+    )?;
     if count as usize > super::plan_limits().max_status_frames {
-        return Err("status frames exceed processing limit".into());
+        return Err(super::status_frames_too_large());
     }
     let limit = mb_printer_core::limits::WireLimits::default().max_input_bytes;
     let mut total = 0usize;
     let mut read = Vec::new();
     for index in 0..count {
         let frame = element(frames, index);
-        let not_bytes = || format!("status frame {index} must be a Uint8Array");
+        let not_bytes = || {
+            PrinterError::new(
+                ErrorCode::RequestInvalidArgument,
+                format!("status frame {index} must be a Uint8Array"),
+            )
+            .with_details(ErrorDetails {
+                item: Some(index),
+                ..ErrorDetails::default()
+            })
+        };
         let length = uint8_array_length(&frame).ok_or_else(not_bytes)?;
         total = total.saturating_add(length as usize);
         if total > limit {
-            return Err("request exceeds encoded input limit".into());
+            return Err(super::request_too_large());
         }
         read.push(uint8_array_bytes(&frame, length).ok_or_else(not_bytes)?);
     }
@@ -320,54 +421,62 @@ pub fn protocol_plan(
     height: u32,
     bytes_json: &str,
 ) -> Result<String, JsValue> {
-    super::protocol_plan_json(model, width_bytes, height, bytes_json)
-        .map_err(|e| JsValue::from_str(&e))
+    super::protocol_plan_json(model, width_bytes, height, bytes_json).map_err(|e| wire(&e))
 }
 #[wasm_bindgen(js_name=mediaPresets)]
 pub fn media_presets(model: &str) -> Result<String, JsValue> {
-    super::media_presets_json(model).map_err(|e| JsValue::from_str(&e))
+    super::media_presets_json(model).map_err(|e| wire(&e))
 }
 #[wasm_bindgen(js_name=matchMedia)]
 pub fn match_media(model: &str, width_mm: f64, height_mm: f64) -> Result<String, JsValue> {
-    super::match_media_json(model, width_mm, height_mm).map_err(|e| JsValue::from_str(&e))
+    super::match_media_json(model, width_mm, height_mm).map_err(|e| wire(&e))
 }
-#[wasm_bindgen(js_name=statusPlan)]
-pub fn status_plan(model: &str) -> Result<String, JsValue> {
-    super::status_plan_json(model).map_err(|e| JsValue::from_str(&e))
+/// The status plan of a model, each write's bytes a `Uint8Array`.
+#[wasm_bindgen(js_name=statusPlan, unchecked_return_type = "StatusPlan")]
+pub fn status_plan(model: &str) -> Result<JsValue, JsValue> {
+    plan_object(super::status_plan_bytes(model).map_err(|e| wire(&e))?)
 }
 #[wasm_bindgen(js_name=decodeIpp)]
 pub fn decode_ipp(data: &[u8], maximum_message_bytes: usize) -> Result<String, JsValue> {
-    super::decode_ipp_json(data, maximum_message_bytes).map_err(|error| JsValue::from_str(&error))
+    super::decode_ipp_json(data, maximum_message_bytes).map_err(|e| wire(&e))
 }
 
 #[wasm_bindgen(js_name=encodeIpp)]
 pub fn encode_ipp(input: &str, maximum_message_bytes: usize) -> Result<Vec<u8>, JsValue> {
-    super::encode_ipp_json(input, maximum_message_bytes).map_err(|error| JsValue::from_str(&error))
+    super::encode_ipp_json(input, maximum_message_bytes).map_err(|e| wire(&e))
 }
-#[wasm_bindgen(js_name=plan)]
+/// The plan of the pages, each write's bytes a `Uint8Array`.
+#[wasm_bindgen(js_name=plan, unchecked_return_type = "ProtocolPlan")]
 pub fn plan(
     model: &str,
     #[wasm_bindgen(unchecked_param_type = "MonoPage[]")] pages: JsValue,
     options_json: &str,
-) -> Result<String, JsValue> {
-    let error = |e: String| JsValue::from_str(&e);
-    let count = array_length(&pages, "pages must be an array").map_err(error)?;
+) -> Result<JsValue, JsValue> {
+    let error = |e: PrinterError| wire(&e);
+    let count = array_length(
+        &pages,
+        ErrorCode::RequestInvalidArgument,
+        "pages must be an array",
+    )
+    .map_err(error)?;
     // `page::plan_pages` refuses more pages than a batch takes in any job.
     // It is given none, so that its count error comes, after the options'
     // errors, without the pages being read.
-    if count as usize > super::plan_limits().max_batch_pages {
-        return super::plan_json(model, &[], options_json).map_err(error);
-    }
-    let pages = read_pages(&pages, count).map_err(error)?;
-    super::plan_json(model, &pages, options_json).map_err(error)
+    let plan = if count as usize > super::plan_limits().max_batch_pages {
+        super::plan_bytes(model, &[], options_json)
+    } else {
+        let pages = read_pages(&pages, count).map_err(error)?;
+        super::plan_bytes(model, &pages, options_json)
+    };
+    plan_object(plan.map_err(error)?)
 }
 #[wasm_bindgen(js_name=parseStatus)]
 pub fn parse_status(
     model: &str,
     #[wasm_bindgen(unchecked_param_type = "Uint8Array[]")] frames: JsValue,
 ) -> Result<String, JsValue> {
-    let frames = read_frames(&frames).map_err(|e| JsValue::from_str(&e))?;
-    super::parse_status_json(model, &frames).map_err(|e| JsValue::from_str(&e))
+    let frames = read_frames(&frames).map_err(|e| wire(&e))?;
+    super::parse_status_json(model, &frames).map_err(|e| wire(&e))
 }
 
 /// Executes a serialized core plan through a structural browser transport.
@@ -383,7 +492,7 @@ pub async fn execute_plan(
     on_progress: Option<js_sys::Function>,
 ) -> Result<JsValue, JsValue> {
     let plan: Plan = serde_json::from_str(plan_json)
-        .map_err(|_| execution_request_error("invalid-plan-json", "plan JSON is malformed"))?;
+        .map_err(|_| wire_code(ErrorCode::ExecuteInvalidPlan, "plan JSON is malformed"))?;
     let timing = parse_timing(&timing)?;
     let cancellation = signal
         .clone()
@@ -394,8 +503,8 @@ pub async fn execute_plan(
         .map_or(&never, |cancellation| cancellation);
     let mut transport = super::transport::JsTransport::new(transport, signal);
     transport.validate_limits().map_err(|_| {
-        execution_request_error(
-            "invalid-transport",
+        wire_code(
+            ErrorCode::ExecuteInvalidTransport,
             "browser transport has invalid payload limits",
         )
     })?;
