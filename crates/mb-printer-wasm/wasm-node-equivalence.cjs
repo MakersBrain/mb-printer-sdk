@@ -114,6 +114,13 @@ for (let index = 0; index < 20000; index += 1) {
   planError(throwingIndex(goodPage));
 }
 if (JSON.parse(wasm.plan("m03", [goodPage], "{}")).protocol !== "m-series") throw new Error("plan of one page failed");
+// plan reads the job options in the WebAssembly build too: two copies, each
+// with its own init, at the density asked for.
+const optionPlan = JSON.parse(wasm.plan("m03", [goodPage], JSON.stringify({copies: 2, density: 8})));
+const optionCommands = name => optionPlan.actions.filter(action => action.action === "command-write" && action.name === name);
+if (optionCommands("ESC @ init").length !== 2) throw new Error("WASM copies option diverged");
+const densities = optionCommands("GS | density").map(action => Array.from(action.bytes).join());
+if (densities.length === 0 || densities.some(bytes => bytes !== "29,124,8")) throw new Error(`WASM density option diverged: ${densities.join(" ")}`);
 // Story E2-09: parseStatus decodes each reply of tests/fixtures/status-frames.json
 // to the text tests/equivalence.rs records in `expected`, natively, after checking
 // it against the composition of parse_brother_status_json or
