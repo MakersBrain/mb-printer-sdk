@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 use super::{ErrorCode, ErrorDetails, PlanBytes, PrinterError};
-use mb_printer_core::protocol::Plan;
+use mb_printer_core::protocol::{Action, Plan};
 use mb_printer_executor::{
     Cancellation, ExecuteError, ExecutionOptions, NeverCancelled, Progress, ReferenceTiming,
     execute_with_options,
@@ -254,18 +254,89 @@ fn uint8_array_length(value: &JsValue) -> Option<u32> {
     whole(&get(value, "length"), 0.0, f64::from(u32::MAX)).map(|length| length as u32)
 }
 
-/// The bytes of a `Uint8Array` whose length read as `length`. They are first
-/// copied into a new plain `Uint8Array` by its constructor, called with
-/// `Reflect.construct`, so that neither a subclass nor a proxy runs its own
-/// code while WebAssembly copies them. `None` when that copy throws or has
-/// another length.
+/// The intrinsic getters of `%TypedArray%.prototype` that `own_view`
+/// calls: `Symbol.toStringTag`, `buffer`, `byteOffset` and `length`, with
+/// the `Uint8Array` constructor. They are read once, from the prototype of
+/// a `Uint8Array` the module makes, so that a value's own properties, its
+/// prototype or a proxy trap cannot stand in for them.
+struct TypedArrayIntrinsics {
+    tag: js_sys::Function,
+    buffer: js_sys::Function,
+    byte_offset: js_sys::Function,
+    length: js_sys::Function,
+    constructor: js_sys::Function,
+}
+
+impl TypedArrayIntrinsics {
+    fn read() -> Option<Self> {
+        let instance = js_sys::Uint8Array::new_with_length(0);
+        let prototype = js_sys::Reflect::get_prototype_of(&instance).ok()?;
+        let typed_array = js_sys::Reflect::get_prototype_of(&prototype).ok()?;
+        let getter = |key: &JsValue| {
+            let descriptor =
+                js_sys::Reflect::get_own_property_descriptor(&typed_array, key).ok()?;
+            get(&descriptor, "get").dyn_into::<js_sys::Function>().ok()
+        };
+        Some(Self {
+            tag: getter(&js_sys::Symbol::to_string_tag().into())?,
+            buffer: getter(&JsValue::from_str("buffer"))?,
+            byte_offset: getter(&JsValue::from_str("byteOffset"))?,
+            length: getter(&JsValue::from_str("length"))?,
+            constructor: instance.constructor(),
+        })
+    }
+}
+
+thread_local! {
+    static TYPED_ARRAY: Option<TypedArrayIntrinsics> = TypedArrayIntrinsics::read();
+}
+
+/// A plain `Uint8Array` over the bytes of `value` when `value` is itself a
+/// `Uint8Array` (a subclass's instance included), without copying them; `None`
+/// for anything else, a proxy included. Only the intrinsic getters run, which
+/// throw or answer `undefined` for a value that is not a typed array, so no
+/// code of the value's runs.
+fn own_view(value: &JsValue) -> Option<js_sys::Uint8Array> {
+    TYPED_ARRAY.with(|intrinsics| {
+        let intrinsics = intrinsics.as_ref()?;
+        let call = |getter: &js_sys::Function| {
+            js_sys::Reflect::apply(getter, value, &js_sys::Array::new()).ok()
+        };
+        if call(&intrinsics.tag)?.as_string().as_deref() != Some("Uint8Array") {
+            return None;
+        }
+        let length = call(&intrinsics.length)?.as_f64()?;
+        if length == 0.0 {
+            return Some(js_sys::Uint8Array::new_with_length(0));
+        }
+        let arguments = js_sys::Array::of3(
+            &call(&intrinsics.buffer)?,
+            &call(&intrinsics.byte_offset)?,
+            &JsValue::from_f64(length),
+        );
+        js_sys::Reflect::construct(&intrinsics.constructor, &arguments)
+            .ok()
+            .map(JsCast::unchecked_into)
+    })
+}
+
+/// The bytes of a `Uint8Array` whose length read as `length`, copied once
+/// into WebAssembly from a plain view over them (`own_view`). Any other value
+/// that passed `uint8_array_length`, such as a proxy, is first copied into a
+/// new plain `Uint8Array` by its constructor, called with
+/// `Reflect.construct`. Either way neither a subclass nor a proxy runs its
+/// own code while WebAssembly copies them. `None` when that copy throws or
+/// the bytes have another length.
 fn uint8_array_bytes(value: &JsValue, length: u32) -> Option<Vec<u8>> {
-    let copy: js_sys::Uint8Array = js_sys::Reflect::construct(
-        &js_sys::Uint8Array::new_with_length(0).constructor(),
-        &js_sys::Array::of1(value),
-    )
-    .ok()?
-    .unchecked_into();
+    let copy = match own_view(value) {
+        Some(view) => view,
+        None => js_sys::Reflect::construct(
+            &js_sys::Uint8Array::new_with_length(0).constructor(),
+            &js_sys::Array::of1(value),
+        )
+        .ok()?
+        .unchecked_into(),
+    };
     (copy.length() == length).then(|| copy.to_vec())
 }
 
@@ -324,46 +395,101 @@ fn entries(object: &JsValue) -> Result<Vec<(String, JsValue)>, ()> {
     Ok(read)
 }
 
-/// Writes the members of an object to `text` as a JSON object: each value as
-/// `JSON.stringify` writes it, except what `value` writes itself (it returns
-/// `false` for a member it leaves to `JSON.stringify`). A member JSON leaves
-/// out is left out. Returns the names written.
-fn push_object(
-    text: &mut String,
-    object: &JsValue,
-    mut value: impl FnMut(&mut String, &str, &JsValue) -> Result<bool, ()>,
-) -> Result<Vec<String>, ()> {
-    let mut written = Vec::new();
-    text.push('{');
-    for (name, item) in entries(object)? {
-        let start = text.len();
-        if !written.is_empty() {
-            text.push(',');
-        }
-        text.push_str(&serde_json::to_string(&name).map_err(|_| ())?);
-        text.push(':');
-        if !value(text, &name, &item)? {
-            let Some(json) = json_text(&item)? else {
-                text.truncate(start);
-                continue;
-            };
-            text.push_str(&json);
-        }
-        written.push(name);
+/// A JavaScript number as the JSON value serde reads from the text
+/// `JSON.stringify` writes for it: a whole number below 10^21 as an integer
+/// when it fits one, `null` for one that is not finite, and any other as a
+/// floating-point number.
+fn number_value(number: f64) -> serde_json::Value {
+    const TWO_POW_64: f64 = 18_446_744_073_709_551_616.0;
+    const TWO_POW_63: f64 = 9_223_372_036_854_775_808.0;
+    if !number.is_finite() {
+        return serde_json::Value::Null;
     }
-    text.push('}');
-    Ok(written)
+    if number.fract() == 0.0 {
+        if (0.0..TWO_POW_64).contains(&number) {
+            return (number as u64).into();
+        }
+        if (-TWO_POW_63..0.0).contains(&number) {
+            return (number as i64).into();
+        }
+    }
+    serde_json::Number::from_f64(number).map_or(serde_json::Value::Null, Into::into)
 }
 
-/// The plan JSON of an `executePlan` argument: the text itself, or a plan
-/// object as `plan` and `statusPlan` return it, written as its plan JSON with
-/// each `Uint8Array` as an array of numbers, straight into the text, so that
-/// both execute the same bytes. A status plan has no `source_commit`, which
-/// a plan to execute names, so an object without one gets the module's.
-/// Anything else is `execute.invalid_plan`.
-fn plan_text(plan: &JsValue) -> Result<String, JsValue> {
+/// A JavaScript value as the JSON value of the text `JSON.stringify` writes
+/// for it, without that text for a string, boolean, number or `null`; `None`
+/// for a value JSON leaves out, such as `undefined`. Any other value (an
+/// array, an object) is written by `JSON.stringify`, which catches what a
+/// getter, proxy trap or `toJSON` throws, and parsed.
+fn json_value(value: &JsValue) -> Result<Option<serde_json::Value>, ()> {
+    if let Some(text) = value.as_string() {
+        return Ok(Some(text.into()));
+    }
+    if let Some(flag) = value.as_bool() {
+        return Ok(Some(flag.into()));
+    }
+    if let Some(number) = value.as_f64() {
+        return Ok(Some(number_value(number)));
+    }
+    if value.is_null() {
+        return Ok(Some(serde_json::Value::Null));
+    }
+    if value.is_undefined() || value.is_function() || value.is_symbol() {
+        return Ok(None);
+    }
+    let Some(text) = json_text(value)? else {
+        return Ok(None);
+    };
+    serde_json::from_str(&text).map(Some).map_err(|_| ())
+}
+
+/// One action of a plan object, read by serde from its members, each as
+/// `json_value` reads it, so that it is checked as an action of plan JSON is;
+/// a member JSON leaves out is left out. The `Uint8Array` of `bytes` is
+/// copied once into WebAssembly and becomes the write's bytes, standing in
+/// the members as an empty array.
+fn read_action(action: &JsValue) -> Result<Action, ()> {
+    if !action.is_object() {
+        return Err(());
+    }
+    let mut fields = serde_json::Map::new();
+    let mut bytes = None;
+    for (name, value) in entries(action)? {
+        if name == "bytes"
+            && let Some(length) = uint8_array_length(&value)
+        {
+            bytes = Some(uint8_array_bytes(&value, length).ok_or(())?);
+            fields.insert(name, serde_json::Value::Array(Vec::new()));
+        } else if let Some(value) = json_value(&value)? {
+            fields.insert(name, value);
+        }
+    }
+    let mut read: Action =
+        serde_json::from_value(serde_json::Value::Object(fields)).map_err(|_| ())?;
+    if let Some(bytes) = bytes {
+        match &mut read {
+            Action::CommandWrite { bytes: slot, .. } | Action::RasterWrite { bytes: slot, .. } => {
+                *slot = bytes;
+            }
+            // serde refuses `bytes` on any other action.
+            _ => return Err(()),
+        }
+    }
+    Ok(read)
+}
+
+/// The plan of an `executePlan` argument (story E2-45b): plan JSON, parsed
+/// by serde; or a plan object as `plan` and `statusPlan` return it, read
+/// straight into the plan without JSON text, each write's `Uint8Array`
+/// copied once, so that both execute the same bytes. A plan object's writes
+/// may also be arrays of numbers, as `JSON.parse` of plan JSON gives them. A
+/// status plan has no `source_commit`, which a plan to execute names, so an
+/// object without one gets the module's. Anything else is
+/// `execute.invalid_plan`.
+fn read_plan(plan: &JsValue) -> Result<Plan, JsValue> {
     if let Some(text) = plan.as_string() {
-        return Ok(text);
+        return serde_json::from_str(&text)
+            .map_err(|_| wire_code(ErrorCode::ExecuteInvalidPlan, "plan JSON is malformed"));
     }
     let invalid = || {
         wire_code(
@@ -374,43 +500,28 @@ fn plan_text(plan: &JsValue) -> Result<String, JsValue> {
     if !plan.is_object() || array_length(plan, ErrorCode::ExecuteInvalidPlan, "").is_ok() {
         return Err(invalid());
     }
-    let mut text = String::new();
-    let names = push_object(&mut text, plan, |text, name, value| {
-        if name != "actions" {
-            return Ok(false);
-        }
-        let count = array_length(value, ErrorCode::ExecuteInvalidPlan, "").map_err(|_| ())?;
-        text.push('[');
-        for index in 0..count {
-            let action = element(value, index);
-            if !action.is_object() {
-                return Err(());
+    let mut fields = serde_json::Map::new();
+    let mut actions = Vec::new();
+    for (name, value) in entries(plan).map_err(|_| invalid())? {
+        if name == "actions" {
+            let count =
+                array_length(&value, ErrorCode::ExecuteInvalidPlan, "").map_err(|_| invalid())?;
+            actions.reserve(count as usize);
+            for index in 0..count {
+                actions.push(read_action(&element(&value, index)).map_err(|_| invalid())?);
             }
-            if index > 0 {
-                text.push(',');
-            }
-            push_object(text, &action, |text, _, item| {
-                let Some(length) = uint8_array_length(item) else {
-                    return Ok(false);
-                };
-                super::push_bytes_json(text, &uint8_array_bytes(item, length).ok_or(())?);
-                Ok(true)
-            })?;
+            fields.insert(name, serde_json::Value::Array(Vec::new()));
+        } else if let Some(value) = json_value(&value).map_err(|_| invalid())? {
+            fields.insert(name, value);
         }
-        text.push(']');
-        Ok(true)
-    })
-    .map_err(|_| invalid())?;
-    if !names.iter().any(|name| name == "source_commit") {
-        text.pop();
-        if !names.is_empty() {
-            text.push(',');
-        }
-        text.push_str("\"source_commit\":");
-        text.push_str(&super::json(&mb_printer_core::protocol::SOURCE_COMMIT));
-        text.push('}');
     }
-    Ok(text)
+    fields
+        .entry("source_commit")
+        .or_insert_with(|| mb_printer_core::protocol::SOURCE_COMMIT.into());
+    let mut read: Plan =
+        serde_json::from_value(serde_json::Value::Object(fields)).map_err(|_| invalid())?;
+    read.actions = actions;
+    Ok(read)
 }
 
 /// The `count` pages of a `plan` call, each checked and copied out of
@@ -691,8 +802,10 @@ pub fn parse_status(
 }
 
 /// Executes a plan through a structural browser transport: plan JSON, or a
-/// plan object as `plan` and `statusPlan` return it, which executes the same
-/// bytes (a status plan, which has no `source_commit`, gets the module's). All execution policy remains in `mb-printer-executor`; JavaScript
+/// plan object as `plan` and `statusPlan` return it, which the module reads
+/// without JSON text and which executes the same bytes (a status plan, which
+/// has no `source_commit`, gets the module's). All execution policy remains
+/// in `mb-printer-executor`; JavaScript
 /// only supplies the platform I/O operations. Rejects with a `PrinterError`
 /// (`execute.invalid_plan`, `execute.invalid_timing`,
 /// `execute.invalid_transport`) when the request is refused; a failure while
@@ -706,8 +819,7 @@ pub async fn execute_plan(
     #[wasm_bindgen(unchecked_optional_param_type = "(progress: ExecutionProgress) => void")]
     on_progress: Option<js_sys::Function>,
 ) -> Result<JsValue, JsValue> {
-    let plan: Plan = serde_json::from_str(&plan_text(&plan)?)
-        .map_err(|_| wire_code(ErrorCode::ExecuteInvalidPlan, "plan JSON is malformed"))?;
+    let plan = read_plan(&plan)?;
     let timing = parse_timing(&timing)?;
     let cancellation = signal
         .clone()

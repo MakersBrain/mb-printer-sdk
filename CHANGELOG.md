@@ -45,6 +45,22 @@ The first entry comes after the 0.2.0 release, which is tagged on
   errors; `PrinterError::text` keeps the text of before. `plan_bytes` and
   `status_plan_bytes` return the new `PlanBytes`.
 
+- `executePlan` reads a plan object without JSON (story E2-45b). Given the
+  object of `plan` or `statusPlan`, it read it by writing it out as plan
+  JSON, each `Uint8Array` as an array of numbers, and parsing that text; it
+  now reads each action straight into its plan with `Reflect`, checks it by
+  the same serde rules, and copies each write's `Uint8Array` once into
+  WebAssembly. On one Brother batch of 255 labels the call's first task, up
+  to the first transport write, falls from 273 ms to 35 ms at 4x CPU
+  throttling. The bytes executed, the result and the refusals
+  (`execute.invalid_plan`) are as before; plan JSON is still taken, and a
+  write of a plan object may still be an array of numbers. The module grows
+  by 3.6 KB brotli (127,368 to 131,010 bytes). `fixtures/printer-errors.json`
+  gains five refused plan objects and one accepted, and the Node and
+  Chromium tests execute every plan of `fixtures/protocol/page-plans.json`
+  and the reference plan of each model in both forms. No export or type
+  changes.
+
 The rest of this section makes the 0.2.0 release (story E2-24 tags it).
 
 - The SDK holds printers only (story E2-22). The Studio code moved to

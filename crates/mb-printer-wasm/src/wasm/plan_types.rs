@@ -18,7 +18,8 @@ export type ResponseValidation =
 
 /**
  * One action of a plan of `plan` or `statusPlan`, as the plan JSON names it, with each write's bytes as a
- * `Uint8Array`. `executePlan` takes the plan JSON, where they are arrays of numbers. The `collect-response` action of
+ * `Uint8Array`. `executePlan` takes the plan object as it is, without JSON (story E2-45b), or the plan JSON, where
+ * they are arrays of numbers. The `collect-response` action of
  * the Brother report and Wi-Fi plans is not listed: neither function returns it.
  */
 export type ProtocolPlanAction =

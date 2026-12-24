@@ -29,7 +29,7 @@ when a row names a method that the method table below does not list.
 | Client | WASM crate, npm package | Runs |
 | --- | --- | --- |
 | `Engine` | `mb-studio-wasm`, `@makersbrain/studio-sdk`, in mb-studio-sdk | inline on the page and in a worker |
-| `PrinterClient` | `mb-printer-wasm`, `@makersbrain/printer-sdk` | on the page, where `execute` reaches the transports (Web Bluetooth, WebUSB, Web Serial, the local agent) |
+| `PrinterClient` | `mb-printer-wasm`, `@makersbrain/printer-sdk` | `plan` and `prepare` on the page or in the engine worker; `execute` and the other methods on the page, where `execute` reaches the transports (Web Bluetooth, WebUSB, Web Serial, the local agent) |
 
 The printer module reads no document: the Studio module renders each page,
 and the printer module fits, plans and executes it.
@@ -52,7 +52,7 @@ E2-09 (below); `prepare` is new.
 | `PrinterClient.plan` | `plan(model, pages, options_json) -> Result<JsValue, JsValue>` (exists for mono pages; resolves to a `ProtocolPlan`, throws a `PrinterError`) | `raster::prepare` for grey and colour pages, then `language::PageLanguage::plan` of the model's page language (`protocol::plan_with`, within `limits::PlanLimits`). `options_json` carries the operator's extra feed of a continuous job (`extraFeedBeforeUm`, `extraFeedAfterUm`, as `page::ContinuousJobOptions` requires today), which the model's `continuousMedia` bounds (`minimum_extra_feed_mm`, `maximum_extra_feed_mm`) |
 | `PrinterClient.statusPlan` | `status_plan(model) -> Result<JsValue, JsValue>` (exists; resolves to a `StatusPlan`, throws a `PrinterError`) | `PageLanguage::status_plan` (`protocol::status_plan`) |
 | `PrinterClient.parseStatus` | `parse_status(model, frames) -> Result<String, JsValue>` (exists; status JSON, throws a `PrinterError`) | `PageLanguage::parse_status` (`protocol::brother_parse_status`, `protocol::phomemo_parse_status`), then `media::match_media` to name the media |
-| `PrinterClient.execute` | `execute_plan(plan, transport, timing, signal, on_progress)` (exists, `executePlan`; takes plan JSON or a `ProtocolPlan`, rejects with a `PrinterError`) | `mb_printer_executor::execute_with_options` |
+| `PrinterClient.execute` | `execute_plan(plan, transport, timing, signal, on_progress)` (exists, `executePlan`; takes plan JSON or a `ProtocolPlan`, which it reads without JSON (story E2-45b), rejects with a `PrinterError`) | `mb_printer_executor::execute_with_options` |
 
 A page in `pages` is an object with `kind`, `width`, `height`, `dpi` and a
 `Uint8Array` of pixels (or of PDF bytes), as `PrinterPage` in `engine.ts`
@@ -132,14 +132,27 @@ refused with `plan.too_large`, as before. `protocolPlan`, which only the
 equivalence tests call, still returns JSON text.
 
 `executePlan` takes either form: plan JSON, or the object itself, which the
-bindings write as its plan JSON (each `Uint8Array` as an array of numbers,
-straight into the text, so it takes about the memory of the JSON) before they
-read it, so `executePlan(plan(...), transport)` executes the same bytes as
-`executePlan` of its JSON. A `statusPlan` object has no `source_commit`,
-which a plan to execute names; the bindings give an object without one the
-module's (`mb_printer_core::protocol::SOURCE_COMMIT`), so it executes too. Any other value is refused with
-`execute.invalid_plan`. The `accepted` list of `fixtures/printer-errors.json`
-checks this in Node and Chromium.
+bindings read straight into the module's plan without JSON text (story
+E2-45b). Each action is read member by member with `Reflect` and checked by
+the same serde rules as an action of plan JSON (`mb_printer_core::protocol::Action`:
+its tag, its members and no other, their types), and the `Uint8Array` of each
+write's `bytes` is copied once into WebAssembly. A write's bytes may also be
+an array of numbers, as `JSON.parse` of plan JSON gives them. So
+`executePlan(plan(...), transport)` executes the same bytes as `executePlan`
+of its JSON, without writing out and parsing the JSON (6 MB for a batch of
+255 labels): the first task of `executePlan` on such a batch, from the call
+to the first transport write, went from 273 ms to 35 ms at 4x CPU
+throttling (the E2-42 harness, median of 7 runs). A `statusPlan` object has no
+`source_commit`, which a plan to execute names; the bindings give an object
+without one the module's (`mb_printer_core::protocol::SOURCE_COMMIT`), so it
+executes too. Any other value, or an object the bindings cannot read (a
+member whose getter or proxy trap throws, a write's bytes behind a proxy or
+in another typed array, an unknown member), is refused with
+`execute.invalid_plan`, as before. The `accepted` list of
+`fixtures/printer-errors.json` checks this in Node and Chromium, and
+`wasm-node-equivalence.cjs` executes every plan of
+`fixtures/protocol/page-plans.json` and the reference plan of each model in
+both forms and compares the writes.
 
 ## What crosses as bytes
 
