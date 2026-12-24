@@ -5,7 +5,40 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 
 ## Unreleased
 
-These changes make the 0.2.0 release (story E2-24 tags it).
+The first entry comes after the 0.2.0 release, which is tagged on
+`bd9ccd0`, and breaks the JavaScript exports and the Rust API of
+`mb-printer-wasm`, so the release that ships it is a new minor version
+(`VERSIONING.md`).
+
+- Typed errors and byte results from the printer module (story E2-37).
+  Every export of `mb-printer-wasm` and `@makersbrain/printer-sdk` that can
+  fail now throws, or for `executePlan` rejects with, the safe wire error of
+  section 8.2 of the Studio architecture review plan: a plain object of
+  `version` 1, a dotted lower-case `code`, the code's fixed English
+  `message`, and `details` of indices and a field pointer. Before, they
+  threw the Rust error's text as a string, which could quote the request,
+  and `executePlan` rejected with an `Error` with a `code`
+  (`invalid-plan-json`, `invalid-options` and `invalid-transport`, now
+  `execute.invalid_plan`, `execute.invalid_timing` and
+  `execute.invalid_transport`). What `executePlan` resolves to is
+  unchanged. The 29 codes and their messages are in the new
+  `fixtures/printer-errors.json`, with a request that triggers each, the
+  wire error and the text the export threw before; it runs natively
+  (`tests/printer_errors.rs`), in Node and in Chromium, and
+  `docs/printer-client-api.md` lists the codes.
+  `plan` and `statusPlan` return the plan as an object instead of JSON
+  text, each write's `bytes` a `Uint8Array` instead of an array of numbers;
+  the package types them as `ProtocolPlan`, `StatusPlan` and
+  `ProtocolPlanAction`, and the error as `PrinterError`. Written with each
+  `Uint8Array` as an array of numbers, the plan is the JSON they returned
+  before, byte for byte, which `executePlan` still takes; every record of
+  `fixtures/protocol/page-plans.json` is unchanged. `protocolPlan` still
+  returns JSON text. In Rust, the functions of `mb-printer-wasm` return
+  `PrinterError` (with `ErrorCode` and `ErrorDetails`) instead of `String`
+  errors; `PrinterError::text` keeps the text of before. `plan_bytes` and
+  `status_plan_bytes` return the new `PlanBytes`.
+
+The rest of this section makes the 0.2.0 release (story E2-24 tags it).
 
 - The SDK holds printers only (story E2-22). The Studio code moved to
   [mb-studio-sdk](https://github.com/MakersBrain/mb-studio-sdk), extracted

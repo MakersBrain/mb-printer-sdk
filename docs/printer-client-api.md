@@ -58,8 +58,7 @@ A page in `pages` is an object with `kind`, `width`, `height`, `dpi` and a
 `Uint8Array` of pixels (or of PDF bytes), as `PrinterPage` in `engine.ts`
 describes; the bindings read each `Uint8Array` without going through JSON.
 `plan` returns the plan with each write's bytes as a `Uint8Array`, which the
-editor's `ProtocolPlan` already holds; today `plan` writes them as JSON arrays
-of numbers.
+editor's `ProtocolPlan` already holds (story E2-37, below).
 
 The first form of `plan` and `parseStatus` let the editor print in two steps,
 the page rendered by the Studio module's `renderMonoPage` and then planned
@@ -73,9 +72,9 @@ here (story E2-09):
   continuous length check read each page's media, which rows at a dpi cannot
   give back exactly. `optionsJson` is the options JSON of the print exports
   that rendered and planned in one call until story E2-22, plus `batch`,
-  read as `page::JobOptions::from_json` reads it. It returns their plan
-  JSON, the writes as JSON arrays of numbers, until story E2-37 turns them
-  into `Uint8Array`s. It refuses `pages` that is not an array, and a page
+  read as `page::JobOptions::from_json` reads it. It returns their plan, the
+  writes as `Uint8Array`s since story E2-37 (below). It refuses `pages` that
+  is not an array, and a page
   that is not `mono`, whose `pixels` is not a `Uint8Array` packed to its
   width and height, or whose media size is not a positive whole number of
   micrometres. More than 1,000 pages get the job's count error, as the batch
@@ -83,7 +82,7 @@ here (story E2-09):
   packed pixels of all the pages of one `plan` call together are at most
   50 MB (`PlanLimits::max_total_pixels`, 400 million dots), so that the
   bindings never copy more out of JavaScript. A batch of 255 long labels,
-  62 x 200 mm at 300 dpi, reaches it. It wraps `mb_printer_wasm::plan_json`,
+  62 x 200 mm at 300 dpi, reaches it. It wraps `mb_printer_wasm::plan_bytes`,
   which calls `page::plan_pages`.
 - `parseStatus(model, frames)` takes the frames as `Uint8Array`s and returns
   JSON: the model's `protocol`, the status (`protocol::brother_parse_status`
@@ -102,7 +101,35 @@ before story E2-22 deleted those two exports. The records of page to plan,
 `fixtures/protocol/page-plans.json`, keep that here
 (`crates/mb-printer-wasm/tests/thermal_plan_records.rs` natively,
 `wasm-node-equivalence.cjs` in Node and `browser-equivalence.html` in
-Chromium), and mb-studio-sdk keeps the document records.
+Chromium), and mb-studio-sdk keeps the document records. Since story E2-37
+the plan is checked as the plan JSON it writes, each write as a JSON array
+of numbers, and an error as the wire error that
+`fixtures/printer-errors.json` gives for the recorded text (below), so the
+records are unchanged.
+
+### Plans as bytes
+
+Since story E2-37, `plan` and `statusPlan` return the plan as an object, not
+as JSON text: the keys of the plan JSON in its order (`protocol`,
+`source_commit` and `actions` for `plan`; `actions` and `protocol` for
+`statusPlan`), each action as the plan JSON names it, and the `bytes` of each
+`command-write` and `raster-write` a `Uint8Array` instead of an array of
+numbers. The package types them as `ProtocolPlan` and `StatusPlan`, with
+`ProtocolPlanAction`. Written with each `Uint8Array` as an array of numbers,
+
+```js
+JSON.stringify(plan, (_key, value) => value instanceof Uint8Array ? Array.from(value) : value)
+```
+
+gives the plan JSON they returned before, byte for byte, which is also what
+`executePlan` takes. In Rust, `mb_printer_wasm::plan_bytes` and
+`status_plan_bytes` return a `PlanBytes`: the plan JSON with each write's
+`bytes` empty and the writes in the order of the actions, which the bindings
+turn into the object; `PlanBytes::to_json` puts the writes back, and
+`plan_json` and `status_plan_json` still give the text. The plan keeps the
+output cap of the JSON it had: a plan whose JSON would be over 128 MiB is
+refused with `plan.too_large`, as before. `protocolPlan`, which only the
+equivalence tests call, still returns JSON text.
 
 ## What crosses as bytes
 
@@ -114,22 +141,83 @@ small requests and results cross as JSON text.
 | Bytes | Direction | Today |
 | --- | --- | --- |
 | a rendered page (`PrinterPage`) | page to printer module | the packed mono page of `plan` is already `Uint8Array` |
-| status frames (`parseStatus`) | page to printer module | already `Uint8Array`s |
-| plan writes (`plan`) | printer module to page | JSON arrays of numbers |
+| status frames (`parseStatus`) | page to printer module | `Uint8Array`s since story E2-09 |
+| plan writes (`plan`, `statusPlan`) | printer module to page | `Uint8Array`s since story E2-37 |
 
 `execute` stays on the page with its transport; it takes an `AbortSignal` and
 a progress callback, as `executePlan` does today.
 
 ## Errors
 
-Every export returns `Result<_, JsValue>` whose error is to be the wire error
-of section 8.2 of the architecture review plan, built by the bindings as a
-plain object with `version` 1, a dotted lower-case `code`, a fixed `message`
-and `details` (`item`, `page`, `action`, `field`). `EngineError` and
-`isEngineError` in `engine.ts` are its TypeScript type and guard. Today `executePlan` resolves to a result with an `errorCode`, or
-rejects with an `Error` that has a `code`; the other exports throw the Rust
-error's text as a string. Story E2-37 replaces those with codes and gives
-`plan` its byte results.
+Since story E2-37 every export that can fail rejects (or, synchronously,
+throws) with the wire error of section 8.2 of the architecture review plan,
+built by the bindings as a plain object: `version` 1, a dotted lower-case
+`code`, the code's fixed English `message`, and `details` when they help,
+which hold only indices (`item`, a status frame; `page`, a page of `plan`)
+and a JSON pointer within the page (`field`, such as `/media/widthUm`):
+
+```json
+{ "version": 1, "code": "page.invalid", "message": "A page is not a packed one-bit page of its size, resolution and media.", "details": { "page": 0, "field": "/pixels" } }
+```
+
+No error holds a value from the request: not the model name, an options
+field, an IPP field or a printer frame. `EngineError` and `isEngineError` in
+`engine.ts` are its TypeScript type and guard; the package types it as
+`PrinterError`. Before story E2-37 the exports threw the Rust error's text as
+a string, which could quote the request (`unknown model: <id>`, the options
+parser's text), and `executePlan` rejected with an `Error` with a `code`
+(`invalid-plan-json`, `invalid-options`, `invalid-transport`). What
+`executePlan` resolves to is unchanged: a result with a `status`, and for a
+failed or cancelled run an `errorCode` and `error`.
+
+`fixtures/printer-errors.json` holds every code with its message, and cases
+that each give an export a request that fails with one of them, with the
+wire error and the text the export threw before. In Rust the error is
+`mb_printer_wasm::PrinterError`: its `code()`, `message()`, `details()`, its
+`wire_json()`, and `text()`, the text of before, which the plan and status
+records hold and which never crosses into JavaScript. The codes:
+
+| Code | When |
+| --- | --- |
+| `request.too_large` | a JSON argument, or the status frames together, over the 16 MiB encoded input limit |
+| `request.invalid_json` | a JSON argument that does not parse, or not as the export reads it (an unknown options field) |
+| `request.invalid_argument` | pages or frames that are not an array, a frame that is not a `Uint8Array` (`details.item`), IPP limits below the header |
+| `printer.unknown_model` | a model id the catalogue does not hold |
+| `printer.status_unsupported` | the status plan or status of a printer without one (TSPL) |
+| `page.invalid` | a page of `plan` that is not a packed mono page of its size, dpi and media (`details.page`, `details.field`), or a raster of `protocolPlan` that does not match its size |
+| `plan.page_too_large` | a page too large for the printer's head or the page pixels |
+| `plan.pages_too_large` | the pages of one `plan` call over 400 million dots together |
+| `plan.media_dependent_head` | a printer whose head width depends on the media loaded |
+| `plan.single_page_count` | a job that is not a batch, of no page or more than one |
+| `plan.batch_page_count` | a batch of no page or more than 1,000 |
+| `plan.batch_unsupported` | a batch for a printer without native batches |
+| `plan.batch_mixed` | a batch of pages that differ in roll width, dpi or media mode |
+| `plan.batch_label_count` | a batch of more than 255 labels, copies included |
+| `plan.continuous_unsupported` | a continuous page for a printer without qualified continuous media |
+| `plan.continuous_length` | a continuous page shorter or longer than the printer feeds |
+| `plan.continuous_options` | continuous options for a page that is not on a continuous roll |
+| `plan.extra_feed_range` | an extra feed outside the printer's range |
+| `plan.copy_count_range` | more than 255 copies to cut after the job |
+| `plan.out_of_range` | a protocol value, such as the density, or a media size outside the protocol's range |
+| `plan.unsupported` | an operation the protocol does not support (LZO), or a cut mode or chained copies the printer cannot do |
+| `plan.too_large` | a plan over the processing limits (copies, actions, bytes) or the output cap |
+| `status.too_large` | more status frames or bytes than a reply holds |
+| `status.invalid_reply` | a Brother reply that is not 32 bytes of the status header |
+| `ipp.invalid` | an IPP message that cannot be decoded or encoded |
+| `ipp.too_large` | an IPP message over its limits |
+| `execute.invalid_plan` | plan JSON that `executePlan` cannot read |
+| `execute.invalid_timing` | a timing override that is not valid |
+| `execute.invalid_transport` | a transport with invalid payload limits |
+
+`crates/mb-printer-wasm/tests/printer_errors.rs` checks the codes and
+messages against `ErrorCode`, runs the cases that reach a Rust function
+natively, and checks that every code has a case, that no text stands for two
+codes, that every error text of the page-plan and status records is a case's
+text, and that no error holds the marker string the requests put where
+request data could reach a message. `wasm-node-equivalence.cjs` runs every
+case in Node and `browser-equivalence.html` in Chromium, and both read the
+recorded error texts of `page-plans.json` and `status-frames.json` as the
+wire error the fixture gives for each.
 
 ## Open for E2 and E4
 
@@ -142,8 +230,6 @@ error's text as a string. Story E2-37 replaces those with codes and gives
 - **Printing on the page.** `prepare` and `plan` run on the page with the
   printer module. Measure a 1,000-record batch; if it stalls the page, run the
   printer module in the worker too and keep only `execute` on the page.
-- **Error fixtures.** As section 8.2 of the architecture review plan asks,
-  contract fixtures cover every error code the exports return.
 
 ## Today's functions
 
