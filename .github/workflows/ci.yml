@@ -126,8 +126,8 @@ jobs:
         run: |
           cargo clippy -p mb-studio-render --target wasm32-unknown-unknown --locked -- -D warnings
           cargo clippy -p mb-studio-render --target wasm32-unknown-unknown --no-default-features --locked -- -D warnings
-          cargo clippy -p mb-studio-render --target wasm32-unknown-unknown --features v5 --locked -- -D warnings
-          cargo clippy -p mb-studio-render --target wasm32-unknown-unknown --features import-pdf --locked -- -D warnings
+          cargo clippy -p mb-studio-render --target wasm32-unknown-unknown --no-default-features --features v5 --locked -- -D warnings
+          cargo clippy -p mb-studio-render --target wasm32-unknown-unknown --no-default-features --features import-pdf --locked -- -D warnings
       - name: Build publishable crate archives in registry order
         run: |
           cargo package -p mb-printer-core --locked
