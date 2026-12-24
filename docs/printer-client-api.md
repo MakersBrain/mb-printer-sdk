@@ -132,9 +132,12 @@ refused with `plan.too_large`, as before. `protocolPlan`, which only the
 equivalence tests call, still returns JSON text.
 
 `executePlan` takes either form: plan JSON, or the object itself, which the
-bindings write as its plan JSON (each `Uint8Array` as an array of numbers)
-before they read it, so `executePlan(plan(...), transport)` executes the same
-bytes as `executePlan` of its JSON. Any other value is refused with
+bindings write as its plan JSON (each `Uint8Array` as an array of numbers,
+straight into the text, so it takes about the memory of the JSON) before they
+read it, so `executePlan(plan(...), transport)` executes the same bytes as
+`executePlan` of its JSON. A `statusPlan` object has no `source_commit`,
+which a plan to execute names; the bindings give an object without one the
+module's (`mb_printer_core::protocol::SOURCE_COMMIT`), so it executes too. Any other value is refused with
 `execute.invalid_plan`. The `accepted` list of `fixtures/printer-errors.json`
 checks this in Node and Chromium.
 
@@ -182,7 +185,12 @@ The faults the module detects are the request faults of the table below: an
 argument of another type than the export's (every string, number and
 `Uint8Array` argument is taken as a `JsValue` and checked, because
 wasm-bindgen does not check them in a release build), a value out of range,
-JSON that does not parse, and what the printer cannot do. For `executePlan`
+JSON that does not parse, and what the printer cannot do. A byte argument (IPP
+data, a page's `pixels`, a status frame) must be a `Uint8Array` of the
+module's own realm: a Node `Buffer` is one, but a `Uint8Array` from another
+realm, such as an iframe, fails the `instanceof` check. A number or string
+argument is not coerced from another type: `"62"` for a number, or `62` for a
+model, is refused with `request.invalid_argument`. For `executePlan`
 they are a plan that is neither plan JSON nor a plan object, a timing
 override that is not valid, and a transport that is not an object, whose
 `payloadLimit` or `commandPayloadLimit` getter throws, or whose limits are

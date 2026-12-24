@@ -37,7 +37,8 @@ The first entry comes after the 0.2.0 release, which is tagged on
   `ProtocolPlanAction`, and the error as `PrinterError`. Written with each
   `Uint8Array` as an array of numbers, the plan is the JSON they returned
   before, byte for byte, which `executePlan` still takes, as it now takes
-  the plan object itself and executes the same bytes; every record of
+  the plan or status plan object itself and executes the same bytes (a
+  status plan, which has no `source_commit`, gets the module's); every record of
   `fixtures/protocol/page-plans.json` is unchanged. `protocolPlan` still
   returns JSON text. In Rust, the functions of `mb-printer-wasm` return
   `PrinterError` (with `ErrorCode` and `ErrorDetails`) instead of `String`

@@ -60,8 +60,8 @@ const planJson = JSON.stringify(protocolPlan, (_key, value) =>
 `statusPlan`: the model's `protocol`, the status, and for a Brother printer
 the matched media preset.
 
-`executePlan` takes the plan JSON or the plan object itself, which executes
-the same bytes.
+`executePlan` takes the plan JSON or the plan object itself, a `statusPlan`
+object included, which executes the same bytes.
 
 Every fault the module detects, an argument of the wrong type included,
 makes the function throw (and `executePlan` reject with) a `PrinterError`,
