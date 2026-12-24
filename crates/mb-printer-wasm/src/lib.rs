@@ -2,15 +2,27 @@
 //! WebAssembly-friendly JSON and JavaScript adapters over the portable printer
 //! core, the v5 document code of mb-studio-render and the shared asynchronous
 //! executor.
+//!
+//! The default feature `studio` holds the Studio exports, the three exports
+//! that render and plan in one call and the dependency on mb-studio-render
+//! (story E2-12). Built without it, the crate is the printers-only module:
+//! the printer exports and the two status parsers that `parse_status_json`
+//! replaces. Story E2-22 deletes the feature with the code behind it.
 #![forbid(unsafe_code)]
-use mb_printer_core::{capabilities, ipp, media, page, protocol, raster::PackedMonoRaster};
+#[cfg(feature = "studio")]
+use mb_printer_core::raster::PackedMonoRaster;
+use mb_printer_core::{capabilities, ipp, media, page, protocol};
+#[cfg(feature = "studio")]
 use mb_studio_render::v5::{Document, export, materialize, pdf_import, render, template};
+#[cfg(feature = "studio")]
 use std::collections::BTreeMap;
+#[cfg(feature = "studio")]
 use std::num::NonZeroU16;
 
 #[cfg(target_arch = "wasm32")]
 mod transport;
 
+#[cfg(feature = "studio")]
 #[derive(Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SheetApiError {
@@ -19,6 +31,7 @@ pub struct SheetApiError {
     pub details: serde_json::Value,
 }
 
+#[cfg(feature = "studio")]
 impl SheetApiError {
     fn request(code: &'static str, message: impl Into<String>) -> Self {
         Self {
@@ -69,6 +82,7 @@ impl SheetApiError {
     }
 }
 
+#[cfg(feature = "studio")]
 #[derive(Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MaterializeApiError {
@@ -78,6 +92,7 @@ pub struct MaterializeApiError {
     pub details: serde_json::Value,
 }
 
+#[cfg(feature = "studio")]
 impl MaterializeApiError {
     fn request(code: &'static str, message: impl Into<String>) -> Self {
         Self {
@@ -111,6 +126,7 @@ impl MaterializeApiError {
     }
 }
 
+#[cfg(feature = "studio")]
 #[derive(Debug, serde::Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 struct MaterializeOptionsWire {
@@ -118,6 +134,7 @@ struct MaterializeOptionsWire {
     current_date: String,
 }
 
+#[cfg(feature = "studio")]
 impl Default for MaterializeOptionsWire {
     fn default() -> Self {
         Self {
@@ -127,6 +144,7 @@ impl Default for MaterializeOptionsWire {
     }
 }
 
+#[cfg(feature = "studio")]
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct ZoneBatchInputWire {
@@ -134,6 +152,7 @@ struct ZoneBatchInputWire {
     zone_ids: Vec<String>,
 }
 
+#[cfg(feature = "studio")]
 #[derive(Debug, serde::Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 struct ZoneBatchOptionsWire {
@@ -142,6 +161,7 @@ struct ZoneBatchOptionsWire {
     current_date: String,
 }
 
+#[cfg(feature = "studio")]
 impl Default for ZoneBatchOptionsWire {
     fn default() -> Self {
         Self {
@@ -152,6 +172,7 @@ impl Default for ZoneBatchOptionsWire {
     }
 }
 
+#[cfg(feature = "studio")]
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct SheetOptionsWire {
@@ -159,6 +180,7 @@ struct SheetOptionsWire {
     dpi: u16,
 }
 
+#[cfg(feature = "studio")]
 impl TryFrom<SheetOptionsWire> for mb_studio_render::v5::sheet::SheetOptions {
     type Error = SheetApiError;
 
@@ -173,6 +195,7 @@ impl TryFrom<SheetOptionsWire> for mb_studio_render::v5::sheet::SheetOptions {
     }
 }
 
+#[cfg(feature = "studio")]
 fn enforce_wire(
     inputs: &[&str],
     limits: mb_printer_core::limits::WireLimits,
@@ -190,12 +213,14 @@ fn enforce_wire(
     }
 }
 
+#[cfg(feature = "studio")]
 fn document_render_options(document: &Document) -> render::RenderOptions {
     render::options_for_document(document)
 }
 
 /// The document-side limits of the exports: parsing, validating, rendering
 /// and exporting a document.
+#[cfg(feature = "studio")]
 fn processing_limits() -> mb_studio_render::v5::limits::ProcessingLimits {
     mb_studio_render::v5::limits::ProcessingLimits::default()
 }
@@ -234,6 +259,7 @@ fn bounded_json<T: serde::Serialize>(value: &T, max_output_bytes: usize) -> Resu
     }
 }
 
+#[cfg(feature = "studio")]
 fn parse_document(
     input: &str,
     limits: &mb_studio_render::v5::limits::ProcessingLimits,
@@ -250,6 +276,7 @@ fn parse_document(
     Ok(document)
 }
 
+#[cfg(feature = "studio")]
 pub fn validate_document_json(input: &str) -> String {
     if let Err(error) = enforce_json_wire(&[input]) {
         return serialize_validation_errors(&[error]);
@@ -266,6 +293,7 @@ pub fn validate_document_json(input: &str) -> String {
     }
 }
 
+#[cfg(feature = "studio")]
 fn serialize_validation_errors(errors: &[String]) -> String {
     serde_json::to_string(errors)
         .unwrap_or_else(|_| "[\"validation error serialization failed\"]".into())
@@ -300,12 +328,14 @@ pub fn build_info_json() -> String {
     serde_json::to_string(&BUILD_INFO)
         .unwrap_or_else(|_| "{\"name\":\"mb-printer-wasm\",\"version\":\"unknown\"}".into())
 }
+#[cfg(feature = "studio")]
 pub fn evaluate_template_json(input: &str, fields_json: &str) -> Result<String, String> {
     enforce_json_wire(&[input, fields_json])?;
     let fields: BTreeMap<String, String> =
         serde_json::from_str(fields_json).map_err(|e| e.to_string())?;
     template::evaluate(input, &fields).map_err(|e| e.to_string())
 }
+#[cfg(feature = "studio")]
 pub fn evaluate_template_context_json(
     input: &str,
     fields_json: &str,
@@ -326,6 +356,7 @@ pub fn evaluate_template_context_json(
     .map_err(|e| e.to_string())
 }
 
+#[cfg(feature = "studio")]
 pub fn materialize_record_json(
     document_json: &str,
     record_json: &str,
@@ -351,6 +382,7 @@ pub fn materialize_record_json(
         .map_err(|error| MaterializeApiError::request("request.encode_failed", error.to_string()))
 }
 
+#[cfg(feature = "studio")]
 pub fn plan_zone_batch_json(
     document_json: &str,
     input_json: &str,
@@ -372,6 +404,7 @@ pub fn plan_zone_batch_json(
         .map_err(|error| MaterializeApiError::request("request.encode_failed", error.to_string()))
 }
 
+#[cfg(feature = "studio")]
 pub fn materialize_zone_batch_json(
     document_json: &str,
     records_json: &str,
@@ -405,6 +438,7 @@ pub fn materialize_zone_batch_json(
         .map_err(|error| MaterializeApiError::request("request.encode_failed", error.to_string()))
 }
 
+#[cfg(feature = "studio")]
 fn enforce_materialize_wire(inputs: &[&str]) -> Result<(), MaterializeApiError> {
     let limit = mb_printer_core::limits::WireLimits::default().max_input_bytes;
     let total = inputs
@@ -419,6 +453,7 @@ fn enforce_materialize_wire(inputs: &[&str]) -> Result<(), MaterializeApiError> 
         Ok(())
     }
 }
+#[cfg(feature = "studio")]
 pub fn extract_laposte_json(
     code: &str,
     page: u32,
@@ -491,6 +526,7 @@ pub fn protocol_plan_json(
         protocol::plan_with(&printer, &raster, &options, &limits).map_err(|e| e.to_string())?;
     bounded_json(&plan, PLAN_OUTPUT_BYTES)
 }
+#[cfg(feature = "studio")]
 pub fn render_packed(input: &str) -> Result<Vec<u8>, String> {
     let limits = processing_limits();
     let doc = parse_document(input, &limits)?;
@@ -504,6 +540,7 @@ pub fn render_packed(input: &str) -> Result<Vec<u8>, String> {
         Ok(output)
     }
 }
+#[cfg(feature = "studio")]
 pub fn render_png(input: &str) -> Result<Vec<u8>, String> {
     let limits = processing_limits();
     let doc = parse_document(input, &limits)?;
@@ -511,12 +548,14 @@ pub fn render_png(input: &str) -> Result<Vec<u8>, String> {
         .map_err(|e| e.to_string())?;
     export::png_with_limits(&raster, doc.media.dpi, &limits).map_err(|e| e.to_string())
 }
+#[cfg(feature = "studio")]
 pub fn measure_document_json(input: &str) -> Result<String, String> {
     let limits = processing_limits();
     let doc = parse_document(input, &limits)?;
     let measurement = render::measure_with_limits(&doc, &limits).map_err(|e| e.to_string())?;
     bounded_json(&measurement, limits.max_output_bytes)
 }
+#[cfg(feature = "studio")]
 pub fn render_pdf(input: &str) -> Result<Vec<u8>, String> {
     let limits = processing_limits();
     let doc = parse_document(input, &limits)?;
@@ -525,6 +564,7 @@ pub fn render_pdf(input: &str) -> Result<Vec<u8>, String> {
     export::pdf_physical_with_limits(&raster, doc.media.width, doc.media.height, &limits)
         .map_err(|e| e.to_string())
 }
+#[cfg(feature = "studio")]
 pub fn render_batch_pdf(input: &str) -> Result<Vec<u8>, String> {
     enforce_json_wire(&[input])?;
     let limits = processing_limits();
@@ -570,6 +610,7 @@ pub fn render_batch_pdf(input: &str) -> Result<Vec<u8>, String> {
     export::pdf_pages_physical_with_limits(&pages, &limits).map_err(|e| e.to_string())
 }
 
+#[cfg(feature = "studio")]
 pub fn plan_sheet_json(
     plan_input_json: &str,
     layout_json: &str,
@@ -601,6 +642,7 @@ pub fn plan_sheet_json(
         .map_err(|error| SheetApiError::request("internal.serialization", error.to_string()))
 }
 
+#[cfg(feature = "studio")]
 pub fn build_sheet_pdf_json(
     documents_json: &str,
     layout_json: &str,
@@ -633,6 +675,7 @@ pub fn build_sheet_pdf_json(
     )
     .map_err(SheetApiError::sheet)
 }
+#[cfg(feature = "studio")]
 pub fn normalize_pdf_json(
     bytes: Vec<u8>,
     dpi: u16,
@@ -659,6 +702,7 @@ pub fn normalize_pdf_json(
         .collect();
     bounded_json(&values, limits.max_output_bytes)
 }
+#[cfg(feature = "studio")]
 pub fn extract_laposte_pdf_json(code: &str, bytes: Vec<u8>, dpi: u16) -> Result<String, String> {
     if bytes.len() > mb_printer_core::limits::WireLimits::default().max_input_bytes {
         return Err("PDF input exceeds encoded input limit".into());
@@ -746,9 +790,11 @@ pub fn encode_ipp_json(input: &str, maximum_message_bytes: usize) -> Result<Vec<
         })
         .map_err(|error| error.to_string())
 }
+#[cfg(feature = "studio")]
 pub fn render_protocol_plan(input: &str, model: &str) -> Result<String, String> {
     render_protocol_plan_with_options(input, model, "{}")
 }
+#[cfg(feature = "studio")]
 pub fn render_protocol_plan_with_options(
     input: &str,
     model: &str,
@@ -763,6 +809,7 @@ pub fn render_protocol_plan_with_options(
     plan_pages_json(&printer, &[page], &job)
 }
 
+#[cfg(feature = "studio")]
 pub fn render_protocol_batch_plan_with_options(
     input: &str,
     model: &str,
@@ -801,6 +848,7 @@ pub fn render_protocol_batch_plan_with_options(
 ///
 /// The text of the first fault: the encoded input limit, the JSON, the
 /// document's validation or the render.
+#[cfg(feature = "studio")]
 pub fn render_mono_page(input: &str) -> Result<page::Page, String> {
     let limits = processing_limits();
     let document = parse_document(input, &limits)?;
@@ -888,6 +936,7 @@ pub fn parse_status_json(model: &str, frames: &[Vec<u8>]) -> Result<String, Stri
 
 /// The page the print exports plan from: the document rendered and dithered
 /// with its own setting, packed, with its dpi and its media.
+#[cfg(feature = "studio")]
 fn render_page(
     document: &Document,
     limits: &mb_studio_render::v5::limits::ProcessingLimits,
@@ -928,17 +977,33 @@ fn render_page(
 ///
 /// The text of the first fault: the document's validation or the render,
 /// then the head fitting, with the texts of the print exports.
+#[cfg(feature = "studio")]
 pub fn render_head_raster(
     document: &Document,
     printer: &capabilities::PrinterDefinition,
 ) -> Result<protocol::Raster, String> {
-    let page = render_page(document, &processing_limits())?;
+    head_raster(&render_page(document, &processing_limits())?, printer)
+}
+
+/// Fits a page to `printer`'s head as its plan does: `page::fit_to_head`
+/// with the page's media and the printer-side limits, the Brother media
+/// fit, the rotation and the head placement. The printer side's records of
+/// page to plan (`fixtures/protocol/page-plans.json`) keep its result.
+///
+/// # Errors
+///
+/// The head fitting's, with the texts of the print exports.
+pub fn head_raster(
+    page: &page::Page,
+    printer: &capabilities::PrinterDefinition,
+) -> Result<protocol::Raster, String> {
     page::fit_to_head(&page.raster.unpack(), printer, &page.media, &plan_limits())
         .map_err(print_path_error)
 }
 
 /// The options JSON of a print export, planned as one page or as a batch
 /// whatever its `batch` says.
+#[cfg(feature = "studio")]
 fn job_options(options_json: &str, batch: bool) -> Result<page::JobOptions, String> {
     let mut job = page::JobOptions::from_json(options_json).map_err(|e| e.to_string())?;
     job.batch = batch;
@@ -979,18 +1044,20 @@ mod page_types;
 mod limit_tests {
     use super::*;
 
+    #[cfg(feature = "studio")]
     #[test]
     fn printer_output_cap_matches_the_document_one() {
         assert_eq!(PLAN_OUTPUT_BYTES, processing_limits().max_output_bytes);
     }
 
     /// The printer limits are the defaults with the plan's owned bytes capped
-    /// at a quarter of the document output cap, as the exports had them when
-    /// one `ProcessingLimits` held both sides.
+    /// at a quarter of the document output cap, which the printer output cap
+    /// equals, as the exports had them when one `ProcessingLimits` held both
+    /// sides.
     #[test]
     fn printer_limits_keep_the_values_the_exports_had() {
         let expected = mb_printer_core::limits::PlanLimits {
-            max_plan_bytes: processing_limits().max_output_bytes / 4,
+            max_plan_bytes: PLAN_OUTPUT_BYTES / 4,
             ..mb_printer_core::limits::PlanLimits::default()
         };
         assert_eq!(plan_limits(), expected);
@@ -998,7 +1065,7 @@ mod limit_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "studio"))]
 mod render_option_tests {
     use super::*;
 

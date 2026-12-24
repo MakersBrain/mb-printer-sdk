@@ -120,6 +120,17 @@ jobs:
       - run: RUSTDOCFLAGS="-D warnings" cargo doc --workspace --all-features --no-deps --locked
       - run: cargo check -p mb-printer-native --no-default-features --locked
       - run: cargo build -p mb-printer-wasm --target wasm32-unknown-unknown --release --locked
+      - name: Lint and test the printers-only build of mb-printer-wasm
+        # Without its default feature studio (story E2-12): the module that
+        # mb-studio ships from story E2-18 on.
+        run: |
+          cargo clippy -p mb-printer-wasm --no-default-features --all-targets --locked -- -D warnings
+          cargo test -p mb-printer-wasm --no-default-features --locked
+      - name: Lint the WebAssembly crates for wasm32, where their bindings build
+        run: |
+          cargo clippy -p mb-printer-wasm --target wasm32-unknown-unknown --locked -- -D warnings
+          cargo clippy -p mb-printer-wasm --target wasm32-unknown-unknown --no-default-features --locked -- -D warnings
+          cargo clippy -p mb-studio-wasm --target wasm32-unknown-unknown --locked -- -D warnings
       - name: Lint the Studio render crate for wasm32 with each feature set
         # No default features, model (the default), v5 and import-pdf: each
         # is a build a consumer can ask for.
@@ -137,8 +148,10 @@ jobs:
           # mb-printer-agent cannot be packaged without mb-printer-agent-proto;
           # both have publish = false and are never released. mb-printer-wasm has
           # publish = false until story E2-22 for the same reason: it depends on
-          # mb-studio-render for the v5 document code.
-          cargo package --workspace --exclude convert-v5 --exclude mb-printer-agent --exclude mb-printer-agent-proto --exclude mb-printer-wasm --locked --no-verify
+          # mb-studio-render for the v5 document code. So does mb-studio-wasm,
+          # the Studio module (story E2-12), which goes with mb-studio-render to
+          # mb-studio-sdk (story E2-13).
+          cargo package --workspace --exclude convert-v5 --exclude mb-printer-agent --exclude mb-printer-agent-proto --exclude mb-printer-wasm --exclude mb-studio-wasm --locked --no-verify
       - name: Test unpacked core crate archive
         run: cd target/package/mb-printer-core-$(cat VERSION) && cargo test --locked
       - name: Test unpacked Studio render crate archive
@@ -183,7 +196,7 @@ jobs:
           done
   npm-wasm-runtime:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - id: toolchain
@@ -218,7 +231,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: crates/mb-printer-wasm/package-lock.json
+          cache-dependency-path: |
+            crates/mb-printer-wasm/package-lock.json
+            crates/mb-studio-wasm/package-lock.json
+      - name: Check that the wasm-bindgen-cli the build installs is the locked wasm-bindgen
+        run: python3 scripts/check_wasm_bindgen_version.py
       - name: Locate hosted-runner Chrome
         id: chrome
         shell: bash
@@ -239,6 +256,37 @@ jobs:
           CHROMIUM_BIN: ${{ steps.chrome.outputs.chrome-path }}
       - run: npm audit --omit=dev && npm pack --dry-run
         working-directory: crates/mb-printer-wasm
+      # The Studio package (story E2-12). Its Node tests also plan every E2-02
+      # document record from its pages in the printer module built above.
+      - run: npm ci
+        working-directory: crates/mb-studio-wasm
+      - run: npm run build
+        working-directory: crates/mb-studio-wasm
+      - run: npm run test:schema && npm run test:wasm-node
+        working-directory: crates/mb-studio-wasm
+        env:
+          MB_PRINTER_SDK_NODE: ${{ github.workspace }}/crates/mb-printer-wasm/pkg/node/mb_printer_wasm.cjs
+      - run: npm run test:wasm-browser
+        working-directory: crates/mb-studio-wasm
+        env:
+          CHROMIUM_BIN: ${{ steps.chrome.outputs.chrome-path }}
+      - run: npm audit --omit=dev && npm pack --dry-run
+        working-directory: crates/mb-studio-wasm
+      # The printers-only module that mb-studio ships from story E2-18 on,
+      # built into the printer package's pkg/ and dist/ over the full one; the
+      # Studio package's pages plan in it too.
+      - run: npm run build:printers
+        working-directory: crates/mb-printer-wasm
+      - run: npm run test:wasm-node
+        working-directory: crates/mb-printer-wasm
+      - run: npm run test:wasm-browser
+        working-directory: crates/mb-printer-wasm
+        env:
+          CHROMIUM_BIN: ${{ steps.chrome.outputs.chrome-path }}
+      - run: npm run test:wasm-node
+        working-directory: crates/mb-studio-wasm
+        env:
+          MB_PRINTER_SDK_NODE: ${{ github.workspace }}/crates/mb-printer-wasm/pkg/node/mb_printer_wasm.cjs
       - name: Save the cargo and target cache
         if: github.ref == 'refs/heads/main' && steps.cargo.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

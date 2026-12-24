@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+[package]
+name = "mb-studio-wasm"
+description = "Browser bindings for the Makers' Brain Studio SDK: v5 documents, templates, rendering and exports"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+rust-version.workspace = true
+readme = "README.md"
+keywords = ["label", "rendering", "wasm", "webassembly"]
+categories = ["wasm", "graphics"]
+# Never published to crates.io: the npm package @makersbrain/studio-sdk is
+# built from it, and phase 2 moves it to mb-studio-sdk with mb-studio-render,
+# which is never published either (docs/studio-sdk-names.md).
+publish = false
+
+[lints]
+workspace = true
+[lib]
+crate-type = ["cdylib", "rlib"]
+# The v5 document code with the PDF import. No crate of mb-printer-sdk:
+# the Studio side never depends on the printer side (plan 3.2).
+[dependencies]
+mb-studio-render = { version = "=0.1.0", path = "../mb-studio-render", default-features = false, features = ["v5", "import-pdf"] }
+serde_json.workspace = true
+serde.workspace = true
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.127"
+js-sys = "0.3"

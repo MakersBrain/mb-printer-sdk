@@ -16,11 +16,14 @@ WebAssembly functions. Section 3.3 of the
 shows the API. Nothing implements it yet, and it may change until E2 ships it.
 It moves to `mb-studio-sdk` in phase 2, with the Studio crates.
 
-`crates/mb-printer-wasm/tests/engine_api.rs` reads the last table of this file
-and the `#[wasm_bindgen]` exports of `crates/mb-printer-wasm/src/wasm/bindings.rs`,
-and fails when a function is missing from the table, listed twice, or listed
-without being exported, or when a row names a method that the method tables
-below do not list.
+`crates/mb-printer-wasm/tests/engine_api.rs` reads the table of today's
+functions and the `#[wasm_bindgen]` exports of
+`crates/mb-printer-wasm/src/wasm/bindings.rs`, and fails when a function is
+missing from the table, listed twice, or listed without being exported, or
+when a row names a method that the method tables below do not list.
+`crates/mb-studio-wasm/tests/engine_api.rs` does the same for the Studio
+module, `mb-studio-wasm` (story E2-12), with the last table of this file,
+whose rows name `Engine` methods only.
 
 ## Two modules, three places
 
@@ -317,3 +320,37 @@ Functions that `bindings.rs` exported before E2 and no longer does:
   v3 fixtures: decision D6 replaces the v3 and v5 imports with the one-time
   converter, the editor no longer calls it, and phase 2 leaves `import_v3`
   out of both repositories (plan 8, phase 2).
+
+## The Studio module's functions
+
+Each of the 17 functions that `crates/mb-studio-wasm/src/wasm/bindings.rs`
+exports (story E2-12), in the order of that file, and the `Engine` methods
+that replace it. They are the Studio functions of the table above, under the
+same names, with the same results and error texts, in the package
+`@makersbrain/studio-sdk`, whose `buildInfo` names `mb-studio-wasm` and has no
+`protocolSourceCommit`. `renderMonoPage` returns the `MonoPage` that the
+printer module's `plan` takes. `extractLaPoste` is not carried over: nobody
+calls it. Until story E2-22 the printer module keeps these functions too,
+behind its default feature `studio`; built without it, the printer module
+exports the 11 printer functions of the table above and `parseBrotherStatus`
+and `parsePhomemoStatus`, which the editor ships from story E2-18 on.
+
+| Function | Becomes |
+| --- | --- |
+| `validateDocument` | `Engine.validate` |
+| `buildInfo` | `Engine.buildInfo` |
+| `evaluateTemplate` | `Engine.evaluate`, with a context of the record only |
+| `evaluateTemplateContext` | `Engine.evaluate` |
+| `materializeRecord` | `Engine.materialize` |
+| `planZoneBatch` | `Engine.planZoneBatch` |
+| `materializeZoneBatch` | `Engine.materializeZoneBatch` |
+| `renderPacked` | `Engine.renderPage` |
+| `renderPng` | `Engine.renderPage` for previews and `Engine.export` with format `png` |
+| `measureDocument` | `Engine.measure` |
+| `renderPdf` | `Engine.export` with format `pdf` and one page |
+| `renderBatchPdf` | `Engine.export` with format `pdf` and records |
+| `planSheet` | `Engine.planSheet` |
+| `buildSheetPdf` | `Engine.export` with format `pdf` and a `label-sheet` profile |
+| `normalizePdf` | `Engine.importPdf` |
+| `extractLaPostePdf` | `Engine.importLaPoste` |
+| `renderMonoPage` | `Engine.renderPage`, which E3 makes of it for v6 |

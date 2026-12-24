@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<meta charset="utf-8">
+<title>mb-studio WASM browser equivalence</title>
+<pre id="result">RUNNING</pre>
+<script type="module">
+// The Studio half of the printer module's browser-equivalence.html (story E2-12).
+const result = document.querySelector("#result");
+try {
+  const wasm = await import("./pkg/web/mb_studio_wasm.js");
+  await wasm.default();
+  const info = JSON.parse(wasm.buildInfo());
+  if (info.name !== "mb-studio-wasm" || "protocolSourceCommit" in info) throw new Error("buildInfo");
+  const exportCount = Object.keys(wasm).filter(name => name !== "default" && name !== "initSync" && typeof wasm[name] === "function").length;
+  if (exportCount !== 17 || "plan" in wasm) throw new Error(`export count ${exportCount}`);
+  const fixture = await fetch("../../fixtures/wasm/equivalence.json").then((response) => response.json());
+  const documentJson = JSON.stringify(fixture.document);
+  if (wasm.validateDocument(documentJson) !== "[]") throw new Error("validation");
+  const templateCorpus = await fetch("../../fixtures/template/corpus.json").then(response => response.json());
+  for (const test of templateCorpus.cases) {
+    try {
+      const actual = wasm.evaluateTemplateContext(test.template, JSON.stringify(test.fields), test.locale, test.date);
+      if (test.error || actual !== test.output) throw new Error(`template ${test.name}: ${actual}`);
+    } catch (error) {
+      if (!test.error || !String(error).includes(test.error)) throw error;
+    }
+  }
+  const packed = [...wasm.renderPacked(documentJson)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  if (packed !== fixture.expectedPackedHex) throw new Error("render bytes");
+  const renderGoldens = await fetch("../../fixtures/wasm/render-goldens.json").then(response => response.json());
+  for (const test of renderGoldens.cases) {
+    const bytes = wasm.renderPacked(JSON.stringify(test.document));
+    const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map(byte => byte.toString(16).padStart(2, "0")).join("");
+    if (bytes.length !== test.expectedPackedLength || digest !== test.expectedPackedSha256) throw new Error(`broad render golden ${test.name}`);
+    const page = wasm.renderMonoPage(JSON.stringify(test.document));
+    if (page.kind !== "mono" || !(page.pixels instanceof Uint8Array) || page.pixels.join() !== bytes.join() || page.dpi !== test.document.media.dpi || page.media.widthUm !== test.document.media.width) throw new Error(`renderMonoPage ${test.name}`);
+  }
+  if (!wasm.renderPng(documentJson).slice(0, 4).every((byte, index) => byte === [0x89, 0x50, 0x4e, 0x47][index])) throw new Error("PNG");
+  const pdf = wasm.renderBatchPdf(JSON.stringify([fixture.document, fixture.document]));
+  const pages = JSON.parse(wasm.normalizePdf(pdf, 254, false));
+  if (pages.length !== 2 || pages[0].rasterWidth !== 80 || pages[0].sourcePage !== 1 || pages[1].sourcePage !== 2) throw new Error("multipage PDF provenance");
+  let malformed = false;
+  try { wasm.normalizePdf(Uint8Array.from([1, 2, 3]), 72, true); } catch { malformed = true; }
+  if (!malformed) throw new Error("malformed PDF accepted");
+  const a4 = structuredClone(fixture.document);
+  a4.media = {width:210000,height:297000,unit:"micrometre",dpi:36,orientation:"portrait",printableBounds:{x:0,y:0,width:210000,height:297000},shape:"rectangle"};
+  a4.elements[0].transform = {x:0,y:0,width:210000,height:297000};
+  const stamps = JSON.parse(wasm.extractLaPostePdf("L24A", wasm.renderPdf(JSON.stringify(a4)), 36));
+  if (stamps.length !== 24 || stamps[0].sourcePage !== 1 || stamps[0].slot !== 1 || stamps[23].slot !== 24) throw new Error("La Poste PDF provenance");
+  const sheetLayout = JSON.stringify({kind:"explicit",id:"browser-sheet",paperWidthUm:20000,paperHeightUm:10000,slots:[{xUm:1000,yUm:1000,widthUm:8000,heightUm:1000}]});
+  const sheetPlan = JSON.parse(wasm.planSheet(JSON.stringify({itemCount:1,labelWidthUm:8000,labelHeightUm:1000}), sheetLayout, JSON.stringify({firstSlot:0,dpi:254})));
+  if (sheetPlan.pageCount !== 1) throw new Error("sheet plan");
+  let sheetError;
+  try { wasm.planSheet(JSON.stringify({itemCount:1,labelWidthUm:8000,labelHeightUm:1000}), sheetLayout, JSON.stringify({firstSlot:0,dpi:0})); } catch (error) { sheetError = error; }
+  if (sheetError?.code !== "sheet.invalid_dpi") throw new Error("structured sheet error");
+  result.textContent = "MB_WASM_BROWSER_PASS";
+} catch (error) {
+  result.textContent = `MB_WASM_BROWSER_FAIL: ${error?.stack ?? error}`;
+}
+</script>

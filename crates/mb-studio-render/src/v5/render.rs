@@ -113,9 +113,23 @@ pub fn render_with_resource_limit(
 
 pub fn render_with_limits(
     doc: &Document,
-    mut options: RenderOptions,
+    options: RenderOptions,
     limits: &ProcessingLimits,
 ) -> Result<MonoRaster, RenderError> {
+    render_gray_with_limits(doc, options, limits)?
+        .dither(options.dither)
+        .map_err(|_| RenderError::TooLarge)
+}
+
+/// The render before its dithering: the grey canvas that
+/// [`render_with_limits`] dithers with `options.dither`, with the same
+/// checks and errors. The tests hold the two copies of `raster.rs` to the
+/// same dithering of it (story E2-12).
+pub fn render_gray_with_limits(
+    doc: &Document,
+    mut options: RenderOptions,
+    limits: &ProcessingLimits,
+) -> Result<GrayRaster, RenderError> {
     doc.validate_with_limits(limits).map_err(|e| {
         RenderError::Validation(
             e.iter()
@@ -175,9 +189,7 @@ pub fn render_with_limits(
             }
         }
     }
-    canvas
-        .dither(options.dither)
-        .map_err(|_| RenderError::TooLarge)
+    Ok(canvas)
 }
 
 /// Measure physical ink bounds with the same placement and drawing code used by rendering.

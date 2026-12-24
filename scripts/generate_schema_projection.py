@@ -9,6 +9,9 @@ SCHEMA = ROOT / "schema/mb-label-v5.schema.json"
 JSON_OUT = ROOT / "schema/mb-label-v5.projection.json"
 RUST_COPY = ROOT / "crates/mb-studio-render/schema/mb-label-v5.projection.json"
 TS_OUT = ROOT / "crates/mb-printer-wasm/schema-types.generated.ts"
+# The Studio package exports the same types (story E2-12); the printer
+# package keeps its copy until story E2-22.
+TS_STUDIO_OUT = ROOT / "crates/mb-studio-wasm/schema-types.generated.ts"
 RUST_OUT = ROOT / "crates/mb-studio-render/src/v5/schema_types_generated.rs"
 
 def build() -> tuple[str, str, str]:
@@ -134,7 +137,7 @@ def build() -> tuple[str, str, str]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(); parser.add_argument("--check", action="store_true"); args = parser.parse_args()
-    encoded, ts, rust = build(); expected = {JSON_OUT: encoded, RUST_COPY: encoded, TS_OUT: ts, RUST_OUT: rust}
+    encoded, ts, rust = build(); expected = {JSON_OUT: encoded, RUST_COPY: encoded, TS_OUT: ts, TS_STUDIO_OUT: ts, RUST_OUT: rust}
     stale = [str(path.relative_to(ROOT)) for path, content in expected.items() if not path.exists() or path.read_text() != content]
     if args.check:
         if stale: raise SystemExit("stale schema projection: " + ", ".join(stale))
