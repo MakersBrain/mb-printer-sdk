@@ -61,7 +61,10 @@ const planJson = JSON.stringify(protocolPlan, (_key, value) =>
 the matched media preset.
 
 `executePlan` takes the plan JSON or the plan object itself, a `statusPlan`
-object included, which executes the same bytes.
+object included, which executes the same bytes. Pass it the object that
+`plan` or `statusPlan` returned, as it is, rather than its JSON: the module
+reads the object without JSON text, copying each write's `Uint8Array` once,
+so a large plan starts executing at once.
 
 Every fault the module detects, an argument of the wrong type included,
 makes the function throw (and `executePlan` reject with) a `PrinterError`,

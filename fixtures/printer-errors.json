@@ -1746,6 +1746,163 @@
       }
     },
     {
+      "name": "a plan object whose actions are not an array",
+      "export": "executePlan",
+      "args": [
+        {
+          "actions": "e2-37-marker",
+          "protocol": "m-series",
+          "source_commit": "e2-37-marker"
+        },
+        {
+          "$transport": {
+            "payloadLimit": 64
+          }
+        },
+        {}
+      ],
+      "native": false,
+      "text": "plan must be plan JSON or a plan object",
+      "error": {
+        "version": 1,
+        "code": "execute.invalid_plan",
+        "message": "The plan is not one the printer module executes."
+      }
+    },
+    {
+      "name": "a plan object whose write has a member no action has",
+      "export": "executePlan",
+      "args": [
+        {
+          "actions": [
+            {
+              "action": "command-write",
+              "atomic": true,
+              "bytes": {
+                "$bytes": "010203"
+              },
+              "e2-37-marker": 1,
+              "name": "e2-37-marker"
+            }
+          ],
+          "protocol": "m-series",
+          "source_commit": "e2-37-marker"
+        },
+        {
+          "$transport": {
+            "payloadLimit": 64
+          }
+        },
+        {}
+      ],
+      "native": false,
+      "text": "plan must be plan JSON or a plan object",
+      "error": {
+        "version": 1,
+        "code": "execute.invalid_plan",
+        "message": "The plan is not one the printer module executes."
+      }
+    },
+    {
+      "name": "a plan object with bytes on an action that writes none",
+      "export": "executePlan",
+      "args": [
+        {
+          "actions": [
+            {
+              "action": "delay",
+              "bytes": {
+                "$bytes": "010203"
+              },
+              "milliseconds": 1
+            }
+          ],
+          "protocol": "m-series",
+          "source_commit": "e2-37-marker"
+        },
+        {
+          "$transport": {
+            "payloadLimit": 64
+          }
+        },
+        {}
+      ],
+      "native": false,
+      "text": "plan must be plan JSON or a plan object",
+      "error": {
+        "version": 1,
+        "code": "execute.invalid_plan",
+        "message": "The plan is not one the printer module executes."
+      }
+    },
+    {
+      "name": "a plan object whose write's bytes are not bytes",
+      "export": "executePlan",
+      "args": [
+        {
+          "actions": [
+            {
+              "action": "command-write",
+              "atomic": true,
+              "bytes": [
+                1,
+                256
+              ],
+              "name": "e2-37-marker"
+            }
+          ],
+          "protocol": "m-series",
+          "source_commit": "e2-37-marker"
+        },
+        {
+          "$transport": {
+            "payloadLimit": 64
+          }
+        },
+        {}
+      ],
+      "native": false,
+      "text": "plan must be plan JSON or a plan object",
+      "error": {
+        "version": 1,
+        "code": "execute.invalid_plan",
+        "message": "The plan is not one the printer module executes."
+      }
+    },
+    {
+      "name": "a plan object of a protocol the module does not know",
+      "export": "executePlan",
+      "args": [
+        {
+          "actions": [
+            {
+              "action": "command-write",
+              "atomic": true,
+              "bytes": {
+                "$bytes": "010203"
+              },
+              "name": "e2-37-marker"
+            }
+          ],
+          "protocol": "e2-37-marker",
+          "source_commit": "e2-37-marker"
+        },
+        {
+          "$transport": {
+            "payloadLimit": 64
+          }
+        },
+        {}
+      ],
+      "native": false,
+      "text": "plan must be plan JSON or a plan object",
+      "error": {
+        "version": 1,
+        "code": "execute.invalid_plan",
+        "message": "The plan is not one the printer module executes."
+      }
+    },
+    {
       "name": "a negative timing override",
       "export": "executePlan",
       "args": [
@@ -1960,6 +2117,55 @@
       ],
       "sameAs": [
         "{\"protocol\":\"m110\",\"source_commit\":\"e2-37-marker\",\"actions\":[{\"action\":\"subscribe-notifications\"},{\"action\":\"command-write\",\"name\":\"battery query\",\"bytes\":[31,17,8],\"atomic\":true},{\"action\":\"wait-for-response\",\"timeout_ms\":800,\"fallback_delay_ms\":100,\"validation\":\"phomemo-notification\"},{\"action\":\"command-write\",\"name\":\"paper query\",\"bytes\":[31,17,17],\"atomic\":true},{\"action\":\"wait-for-response\",\"timeout_ms\":800,\"fallback_delay_ms\":100,\"validation\":\"phomemo-notification\"}]}",
+        {
+          "$transport": {
+            "payloadLimit": 64
+          }
+        },
+        {}
+      ]
+    },
+    {
+      "name": "a plan object whose writes are arrays of numbers, as JSON.parse of its plan JSON gives them, executes the bytes of its plan JSON",
+      "export": "executePlan",
+      "args": [
+        {
+          "actions": [
+            {
+              "action": "command-write",
+              "atomic": true,
+              "bytes": [
+                1,
+                2,
+                3
+              ],
+              "name": "e2-37-marker"
+            },
+            {
+              "action": "raster-write",
+              "bytes": [
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "delay_after_each_physical_write_ms": 0,
+              "logical_chunk": 2
+            }
+          ],
+          "protocol": "m-series",
+          "source_commit": "e2-37-marker"
+        },
+        {
+          "$transport": {
+            "payloadLimit": 64
+          }
+        },
+        {}
+      ],
+      "sameAs": [
+        "{\"protocol\":\"m-series\",\"source_commit\":\"e2-37-marker\",\"actions\":[{\"action\":\"command-write\",\"name\":\"e2-37-marker\",\"bytes\":[1,2,3],\"atomic\":true},{\"action\":\"raster-write\",\"bytes\":[4,5,6,7,8],\"logical_chunk\":2,\"delay_after_each_physical_write_ms\":0}]}",
         {
           "$transport": {
             "payloadLimit": 64
