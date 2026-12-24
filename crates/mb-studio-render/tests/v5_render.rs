@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-use mb_printer_core::{
-    capabilities,
-    limits::PlanLimits,
-    page, protocol,
-    raster::{Fit, PackedMonoRaster, Rotation},
-};
+use mb_printer_core::{capabilities, limits::PlanLimits, page, protocol, raster::PackedMonoRaster};
 use mb_studio_render::v5::{
     Document, export,
     raster::{Dither, GrayRaster},
@@ -27,8 +22,10 @@ fn fixed_point_rounding_is_explicit() {
     assert_eq!(render::micrometres_to_dots(12_700, 203), 102);
     assert_eq!(render::micrometres_to_dots(-12_700, 203), -102)
 }
+// The rotation and the head fitting are the printer side's: see
+// mb-printer-core's tests/raster.rs.
 #[test]
-fn dithers_rotation_fitting_and_packing_are_stable() {
+fn dithers_and_packing_are_stable() {
     let g = GrayRaster {
         width: 3,
         height: 2,
@@ -43,32 +40,8 @@ fn dithers_rotation_fitting_and_packing_are_stable() {
         Dither::Atkinson,
     ] {
         let m = g.dither(d).unwrap();
-        assert_eq!(m.pack_msb().unwrap().len(), 2);
-        // The rotation and the head fitting are the printer side's.
-        let m = mb_printer_core::raster::MonoRaster {
-            width: m.width,
-            height: m.height,
-            pixels: m.pixels,
-        };
-        let r = m.rotate(Rotation::Clockwise90);
-        assert_eq!((r.width, r.height), (2, 3));
-        assert_eq!(r.fit_head(8, Fit::Center).unwrap().width, 8)
+        assert_eq!(m.pack_msb().unwrap().len(), 2)
     }
-}
-#[test]
-fn mirror_padding_and_offsets_are_deterministic() {
-    let m = mb_printer_core::raster::MonoRaster {
-        width: 3,
-        height: 1,
-        pixels: vec![1, 0, 0],
-    };
-    assert_eq!(m.mirror_horizontal().pixels, vec![0, 0, 1]);
-    assert_eq!(
-        m.pad_rows(1, 2).pixels,
-        vec![0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]
-    );
-    let placed = m.place_on_head(5, Fit::Center, 1, 0).unwrap();
-    assert_eq!(placed.pixels, vec![0, 0, 1, 0, 0])
 }
 #[test]
 fn document_render_and_exports_are_byte_deterministic() {

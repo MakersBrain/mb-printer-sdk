@@ -5,6 +5,14 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 
 ## Unreleased
 
+- `mb-printer-core` depends only on serde, serde_json, thiserror, sha2,
+  uuid and lzokay-native (story E2-43): the rendering, image, font, barcode,
+  QR, PDF and tracing crates went with the v5 code to `mb-studio-render`,
+  and its description and keywords name printers, pages and protocols. The
+  printer tests that E2-11 moved with the v5 tests are back in
+  `mb-printer-core` (`tests/core.rs` and `tests/raster.rs`). No API, plan
+  or render output changes.
+
 - The v5 document code moved from `mb-printer-core` to `mb-studio-render`
   (story E2-11): `document`, `template`, `materialize`, `render`, `export`,
   `resources`, `sheet`, `laposte`, `schema_types_generated` and
