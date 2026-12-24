@@ -19,7 +19,9 @@ chromium_bin=${CHROMIUM_BIN:-chromium}
 output=$("$chromium_bin" --headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage \
   --virtual-time-budget=30000 --dump-dom \
   "http://127.0.0.1:$port/crates/$crate_name/browser-equivalence.html" 2>/dev/null)
+# The dumped DOM holds the page's script, whose text names the pass marker
+# too, so only the result element with the marker alone is a pass.
 case "$output" in
-  *MB_WASM_BROWSER_PASS*) echo "Chromium/WASM shared fixture equivalence passed ($crate_name)" ;;
+  *'<pre id="result">MB_WASM_BROWSER_PASS</pre>'*) echo "Chromium/WASM shared fixture equivalence passed ($crate_name)" ;;
   *) echo "$output"; exit 1 ;;
 esac
