@@ -340,11 +340,12 @@ fn every_recorded_case_plans_from_its_pages_alone() {
 }
 
 /// The plan of the record `batch-copies-2 thermal-plan/dk-near-62x29
-/// ql-1110nwb` of `fixtures/thermal-plan/records.json`: today's batch call
-/// with that one document and two copies. It is copied here because this
-/// test also runs from the packaged crate, which holds no copy of
-/// `records.json`; the records test in `mb-printer-wasm` keeps that record
-/// equal to today's output.
+/// ql-1110nwb` of mb-studio-sdk's `fixtures/thermal-plan/records.json`: the
+/// batch call with that one document and two copies. It is copied here
+/// because this test also runs from the packaged crate, and the records left
+/// this repository with the Studio code (story E2-22). mb-studio-sdk's
+/// `crates/mb-studio-render/tests/thermal_plan.rs` keeps that record equal to
+/// the output of the mb-printer-core revision it pins.
 const DK_NEAR_BATCH_OF_ONE: (usize, &str) = (
     41_360,
     "ba80520e29c632e954dcfca04c20607fcac9dd0e5c693250606fdf56c7b5cdf0",

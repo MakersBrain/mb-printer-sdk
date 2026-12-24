@@ -745,7 +745,7 @@ cargo check -p mb-printer-executor --target wasm32-unknown-unknown
 cargo check -p mb-printer-wasm --target wasm32-unknown-unknown
 npm run check:types --prefix crates/mb-printer-wasm
 npm run build --prefix crates/mb-printer-wasm
-npm run test:schema --prefix crates/mb-printer-wasm
+npm run test:hardware --prefix crates/mb-printer-wasm
 npm run test:wasm-node --prefix crates/mb-printer-wasm
 npm run test:wasm-browser --prefix crates/mb-printer-wasm
 ```
