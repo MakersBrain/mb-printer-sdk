@@ -60,7 +60,7 @@ The first entry comes after the 0.2.0 release, which is tagged on
   buffer, a lone surrogate and actions of a huge sparse array are refused
   as before. Plan JSON is still taken, and a write of a plan object may
   still be an array of numbers. The module grows by about 4 KB brotli
-  (127,368 to 131,419 bytes; the commit stamped into it moves this by a few
+  (127,368 to 132,058 bytes; the commit stamped into it moves this by a few
   bytes). `fixtures/printer-errors.json` gains five refused plan objects and
   one accepted, and the Node and Chromium tests execute every plan of
   `fixtures/protocol/page-plans.json` and the reference plan of each model

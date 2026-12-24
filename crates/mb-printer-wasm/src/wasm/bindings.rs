@@ -445,13 +445,15 @@ fn number_value(value: &JsValue, number: f64) -> Result<serde_json::Value, ()> {
 /// array, an object) is written by `JSON.stringify`, which catches what a
 /// getter, proxy trap or `toJSON` throws, and parsed.
 fn json_value(value: &JsValue) -> Result<Option<serde_json::Value>, ()> {
-    if let Some(text) = value.dyn_ref::<js_sys::JsString>() {
-        // A lone surrogate, which serde refuses in JSON text, would read as
-        // U+FFFD here.
-        if !text.is_valid_utf16() {
+    if let Some(text) = value.as_string() {
+        // A lone surrogate, which serde refuses in JSON text, reads as
+        // U+FFFD here. Only a string that holds U+FFFD is checked, since
+        // `is_valid_utf16` reads the string one code unit at a time.
+        if text.contains('\u{FFFD}') && !value.unchecked_ref::<js_sys::JsString>().is_valid_utf16()
+        {
             return Err(());
         }
-        return Ok(Some(String::from(text).into()));
+        return Ok(Some(text.into()));
     }
     if let Some(flag) = value.as_bool() {
         return Ok(Some(flag.into()));
