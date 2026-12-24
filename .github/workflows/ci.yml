@@ -120,10 +120,14 @@ jobs:
       - run: RUSTDOCFLAGS="-D warnings" cargo doc --workspace --all-features --no-deps --locked
       - run: cargo check -p mb-printer-native --no-default-features --locked
       - run: cargo build -p mb-printer-wasm --target wasm32-unknown-unknown --release --locked
-      - name: Lint the Studio render crate for wasm32, with and without default features
+      - name: Lint the Studio render crate for wasm32 with each feature set
+        # No default features, model (the default), v5 and import-pdf: each
+        # is a build a consumer can ask for.
         run: |
           cargo clippy -p mb-studio-render --target wasm32-unknown-unknown --locked -- -D warnings
           cargo clippy -p mb-studio-render --target wasm32-unknown-unknown --no-default-features --locked -- -D warnings
+          cargo clippy -p mb-studio-render --target wasm32-unknown-unknown --features v5 --locked -- -D warnings
+          cargo clippy -p mb-studio-render --target wasm32-unknown-unknown --features import-pdf --locked -- -D warnings
       - name: Build publishable crate archives in registry order
         run: |
           cargo package -p mb-printer-core --locked
@@ -139,7 +143,9 @@ jobs:
         run: cd target/package/mb-printer-core-$(cat VERSION) && cargo test --locked
       - name: Test unpacked Studio render crate archive
         # cargo package --no-verify writes only the .crate, so unpack it first.
-        run: tar -xzf target/package/mb-studio-render-$(cat VERSION).crate -C target/package && cd target/package/mb-studio-render-$(cat VERSION) && cargo test --locked
+        # All features, so the v5 and import-pdf tests run from the archive
+        # too; the archive leaves out the tests that need mb-printer-core.
+        run: tar -xzf target/package/mb-studio-render-$(cat VERSION).crate -C target/package && cd target/package/mb-studio-render-$(cat VERSION) && cargo test --locked --all-features
       - name: Check that mb-printer-core mirrors the protocol fixtures
         run: diff -qr fixtures/protocol crates/mb-printer-core/fixtures/protocol
       - name: Check that mb-studio-render mirrors the label and Studio schemas and fixtures
