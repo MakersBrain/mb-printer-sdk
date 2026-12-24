@@ -1,41 +1,56 @@
 {
   "spdxLicense": "AGPL-3.0-or-later",
-  "description": "Status replies as a printer returns them to its status plan, each frame as hex (story E2-09). tests/equivalence.rs and wasm-node-equivalence.cjs check that parseStatus decodes each as the editor composes parseBrotherStatus or parsePhomemoStatus with matchMedia today.",
+  "description": "Status replies as a printer returns them to its status plan, each frame as hex (story E2-09), and the text parseStatus returns for them, or its error, in expected. tests/equivalence.rs checks that parse_status_json decodes each as the editor composed parse_brother_status_json or parse_phomemo_status_json with match_media_json until story E2-18, to the expected text; wasm-node-equivalence.cjs and browser-equivalence.html check parseStatus of the WebAssembly module against it.",
   "cases": [
     {
       "name": "brother die-cut 62 x 29 mm, captured",
       "model": "ql-1110nwb",
       "frames": [
         "802042344430000000003e0b00000300001d0000000000000000000000000000"
-      ]
+      ],
+      "expected": {
+        "status": "{\"protocol\":\"brother\",\"seriesCode\":52,\"modelCode\":68,\"countryCode\":48,\"errorBytes\":[0,0],\"mediaWidthMm\":62,\"mediaLengthMm\":29,\"mediaType\":\"die-cut\",\"statusByte14\":3,\"statusType\":\"reply to status request\",\"phase\":\"waiting to receive\",\"phaseNumber\":0,\"notificationNumber\":0,\"extensionStatus\":0,\"tapeInfo\":[0,0,0],\"errors\":[],\"media\":{\"id\":\"62x29\",\"name\":\"62mm x 29mm\",\"widthMm\":62.0,\"heightMm\":29.0,\"shape\":\"rectangle\",\"printableWidthDots\":696,\"printableLengthDots\":271,\"offsetRightDots\":56,\"feedMarginDots\":35}}"
+      }
     },
     {
       "name": "brother continuous 62 mm",
       "model": "ql-1100",
       "frames": [
         "802042344430000000003e0a0000030000000000000000000000000000000000"
-      ]
+      ],
+      "expected": {
+        "status": "{\"protocol\":\"brother\",\"seriesCode\":52,\"modelCode\":68,\"countryCode\":48,\"errorBytes\":[0,0],\"mediaWidthMm\":62,\"mediaLengthMm\":0,\"mediaType\":\"continuous\",\"statusByte14\":3,\"statusType\":\"reply to status request\",\"phase\":\"waiting to receive\",\"phaseNumber\":0,\"notificationNumber\":0,\"extensionStatus\":0,\"tapeInfo\":[0,0,0],\"errors\":[],\"media\":{\"id\":\"62\",\"name\":\"62mm\",\"widthMm\":62.0,\"heightMm\":0.0,\"shape\":\"continuous\",\"printableWidthDots\":696,\"printableLengthDots\":0,\"offsetRightDots\":56,\"feedMarginDots\":35}}"
+      }
     },
     {
       "name": "brother die-cut 29 x 90 mm",
       "model": "ql-1110nwb",
       "frames": [
         "802042344430000000001d0b00000300005a0000000000000000000000000000"
-      ]
+      ],
+      "expected": {
+        "status": "{\"protocol\":\"brother\",\"seriesCode\":52,\"modelCode\":68,\"countryCode\":48,\"errorBytes\":[0,0],\"mediaWidthMm\":29,\"mediaLengthMm\":90,\"mediaType\":\"die-cut\",\"statusByte14\":3,\"statusType\":\"reply to status request\",\"phase\":\"waiting to receive\",\"phaseNumber\":0,\"notificationNumber\":0,\"extensionStatus\":0,\"tapeInfo\":[0,0,0],\"errors\":[],\"media\":{\"id\":\"29x90\",\"name\":\"29mm x 90mm\",\"widthMm\":29.0,\"heightMm\":90.0,\"shape\":\"rectangle\",\"printableWidthDots\":306,\"printableLengthDots\":991,\"offsetRightDots\":50,\"feedMarginDots\":35}}"
+      }
     },
     {
       "name": "brother no media, with errors",
       "model": "ql-1100",
       "frames": [
         "8020423444300000011000000000030000000200000000000000000000000000"
-      ]
+      ],
+      "expected": {
+        "status": "{\"protocol\":\"brother\",\"seriesCode\":52,\"modelCode\":68,\"countryCode\":48,\"errorBytes\":[1,16],\"mediaWidthMm\":0,\"mediaLengthMm\":0,\"mediaType\":\"no media\",\"statusByte14\":3,\"statusType\":\"error\",\"phase\":\"waiting to receive\",\"phaseNumber\":0,\"notificationNumber\":0,\"extensionStatus\":0,\"tapeInfo\":[0,0,0],\"errors\":[\"no media\",\"cover opened while printing\"]}"
+      }
     },
     {
       "name": "brother die-cut no preset matches",
       "model": "ql-1100",
       "frames": [
         "80204234443000000000280b0000030000280000000000000000000000000000"
-      ]
+      ],
+      "expected": {
+        "status": "{\"protocol\":\"brother\",\"seriesCode\":52,\"modelCode\":68,\"countryCode\":48,\"errorBytes\":[0,0],\"mediaWidthMm\":40,\"mediaLengthMm\":40,\"mediaType\":\"die-cut\",\"statusByte14\":3,\"statusType\":\"reply to status request\",\"phase\":\"waiting to receive\",\"phaseNumber\":0,\"notificationNumber\":0,\"extensionStatus\":0,\"tapeInfo\":[0,0,0],\"errors\":[]}"
+      }
     },
     {
       "name": "brother last frame read",
@@ -43,21 +58,30 @@
       "frames": [
         "00",
         "802042344430000000003e0a0000030000000101000000000000000000000000"
-      ]
+      ],
+      "expected": {
+        "status": "{\"protocol\":\"brother\",\"seriesCode\":52,\"modelCode\":68,\"countryCode\":48,\"errorBytes\":[0,0],\"mediaWidthMm\":62,\"mediaLengthMm\":0,\"mediaType\":\"continuous\",\"statusByte14\":3,\"statusType\":\"printing completed\",\"phase\":\"printing\",\"phaseNumber\":0,\"notificationNumber\":0,\"extensionStatus\":0,\"tapeInfo\":[0,0,0],\"errors\":[],\"media\":{\"id\":\"62\",\"name\":\"62mm\",\"widthMm\":62.0,\"heightMm\":0.0,\"shape\":\"continuous\",\"printableWidthDots\":696,\"printableLengthDots\":0,\"offsetRightDots\":56,\"feedMarginDots\":35}}"
+      }
     },
     {
       "name": "brother wrong header",
       "model": "ql-1100",
       "frames": [
         "0000000000000000000000000000000000000000000000000000000000000000"
-      ]
+      ],
+      "expected": {
+        "error": "unexpected Brother status header"
+      }
     },
     {
       "name": "brother short reply",
       "model": "ql-1100",
       "frames": [
         "802042344430000000003e0b00000300001d00000000000000000000000000"
-      ]
+      ],
+      "expected": {
+        "error": "Brother status must be exactly 32 bytes"
+      }
     },
     {
       "name": "phomemo every notification",
@@ -71,14 +95,20 @@
         "1a0c26",
         "1a7f00",
         "0001"
-      ]
+      ],
+      "expected": {
+        "status": "{\"protocol\":\"m110\",\"battery\":5,\"paper\":\"out\",\"cover\":\"closed\",\"label\":\"black-mark\",\"heating\":null,\"firmware\":\"1.2.3\",\"version\":null,\"serial\":\"MB1\",\"errors\":[\"no media\"]}"
+      }
     },
     {
       "name": "phomemo cover open",
       "model": "m02-pro",
       "frames": [
         "1a0599"
-      ]
+      ],
+      "expected": {
+        "status": "{\"protocol\":\"m02\",\"battery\":null,\"paper\":null,\"cover\":\"open\",\"label\":null,\"heating\":null,\"firmware\":null,\"version\":null,\"serial\":null,\"errors\":[\"cover open\"]}"
+      }
     },
     {
       "name": "phomemo gap label, battery raw level",
@@ -87,12 +117,18 @@
         "1a0c02",
         "1a0407",
         "1a03a8"
-      ]
+      ],
+      "expected": {
+        "status": "{\"protocol\":\"m04\",\"battery\":7,\"paper\":null,\"cover\":null,\"label\":\"gap\",\"heating\":\"ready\",\"firmware\":null,\"version\":null,\"serial\":null,\"errors\":[]}"
+      }
     },
     {
       "name": "phomemo no frames",
       "model": "m03",
-      "frames": []
+      "frames": [],
+      "expected": {
+        "status": "{\"protocol\":\"m-series\",\"battery\":null,\"paper\":null,\"cover\":null,\"label\":null,\"heating\":null,\"firmware\":null,\"version\":null,\"serial\":null,\"errors\":[]}"
+      }
     },
     {
       "name": "phomemo p12 heating",
@@ -100,14 +136,20 @@
       "frames": [
         "1a03a9",
         "1a0698"
-      ]
+      ],
+      "expected": {
+        "status": "{\"protocol\":\"p12\",\"battery\":null,\"paper\":\"ok\",\"cover\":null,\"label\":null,\"heating\":\"over temperature\",\"firmware\":null,\"version\":null,\"serial\":null,\"errors\":[\"print head over temperature\"]}"
+      }
     },
     {
       "name": "phomemo d-series ready",
       "model": "d-series",
       "frames": [
         "1a03a8"
-      ]
+      ],
+      "expected": {
+        "status": "{\"protocol\":\"d-series\",\"battery\":null,\"paper\":null,\"cover\":null,\"label\":null,\"heating\":\"ready\",\"firmware\":null,\"version\":null,\"serial\":null,\"errors\":[]}"
+      }
     }
   ]
 }

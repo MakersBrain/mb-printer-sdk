@@ -1,17 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! `docs/engine-api.md` maps each function that `src/wasm/bindings.rs`
-//! exports to the `Engine` or `PrinterClient` methods that replace it, or
-//! says why it is dropped or stays outside the contract (story E1-09). This
-//! test keeps the two files in step: every export is in the table once, the
-//! table lists nothing that is not exported, and every method a row names is
-//! in the method tables of the same file. It reads both files from the
-//! repository, so it runs in the workspace, not from a packaged crate.
+//! `docs/printer-client-api.md` maps each function that
+//! `src/wasm/bindings.rs` exports to the `PrinterClient` methods that replace
+//! it, or says why it is dropped or stays outside the contract (story E1-09;
+//! the file was the `PrinterClient` half of `docs/engine-api.md` until story
+//! E2-22). This test keeps the two files in step: every export is in the
+//! table once, the table lists nothing that is not exported, and every
+//! method a row names is in the method table of the same file. It reads both
+//! files from the repository, so it runs in the workspace, not from a
+//! packaged crate.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
+const DOC: &str = "docs/printer-client-api.md";
 const SECTION: &str = "## Today's functions";
+const CLIENT: &str = "PrinterClient.";
 const OUTSIDE: [&str; 2] = ["**Dropped:**", "**Stays outside:**"];
 
 fn read(relative: &str) -> String {
@@ -75,7 +79,7 @@ fn rows(text: &str) -> Vec<Vec<String>> {
 fn mapping(doc: &str) -> Vec<(String, String)> {
     let start = doc
         .find(&format!("\n{SECTION}\n"))
-        .unwrap_or_else(|| panic!("docs/engine-api.md has no section {SECTION:?}"));
+        .unwrap_or_else(|| panic!("{DOC} has no section {SECTION:?}"));
     let section = &doc[start + 1 + SECTION.len()..];
     let section = section.split("\n## ").next().unwrap_or_default();
     rows(section)
@@ -87,7 +91,7 @@ fn mapping(doc: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-/// The methods the method tables list, outside the mapping section.
+/// The methods the method table lists, outside the mapping section.
 fn methods(doc: &str) -> BTreeSet<String> {
     let before = doc
         .split(&format!("\n{SECTION}\n"))
@@ -96,16 +100,16 @@ fn methods(doc: &str) -> BTreeSet<String> {
     rows(before)
         .into_iter()
         .map(|cells| cells[0].trim_matches('`').to_owned())
-        .filter(|name| name.starts_with("Engine.") || name.starts_with("PrinterClient."))
+        .filter(|name| name.starts_with(CLIENT))
         .collect()
 }
 
-/// The methods a mapping cell names, such as `Engine.renderPage`.
+/// The methods a mapping cell names, such as `PrinterClient.plan`.
 fn named_methods(cell: &str) -> Vec<String> {
     cell.split('`')
         .skip(1)
         .step_by(2)
-        .filter(|code| code.starts_with("Engine.") || code.starts_with("PrinterClient."))
+        .filter(|code| code.starts_with(CLIENT))
         .map(str::to_owned)
         .collect()
 }
@@ -139,7 +143,7 @@ fn problems(bindings: &str, doc: &str) -> Vec<String> {
         for method in named {
             if !methods.contains(&method) {
                 problems.push(format!(
-                    "{name} names {method}, which no method table lists"
+                    "{name} names {method}, which the method table does not list"
                 ));
             }
         }
@@ -162,26 +166,22 @@ fn problems(bindings: &str, doc: &str) -> Vec<String> {
 }
 
 #[test]
-fn engine_api_maps_every_wasm_export_once() {
+fn printer_client_api_maps_every_wasm_export_once() {
     let bindings = read("src/wasm/bindings.rs");
-    let doc = read("../../docs/engine-api.md");
+    let doc = read(&format!("../../{DOC}"));
     assert!(
         !exports(&bindings).is_empty(),
         "no export found in bindings.rs"
     );
     let problems = problems(&bindings, &doc);
-    assert!(
-        problems.is_empty(),
-        "docs/engine-api.md:\n{}",
-        problems.join("\n")
-    );
+    assert!(problems.is_empty(), "{DOC}:\n{}", problems.join("\n"));
 }
 
 #[test]
 fn reads_the_exports_of_a_bindings_file() {
     let source = "\
-#[wasm_bindgen(js_name=validateDocument)]
-pub fn validate_document(input: &str) -> String {}
+#[wasm_bindgen(js_name=printerCapabilities)]
+pub fn printer_capabilities() -> String {}
 /// Plain name.
 #[wasm_bindgen]
 pub fn plain() {}
@@ -192,14 +192,14 @@ pub async fn execute_plan(
 ";
     assert_eq!(
         exports(source),
-        ["validateDocument", "plain", "executePlan"]
+        ["printerCapabilities", "plain", "executePlan"]
     );
 }
 
 #[test]
 #[should_panic(expected = "an export that is not a function")]
 fn refuses_an_export_it_cannot_read() {
-    exports("#[wasm_bindgen]\npub struct Engine;\n");
+    exports("#[wasm_bindgen]\npub struct PrinterClient;\n");
 }
 
 #[test]
@@ -207,13 +207,14 @@ fn finds_a_missing_an_extra_and_a_repeated_row() {
     let bindings =
         "#[wasm_bindgen(js_name=a)]\npub fn a() {}\n#[wasm_bindgen(js_name=b)]\npub fn b() {}\n";
     let doc = "\
-| `Engine.run` | x |
+| `PrinterClient.run` | x |
+| `Engine.walk` | x |
 
 ## Today's functions
 
 Each of the 2 functions.
 
-| `a` | editor | `Engine.run` |
+| `a` | editor | `PrinterClient.run` |
 | `a` | editor | `Engine.walk` |
 | `c` | nobody | **Dropped:** |
 | `d` | nobody | something else |
@@ -221,7 +222,7 @@ Each of the 2 functions.
     assert_eq!(
         problems(bindings, doc),
         [
-            "a names Engine.walk, which no method table lists",
+            "a names no method and is not dropped: \"`Engine.walk`\"",
             "c is in the table but bindings.rs does not export it",
             "c gives no reason",
             "d is in the table but bindings.rs does not export it",

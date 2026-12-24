@@ -13,15 +13,11 @@ try {
     JSON.stringify({protocol:"m-series",source_commit:"wasm-browser-fixture",actions}),
     transport, timing, signal, progress,
   );
-  const fixture = await fetch("../../fixtures/wasm/equivalence.json").then((response) => response.json());
-  const documentJson = JSON.stringify(fixture.document);
-  // The full module, or the printers-only one built without the default
-  // feature `studio` (story E2-12), which has the 13 printer exports alone.
-  const studio = typeof wasm.renderMonoPage === "function";
+  // The printer module (story E2-22) has the 11 printer exports alone.
   const exportCount = Object.keys(wasm).filter(name => name !== "default" && name !== "initSync" && typeof wasm[name] === "function").length;
-  if (exportCount !== (studio ? 33 : 13)) throw new Error(`export count ${exportCount}`);
+  if (exportCount !== 11) throw new Error(`export count ${exportCount}`);
   // The recorded pages of fixtures/protocol/page-plans.json plan to the
-  // recorded plans on both builds.
+  // recorded plans.
   const hex = async text => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))].map(byte => byte.toString(16).padStart(2, "0")).join("");
   const pagePlans = await fetch("../../fixtures/protocol/page-plans.json").then(response => response.json());
   for (const test of pagePlans.cases) {
@@ -31,49 +27,14 @@ try {
     try { const text = wasm.plan(test.model, pages, options); actual = {length: new TextEncoder().encode(text).length, sha256: await hex(text)}; } catch (error) { actual = {error: String(error)}; }
     if (actual.error !== test.plan.error || actual.length !== test.plan.length || actual.sha256 !== test.plan.sha256) throw new Error(`page plan ${test.name}`);
   }
-  if (studio) {
-    if (wasm.validateDocument(documentJson) !== "[]") throw new Error("validation");
-    const templateCorpus = await fetch("../../fixtures/template/corpus.json").then(response => response.json());
-    for (const test of templateCorpus.cases) {
-      try {
-        const actual = wasm.evaluateTemplateContext(test.template, JSON.stringify(test.fields), test.locale, test.date);
-        if (test.error || actual !== test.output) throw new Error(`template ${test.name}: ${actual}`);
-      } catch (error) {
-        if (!test.error || !String(error).includes(test.error)) throw error;
-      }
-    }
-    const packed = [...wasm.renderPacked(documentJson)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-    if (packed !== fixture.expectedPackedHex) throw new Error("render bytes");
-    const renderGoldens = await fetch("../../fixtures/wasm/render-goldens.json").then(response => response.json());
-    for (const test of renderGoldens.cases) {
-      const bytes = wasm.renderPacked(JSON.stringify(test.document));
-      const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map(byte => byte.toString(16).padStart(2, "0")).join("");
-      if (bytes.length !== test.expectedPackedLength || digest !== test.expectedPackedSha256) throw new Error(`broad render golden ${test.name}`);
-    }
-    const optionPlan = JSON.parse(wasm.renderProtocolPlanWithOptions(documentJson, "m03", JSON.stringify({copies:2,density:8})));
-    if (optionPlan.actions.filter(action => action.action === "command-write" && action.name === "ESC @ init").length !== 2) throw new Error("protocol copies option");
-    if (!optionPlan.actions.some(action => action.action === "command-write" && action.name === "GS | density" && action.bytes.join() === "29,124,8")) throw new Error("protocol density option");
-    // Story E2-09: the page render then the page plan give the one-call plan.
-    const monoPage = wasm.renderMonoPage(documentJson);
-    if (monoPage.kind !== "mono" || !(monoPage.pixels instanceof Uint8Array) || typeof monoPage.media.widthUm !== "number") throw new Error("renderMonoPage page shape");
-    const pageOptions = JSON.stringify({copies:2,density:8});
-    if (wasm.plan("m03", [monoPage], pageOptions) !== wasm.renderProtocolPlanWithOptions(documentJson, "m03", pageOptions)) throw new Error("page plan");
-    if (wasm.plan("ql-1110nwb", [monoPage, monoPage], JSON.stringify({copies:2,batch:true})) !== wasm.renderProtocolBatchPlanWithOptions(JSON.stringify([fixture.document, fixture.document]), "ql-1110nwb", JSON.stringify({copies:2}))) throw new Error("page batch plan");
-  }
-  const phomemoFrames = [Uint8Array.of(0x1a, 0x05, 0x99), Uint8Array.of(0x1a, 0x04, 0xa2)];
-  if (JSON.stringify(JSON.parse(wasm.parseStatus("m110", phomemoFrames))) !== JSON.stringify({protocol:"m110", ...JSON.parse(wasm.parsePhomemoStatus(JSON.stringify(phomemoFrames.map(frame => [...frame]))))})) throw new Error("parseStatus");
-  if (studio) {
-    const pdf = wasm.renderBatchPdf(JSON.stringify([fixture.document, fixture.document]));
-    const pages = JSON.parse(wasm.normalizePdf(pdf, 254, false));
-    if (pages.length !== 2 || pages[0].rasterWidth !== 80 || pages[0].sourcePage !== 1 || pages[1].sourcePage !== 2) throw new Error("multipage PDF provenance");
-    let malformed = false;
-    try { wasm.normalizePdf(Uint8Array.from([1, 2, 3]), 72, true); } catch { malformed = true; }
-    if (!malformed) throw new Error("malformed PDF accepted");
-    const a4 = structuredClone(fixture.document);
-    a4.media = {width:210000,height:297000,unit:"micrometre",dpi:36,orientation:"portrait",printableBounds:{x:0,y:0,width:210000,height:297000},shape:"rectangle"};
-    a4.elements[0].transform = {x:0,y:0,width:210000,height:297000};
-    const stamps = JSON.parse(wasm.extractLaPostePdf("L24A", wasm.renderPdf(JSON.stringify(a4)), 36));
-    if (stamps.length !== 24 || stamps[0].sourcePage !== 1 || stamps[0].slot !== 1 || stamps[23].slot !== 24) throw new Error("La Poste PDF provenance");
+  // parseStatus decodes each status reply of tests/fixtures/status-frames.json
+  // to the text the native tests record.
+  const statusFixture = await fetch("./tests/fixtures/status-frames.json").then(response => response.json());
+  for (const test of statusFixture.cases) {
+    const frames = test.frames.map(frame => Uint8Array.from(frame.match(/../g) ?? [], byte => parseInt(byte, 16)));
+    let actual;
+    try { actual = {status: wasm.parseStatus(test.model, frames)}; } catch (error) { actual = {error: String(error)}; }
+    if (JSON.stringify(actual) !== JSON.stringify(test.expected)) throw new Error(`parseStatus ${test.name}`);
   }
   const usbWrites = [];
   const usb = new adapters.WebUsbTransport({
