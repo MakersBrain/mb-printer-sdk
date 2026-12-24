@@ -17,8 +17,9 @@ export type ResponseValidation =
     | "brother-system-report";
 
 /**
- * One action of a protocol plan, as the plan JSON names it, with each write's bytes as a `Uint8Array`. `executePlan`
- * takes the plan JSON, where they are arrays of numbers.
+ * One action of a plan of `plan` or `statusPlan`, as the plan JSON names it, with each write's bytes as a
+ * `Uint8Array`. `executePlan` takes the plan JSON, where they are arrays of numbers. The `collect-response` action of
+ * the Brother report and Wi-Fi plans is not listed: neither function returns it.
  */
 export type ProtocolPlanAction =
     | { action: "job-boundary"; kind: "start" | "end" }
@@ -26,14 +27,7 @@ export type ProtocolPlanAction =
     | { action: "command-write"; name: string; bytes: Uint8Array; atomic: boolean }
     | { action: "raster-write"; bytes: Uint8Array; logical_chunk: number; delay_after_each_physical_write_ms: number }
     | { action: "delay"; milliseconds: number }
-    | { action: "wait-for-response"; timeout_ms: number; fallback_delay_ms: number; validation: ResponseValidation }
-    | {
-          action: "collect-response";
-          timeout_ms: number;
-          idle_timeout_ms: number;
-          maximum_bytes: number;
-          validation: ResponseValidation;
-      };
+    | { action: "wait-for-response"; timeout_ms: number; fallback_delay_ms: number; validation: ResponseValidation };
 
 /** The plan `plan` returns: the keys of the plan JSON, in its order. */
 export interface ProtocolPlan {
