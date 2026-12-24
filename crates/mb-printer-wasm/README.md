@@ -17,7 +17,7 @@ Browser applications use the web export and initialize its WASM module:
 ```js
 import init, { plan, parseStatus, statusPlan } from "@makersbrain/printer-sdk/web";
 await init();
-const planJson = plan("m110", [page], JSON.stringify({ copies: 1 }));
+const protocolPlan = plan("m110", [page], JSON.stringify({ copies: 1 }));
 ```
 
 The module exports 11 functions:
@@ -28,9 +28,9 @@ The module exports 11 functions:
 | `printerCapabilities()` | the bundled printer catalogue as JSON |
 | `mediaPresets(modelId)` | every media a model can carry |
 | `matchMedia(modelId, widthMm, heightMm)` | the preset a printer reported, or `null` |
-| `plan(modelId, pages, optionsJson)` | the protocol plan of rendered pages |
+| `plan(modelId, pages, optionsJson)` | the protocol plan of rendered pages, its writes as bytes |
 | `protocolPlan(modelId, widthBytes, height, bytesJson)` | the plan of one packed raster, with a fixed 62 x 29 mm Brother media |
-| `statusPlan(modelId)` | a plan that only asks the printer for its status |
+| `statusPlan(modelId)` | a plan that only asks the printer for its status, its writes as bytes |
 | `parseStatus(modelId, frames)` | the status a printer returned to its `statusPlan` |
 | `decodeIpp(bytes, maximumMessageBytes)` | an IPP message as JSON |
 | `encodeIpp(messageJson, maximumMessageBytes)` | an IPP message as bytes |
@@ -44,11 +44,33 @@ camel-case protocol option object, including `copies`, `density`, feed,
 speed, offsets, TSPL media dimensions, Brother cut and compression settings
 and `continuous` job options, plus `batch` for a Brother native batch of
 several pages. Unknown option fields and unsafe zero copy or cut cadence
-values are rejected. It returns the plan as JSON.
+values are rejected. It returns the plan as an object, `ProtocolPlan`:
+`protocol`, `source_commit` and `actions`, each action as the plan JSON names
+it, with the `bytes` of each write a `Uint8Array`. `statusPlan` returns a
+`StatusPlan` of `actions` and `protocol` the same way. Written with each
+`Uint8Array` as an array of numbers, a plan is the plan JSON `executePlan`
+takes:
+
+```js
+const planJson = JSON.stringify(protocolPlan, (_key, value) =>
+  value instanceof Uint8Array ? Array.from(value) : value);
+```
 
 `parseStatus(modelId, frames)` decodes the `Uint8Array` status replies of a
 `statusPlan`: the model's `protocol`, the status, and for a Brother printer
 the matched media preset.
+
+`executePlan` takes the plan JSON or the plan object itself, a `statusPlan`
+object included, which executes the same bytes.
+
+Every fault the module detects, an argument of the wrong type included,
+makes the function throw (and `executePlan` reject with) a `PrinterError`,
+the safe wire error of the Studio architecture review plan:
+a plain object of `version` 1, a dotted `code` such as `printer.unknown_model`
+or `plan.continuous_length`, the code's fixed English `message`, and
+`details` of indices and a field pointer where they help. It never holds a
+value from the request. `fixtures/printer-errors.json` in the repository
+lists every code with its message and a request that triggers it.
 
 CommonJS Node applications use the synchronous Node export:
 

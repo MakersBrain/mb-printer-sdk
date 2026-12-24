@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 const fs = require("node:fs");
 const path = require("node:path");
+const {isDeepStrictEqual} = require("node:util");
 const wasm = require(process.argv[2]);
 // The printer module (story E2-22): its 11 exports, the execution contract,
-// the recorded pages of fixtures/protocol/page-plans.json and the status
-// replies of tests/fixtures/status-frames.json.
+// the recorded pages of fixtures/protocol/page-plans.json, the status
+// replies of tests/fixtures/status-frames.json and the error codes of
+// fixtures/printer-errors.json.
 const expectedExports = [
   "buildInfo", "decodeIpp", "encodeIpp", "executePlan", "matchMedia", "mediaPresets", "parseStatus", "plan",
   "printerCapabilities", "protocolPlan", "statusPlan",
@@ -12,6 +14,21 @@ const expectedExports = [
 const exported = Object.keys(wasm).filter(name => typeof wasm[name] === "function").sort();
 if (JSON.stringify(exported) !== JSON.stringify(expectedExports)) throw new Error(`exports diverged: ${exported.join(", ")}`);
 const planText = text => ({length: Buffer.byteLength(text), sha256: require("node:crypto").createHash("sha256").update(text).digest("hex")});
+// Story E2-37: plan and statusPlan return the plan with each write's bytes as
+// a Uint8Array; written with each as an array of numbers, it is the plan JSON
+// they returned before.
+const planJson = plan => JSON.stringify(plan, (_key, value) => value instanceof Uint8Array ? Array.from(value) : value);
+// Every export rejects with the wire error of section 8.2. The error codes
+// fixture names the error that each text the exports threw before story
+// E2-37 now is, so the records, which hold those texts, stay the reference.
+const printerErrors = JSON.parse(fs.readFileSync(path.join(__dirname, "../../fixtures/printer-errors.json"), "utf8"));
+const errorOf = new Map(printerErrors.cases.map(test => [test.text, test.error]));
+const wireFor = text => {
+  if (!errorOf.has(text)) throw new Error(`no case of printer-errors.json has the text ${JSON.stringify(text)}`);
+  return errorOf.get(text);
+};
+const isPlainObject = value => value !== null && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype;
+const sameError = (actual, text) => isPlainObject(actual) && isDeepStrictEqual(actual, wireFor(text));
 const execution = JSON.parse(fs.readFileSync(path.join(__dirname,"../mb-printer-native/tests/fixtures/execution-contract.json"),"utf8"));
 const matrixBytes = Array.from({length:execution.raster.widthBytes*execution.raster.height},(_,index)=>index&255);
 const debugValidation = value => value === "brother-status32" ? "BrotherStatus32" : "AnyNotification";
@@ -39,12 +56,16 @@ for (const test of pagePlans) {
   const pages = test.pages.map(recordedPage);
   const options = test.call === "batch" ? JSON.stringify({...JSON.parse(test.options), batch: true}) : test.options;
   let actual;
-  try { actual = planText(wasm.plan(test.model, pages, options)); } catch (error) { actual = {error: String(error)}; }
-  if (actual.error !== test.plan.error || actual.length !== test.plan.length || actual.sha256 !== test.plan.sha256) throw new Error(`WASM page-plans.json case diverged: ${test.name}: ${JSON.stringify(actual)}`);
+  try {
+    const plan = wasm.plan(test.model, pages, options);
+    if (!plan.actions.every(action => !("bytes" in action) || action.bytes instanceof Uint8Array)) throw new Error(`plan writes that are not bytes: ${test.name}`);
+    actual = planText(planJson(plan));
+  } catch (error) { actual = {error}; }
+  if (test.plan.error !== undefined ? !sameError(actual.error, test.plan.error) : actual.length !== test.plan.length || actual.sha256 !== test.plan.sha256) throw new Error(`WASM page-plans.json case diverged: ${test.name}: ${JSON.stringify(actual)}`);
 }
 // plan reads each page from JavaScript and refuses what is not a packed mono page.
 const goodPage = recordedPage(pagePlans.find(test => test.model === "m03" && test.call === "single").pages[0]);
-const planError = (pages, options = "{}") => { try { wasm.plan("m03", pages, options); } catch (error) { return String(error); } throw new Error("plan accepted an invalid page"); };
+const planError = (pages, options = "{}") => { try { wasm.plan("m03", pages, options); } catch (error) { return error; } throw new Error("plan accepted an invalid page"); };
 for (const [pages, expected] of [
   [[{...goodPage, kind: "grey"}], "page 0: only a mono page can be planned"],
   [[{...goodPage, pixels: [...goodPage.pixels]}], "page 0: pixels must be a Uint8Array"],
@@ -59,17 +80,17 @@ for (const [pages, expected] of [
   [[goodPage, goodPage], "a job that is not a batch plans exactly one page"],
   [Array(1500).fill(goodPage), "a job that is not a batch plans exactly one page"],
 ]) {
-  if (planError(pages) !== expected) throw new Error(`plan page check diverged: ${planError(pages)}`);
+  if (!sameError(planError(pages), expected)) throw new Error(`plan page check diverged: ${JSON.stringify(planError(pages))}`);
 }
-if (planError(Array(1500).fill(goodPage), '{"batch":true}') !== "batch document count exceeds processing limit") throw new Error("plan batch count diverged");
+if (!sameError(planError(Array(1500).fill(goodPage), '{"batch":true}'), "batch document count exceeds processing limit")) throw new Error("plan batch count diverged");
 // Past the batch count, the pages are not read: the count error comes even
 // when they are too large together, after the options' errors.
 const largePage = {...goodPage, width: 8000, height: 1000, pixels: new Uint8Array(1000 * 1000)};
-if (planError(Array(1001).fill(largePage), '{"batch":true}') !== "batch document count exceeds processing limit") throw new Error("plan batch count of large pages diverged");
-if (planError(Array(1001).fill(largePage), '{"retry":true}') !== planError([goodPage], '{"retry":true}')) throw new Error("plan options error before the count diverged");
-if (planError(Array(60).fill(largePage), '{"batch":true}') !== "pages exceed processing limit") throw new Error("plan total pixel limit diverged");
-// Whatever JavaScript passes, plan and parseStatus refuse it with a string
-// and never throw through WebAssembly: values that are not arrays, and
+if (!sameError(planError(Array(1001).fill(largePage), '{"batch":true}'), "batch document count exceeds processing limit")) throw new Error("plan batch count of large pages diverged");
+if (!isDeepStrictEqual(planError(Array(1001).fill(largePage), '{"retry":true}'), planError([goodPage], '{"retry":true}')) || planError([goodPage], '{"retry":true}').code !== "request.invalid_json") throw new Error("plan options error before the count diverged");
+if (!sameError(planError(Array(60).fill(largePage), '{"batch":true}'), "pages exceed processing limit")) throw new Error("plan total pixel limit diverged");
+// Whatever JavaScript passes, plan and parseStatus refuse it with a wire
+// error and never throw through WebAssembly: values that are not arrays, and
 // getters, proxy traps and subclasses that throw.
 const throwing = () => { throw new Error("getter"); };
 const throwingIndex = value => { const array = [value]; Object.defineProperty(array, 0, {get: throwing}); return array; };
@@ -89,9 +110,9 @@ for (const [pages, expected] of [
   [[{...goodPage, pixels: new Proxy(goodPage.pixels, {getPrototypeOf: throwing})}], "page 0: pixels must be a Uint8Array"],
   [[{...goodPage, pixels: new Proxy(goodPage.pixels, {get(target, key) { if (key === "length") return target.length; throwing(); }})}], "page 0: pixels must be a Uint8Array"],
 ]) {
-  if (planError(pages) !== expected) throw new Error(`plan robustness diverged: ${planError(pages)} != ${expected}`);
+  if (!sameError(planError(pages), expected)) throw new Error(`plan robustness diverged: ${JSON.stringify(planError(pages))} != ${expected}`);
 }
-const statusError = frames => { try { wasm.parseStatus("m110", frames); } catch (error) { return String(error); } throw new Error("parseStatus accepted invalid frames"); };
+const statusError = frames => { try { wasm.parseStatus("m110", frames); } catch (error) { return error; } throw new Error("parseStatus accepted invalid frames"); };
 const frame = Uint8Array.of(0x1a, 0x05, 0x99);
 for (const [frames, expected] of [
   [null, "status frames must be an array"],
@@ -104,7 +125,7 @@ for (const [frames, expected] of [
   [[[0x1a, 0x05, 0x99]], "status frame 0 must be a Uint8Array"],
   [Array(100001).fill(frame), "status frames exceed processing limit"],
 ]) {
-  if (statusError(frames) !== expected) throw new Error(`parseStatus robustness diverged: ${statusError(frames)} != ${expected}`);
+  if (!sameError(statusError(frames), expected)) throw new Error(`parseStatus robustness diverged: ${JSON.stringify(statusError(frames))} != ${expected}`);
 }
 // Refusals leave nothing behind in the module: many of them, then a valid
 // call still plans.
@@ -113,10 +134,10 @@ for (let index = 0; index < 20000; index += 1) {
   statusError(null);
   planError(throwingIndex(goodPage));
 }
-if (JSON.parse(wasm.plan("m03", [goodPage], "{}")).protocol !== "m-series") throw new Error("plan of one page failed");
+if (wasm.plan("m03", [goodPage], "{}").protocol !== "m-series") throw new Error("plan of one page failed");
 // plan reads the job options in the WebAssembly build too: two copies, each
 // with its own init, at the density asked for.
-const optionPlan = JSON.parse(wasm.plan("m03", [goodPage], JSON.stringify({copies: 2, density: 8})));
+const optionPlan = wasm.plan("m03", [goodPage], JSON.stringify({copies: 2, density: 8}));
 const optionCommands = name => optionPlan.actions.filter(action => action.action === "command-write" && action.name === name);
 if (optionCommands("ESC @ init").length !== 2) throw new Error("WASM copies option diverged");
 const densities = optionCommands("GS | density").map(action => Array.from(action.bytes).join());
@@ -130,9 +151,59 @@ let namedMedia = 0;
 for (const test of statusFixture.cases) {
   const frames = test.frames.map(frame => new Uint8Array(Buffer.from(frame, "hex")));
   let actual;
-  try { actual = {status: wasm.parseStatus(test.model, frames)}; } catch (error) { actual = {error: String(error)}; }
-  if (JSON.stringify(actual) !== JSON.stringify(test.expected)) throw new Error(`parseStatus diverged: ${test.name}: ${JSON.stringify(actual)} != ${JSON.stringify(test.expected)}`);
+  try { actual = {status: wasm.parseStatus(test.model, frames)}; } catch (error) { actual = {error}; }
+  const same = test.expected.error !== undefined ? sameError(actual.error, test.expected.error) : actual.status === test.expected.status;
+  if (!same) throw new Error(`parseStatus diverged: ${test.name}: ${JSON.stringify(actual)} != ${JSON.stringify(test.expected)}`);
   if (actual.status?.includes('"media":{')) namedMedia += 1;
 }
 if (namedMedia < 2) throw new Error(`parseStatus named the media of only ${namedMedia} replies`);
-console.log("Node/WASM shared fixture equivalence passed (printer module)");
+// statusPlan returns its plan with the writes as bytes too: its actions,
+// then its protocol, and executePlan takes it written as plan JSON.
+const statusPlan = wasm.statusPlan("m110");
+if (JSON.stringify(Object.keys(statusPlan)) !== '["actions","protocol"]' || statusPlan.protocol !== "m110") throw new Error("statusPlan keys diverged");
+const statusWrites = statusPlan.actions.filter(action => action.action === "command-write");
+if (statusWrites.length === 0 || !statusWrites.every(action => action.bytes instanceof Uint8Array && action.bytes[0] === 0x1f && action.bytes[1] === 0x11)) throw new Error("statusPlan writes diverged");
+if (!planJson(statusPlan).includes('"bytes":[31,17,')) throw new Error("statusPlan JSON diverged");
+// Story E2-37: every case of fixtures/printer-errors.json rejects with its
+// wire error, a plain object of the fixture's codes, and no error holds the
+// marker string the requests put where request data could reach a message.
+const decode = value => {
+  if (Array.isArray(value)) return value.map(decode);
+  if (value === null || typeof value !== "object") return value;
+  if ("$bytes" in value) return Uint8Array.from(Buffer.from(value.$bytes, "hex"));
+  if ("$zeros" in value) return new Uint8Array(value.$zeros);
+  if ("$string" in value) return value.$string.repeat(value.$times);
+  if ("$repeat" in value) return Array(value.$times).fill(decode(value.$repeat));
+  if ("$transport" in value) {
+    const transport = {writes: [], async subscribeNotifications() { return false; }, async write(bytes) { this.writes.push(Array.from(bytes)); }, async waitForResponse() { return {kind: "timeout"}; }};
+    const limit = value.$transport.payloadLimit;
+    return Object.defineProperty(transport, "payloadLimit", {get() { if (limit === "$throws") throw new Error("e2-37-marker"); return limit; }});
+  }
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, decode(item)]));
+};
+(async () => {
+  const messages = new Map(printerErrors.codes.map(({code, message}) => [code, message]));
+  const seen = new Set();
+  for (const test of printerErrors.cases) {
+    let error;
+    try { await wasm[test.export](...decode(test.args)); } catch (thrown) { error = thrown; }
+    if (error === undefined) throw new Error(`printer-errors.json case resolved: ${test.name}`);
+    if (!isPlainObject(error) || !isDeepStrictEqual(error, test.error)) throw new Error(`printer-errors.json case diverged: ${test.name}: ${JSON.stringify(error)}`);
+    if (messages.get(error.code) !== error.message || JSON.stringify(error).includes("e2-37-marker")) throw new Error(`printer-errors.json message diverged: ${test.name}`);
+    seen.add(error.code);
+  }
+  if (seen.size !== messages.size) throw new Error(`printer-errors.json codes without a case: ${[...messages.keys()].filter(code => !seen.has(code)).join(", ")}`);
+  // Each accepted request resolves alike from both its argument lists and
+  // writes the same bytes: a plan object executes as its plan JSON.
+  for (const test of printerErrors.accepted) {
+    const [args, sameAs] = [decode(test.args), decode(test.sameAs)];
+    const [result, expected] = [await wasm[test.export](...args), await wasm[test.export](...sameAs)];
+    if (result.status !== "completed" || !isDeepStrictEqual(result, expected) || args[1].writes.length === 0 || !isDeepStrictEqual(args[1].writes, sameAs[1].writes)) throw new Error(`printer-errors.json accepted request diverged: ${test.name}`);
+  }
+  // The status plans the module returns execute as they are.
+  for (const model of ["m110", "ql-1100"]) {
+    const result = await wasm.executePlan(wasm.statusPlan(model), decode({$transport: {payloadLimit: 512}}), {});
+    if (result.status !== "completed") throw new Error(`statusPlan object of ${model} not executed: ${JSON.stringify(result)}`);
+  }
+  console.log("Node/WASM shared fixture equivalence passed (printer module)");
+})().catch(error => { console.error(error); process.exitCode = 1; });

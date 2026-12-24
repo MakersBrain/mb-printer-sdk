@@ -60,12 +60,6 @@ extern "C" {
     #[wasm_bindgen(typescript_type = "BrowserTransport")]
     pub type BrowserTransport;
 
-    #[wasm_bindgen(method, getter, structural, js_name = payloadLimit)]
-    fn payload_limit_value(this: &BrowserTransport) -> JsValue;
-
-    #[wasm_bindgen(method, getter, structural, js_name = commandPayloadLimit)]
-    fn command_limit_value(this: &BrowserTransport) -> JsValue;
-
     #[wasm_bindgen(method, structural, catch, js_name = subscribeNotifications)]
     fn subscribe_notifications_js(
         this: &BrowserTransport,
@@ -184,9 +178,20 @@ impl JsTransport {
         Ok(number as usize)
     }
 
+    /// A limit of the transport, read with `Reflect.get`, so that a
+    /// transport that is not an object, or whose getter or proxy trap
+    /// throws, is an error and no JavaScript exception crosses WebAssembly.
+    fn limit_value(&self, name: &str) -> Result<JsValue, TransportError> {
+        if !self.inner.is_object() {
+            return Err(invalid_configuration("browser transport is not an object"));
+        }
+        Reflect::get(&self.inner, &JsValue::from_str(name))
+            .map_err(|_| invalid_configuration(format!("browser transport {name} threw")))
+    }
+
     pub fn validate_limits(&self) -> Result<(), TransportError> {
-        Self::limit(self.inner.payload_limit_value(), "payload limit")?;
-        let command = self.inner.command_limit_value();
+        Self::limit(self.limit_value("payloadLimit")?, "payload limit")?;
+        let command = self.limit_value("commandPayloadLimit")?;
         if !command.is_null() && !command.is_undefined() {
             Self::limit(command, "command limit")?;
         }
@@ -196,11 +201,15 @@ impl JsTransport {
 
 impl Transport for JsTransport {
     fn payload_limit(&self) -> usize {
-        Self::limit(self.inner.payload_limit_value(), "payload limit").unwrap_or(0)
+        self.limit_value("payloadLimit")
+            .and_then(|value| Self::limit(value, "payload limit"))
+            .unwrap_or(0)
     }
 
     fn command_limit(&self) -> usize {
-        let value = self.inner.command_limit_value();
+        let Ok(value) = self.limit_value("commandPayloadLimit") else {
+            return 0;
+        };
         if value.is_null() || value.is_undefined() {
             self.payload_limit()
         } else {

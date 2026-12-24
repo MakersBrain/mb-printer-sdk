@@ -79,10 +79,13 @@ enum Outcome<T> {
 }
 
 impl<T> Outcome<T> {
-    fn of(result: Result<T, String>) -> Self {
+    /// The value, or the error's text, which the records hold.
+    fn of(result: Result<T, mb_printer_wasm::PrinterError>) -> Self {
         match result {
             Ok(value) => Self::Done(value),
-            Err(error) => Self::Failed { error },
+            Err(error) => Self::Failed {
+                error: error.text().to_owned(),
+            },
         }
     }
 }
@@ -209,12 +212,17 @@ fn replan(case: &PageRecord) -> PageRecord {
         })
         .collect();
     let planned: Vec<page::Page> = pages.iter().map(Page::page).collect();
-    let plan = mb_printer_wasm::plan_json(
-        &case.model,
-        &planned,
-        &plan_options(&case.call, &case.options),
-    )
-    .map(|text| PlanText {
+    let options = plan_options(&case.call, &case.options);
+    let plan = mb_printer_wasm::plan_json(&case.model, &planned, &options);
+    // Story E2-37: `plan` returns the plan with its writes taken out, which
+    // put back as arrays of numbers are the plan JSON, or the same error.
+    assert_eq!(
+        mb_printer_wasm::plan_bytes(&case.model, &planned, &options).map(|plan| plan.to_json()),
+        plan,
+        "{}",
+        case.name
+    );
+    let plan = plan.map(|text| PlanText {
         length: text.len(),
         sha256: sha256(text.as_bytes()),
     });
