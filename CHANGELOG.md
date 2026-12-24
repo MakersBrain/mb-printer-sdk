@@ -21,7 +21,12 @@ The first entry comes after the 0.2.0 release, which is tagged on
   (`invalid-plan-json`, `invalid-options` and `invalid-transport`, now
   `execute.invalid_plan`, `execute.invalid_timing` and
   `execute.invalid_transport`). What `executePlan` resolves to is
-  unchanged. The 29 codes and their messages are in the new
+  unchanged. Every string, number and `Uint8Array` argument is now checked
+  (`request.invalid_argument`), since wasm-bindgen does not check them in a
+  release build, and `executePlan` with a transport that is not an object,
+  or whose `payloadLimit` getter throws, now rejects with
+  `execute.invalid_transport` instead of throwing an uncaught exception and
+  never settling. The 29 codes and their messages are in the new
   `fixtures/printer-errors.json`, with a request that triggers each, the
   wire error and the text the export threw before; it runs natively
   (`tests/printer_errors.rs`), in Node and in Chromium, and
@@ -31,7 +36,8 @@ The first entry comes after the 0.2.0 release, which is tagged on
   the package types them as `ProtocolPlan`, `StatusPlan` and
   `ProtocolPlanAction`, and the error as `PrinterError`. Written with each
   `Uint8Array` as an array of numbers, the plan is the JSON they returned
-  before, byte for byte, which `executePlan` still takes; every record of
+  before, byte for byte, which `executePlan` still takes, as it now takes
+  the plan object itself and executes the same bytes; every record of
   `fixtures/protocol/page-plans.json` is unchanged. `protocolPlan` still
   returns JSON text. In Rust, the functions of `mb-printer-wasm` return
   `PrinterError` (with `ErrorCode` and `ErrorDetails`) instead of `String`

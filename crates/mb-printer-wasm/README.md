@@ -60,8 +60,12 @@ const planJson = JSON.stringify(protocolPlan, (_key, value) =>
 `statusPlan`: the model's `protocol`, the status, and for a Brother printer
 the matched media preset.
 
-Every function that can fail throws (and `executePlan` rejects with) a
-`PrinterError`, the safe wire error of the Studio architecture review plan:
+`executePlan` takes the plan JSON or the plan object itself, which executes
+the same bytes.
+
+Every fault the module detects, an argument of the wrong type included,
+makes the function throw (and `executePlan` reject with) a `PrinterError`,
+the safe wire error of the Studio architecture review plan:
 a plain object of `version` 1, a dotted `code` such as `printer.unknown_model`
 or `plan.continuous_length`, the code's fixed English `message`, and
 `details` of indices and a field pointer where they help. It never holds a

@@ -49,10 +49,10 @@ E2-09 (below); `prepare` is new.
 | `PrinterClient.mediaPresets` | `media_presets(model: &str)` (exists) | `media::presets_for` |
 | `PrinterClient.matchMedia` | `match_media(model: &str, width_mm: f64, height_mm: f64)` (exists) | `media::match_media` |
 | `PrinterClient.prepare` | `prepare(pages: js_sys::Array, raster_json: &str) -> Result<js_sys::Array, JsValue>` | `raster::prepare` (dithering moves there in phase 4, plan 3.2) |
-| `PrinterClient.plan` | `plan(model: &str, pages: js_sys::Array, media_json: &str, options_json: &str) -> Result<JsValue, JsValue>` | `raster::prepare` for grey and colour pages, then `language::PageLanguage::plan` of the model's page language (`protocol::plan_with`, within `limits::PlanLimits`). `options_json` carries the operator's extra feed of a continuous job (`extraFeedBeforeUm`, `extraFeedAfterUm`, as `page::ContinuousJobOptions` requires today), which the model's `continuousMedia` bounds (`minimum_extra_feed_mm`, `maximum_extra_feed_mm`) |
-| `PrinterClient.statusPlan` | `status_plan(model: &str)` (exists) | `PageLanguage::status_plan` (`protocol::status_plan`) |
-| `PrinterClient.parseStatus` | `parse_status(model: &str, frames: js_sys::Array) -> Result<String, JsValue>` | `PageLanguage::parse_status` (`protocol::brother_parse_status`, `protocol::phomemo_parse_status`), then `media::match_media` to name the media |
-| `PrinterClient.execute` | `execute_plan(plan, transport, timing, signal, on_progress)` (exists, `executePlan`) | `mb_printer_executor::execute_with_options` |
+| `PrinterClient.plan` | `plan(model, pages, options_json) -> Result<JsValue, JsValue>` (exists for mono pages; resolves to a `ProtocolPlan`, throws a `PrinterError`) | `raster::prepare` for grey and colour pages, then `language::PageLanguage::plan` of the model's page language (`protocol::plan_with`, within `limits::PlanLimits`). `options_json` carries the operator's extra feed of a continuous job (`extraFeedBeforeUm`, `extraFeedAfterUm`, as `page::ContinuousJobOptions` requires today), which the model's `continuousMedia` bounds (`minimum_extra_feed_mm`, `maximum_extra_feed_mm`) |
+| `PrinterClient.statusPlan` | `status_plan(model) -> Result<JsValue, JsValue>` (exists; resolves to a `StatusPlan`, throws a `PrinterError`) | `PageLanguage::status_plan` (`protocol::status_plan`) |
+| `PrinterClient.parseStatus` | `parse_status(model, frames) -> Result<String, JsValue>` (exists; status JSON, throws a `PrinterError`) | `PageLanguage::parse_status` (`protocol::brother_parse_status`, `protocol::phomemo_parse_status`), then `media::match_media` to name the media |
+| `PrinterClient.execute` | `execute_plan(plan, transport, timing, signal, on_progress)` (exists, `executePlan`; takes plan JSON or a `ProtocolPlan`, rejects with a `PrinterError`) | `mb_printer_executor::execute_with_options` |
 
 A page in `pages` is an object with `kind`, `width`, `height`, `dpi` and a
 `Uint8Array` of pixels (or of PDF bytes), as `PrinterPage` in `engine.ts`
@@ -131,6 +131,13 @@ output cap of the JSON it had: a plan whose JSON would be over 128 MiB is
 refused with `plan.too_large`, as before. `protocolPlan`, which only the
 equivalence tests call, still returns JSON text.
 
+`executePlan` takes either form: plan JSON, or the object itself, which the
+bindings write as its plan JSON (each `Uint8Array` as an array of numbers)
+before they read it, so `executePlan(plan(...), transport)` executes the same
+bytes as `executePlan` of its JSON. Any other value is refused with
+`execute.invalid_plan`. The `accepted` list of `fixtures/printer-errors.json`
+checks this in Node and Chromium.
+
 ## What crosses as bytes
 
 Following section 8.3 of the
@@ -149,8 +156,9 @@ a progress callback, as `executePlan` does today.
 
 ## Errors
 
-Since story E2-37 every export that can fail rejects (or, synchronously,
-throws) with the wire error of section 8.2 of the architecture review plan,
+Since story E2-37 every fault the printer module detects makes the export
+reject (or, synchronously, throw) with the wire error of section 8.2 of the
+architecture review plan,
 built by the bindings as a plain object: `version` 1, a dotted lower-case
 `code`, the code's fixed English `message`, and `details` when they help,
 which hold only indices (`item`, a status frame; `page`, a page of `plan`)
@@ -170,6 +178,19 @@ parser's text), and `executePlan` rejected with an `Error` with a `code`
 `executePlan` resolves to is unchanged: a result with a `status`, and for a
 failed or cancelled run an `errorCode` and `error`.
 
+The faults the module detects are the request faults of the table below: an
+argument of another type than the export's (every string, number and
+`Uint8Array` argument is taken as a `JsValue` and checked, because
+wasm-bindgen does not check them in a release build), a value out of range,
+JSON that does not parse, and what the printer cannot do. For `executePlan`
+they are a plan that is neither plan JSON nor a plan object, a timing
+override that is not valid, and a transport that is not an object, whose
+`payloadLimit` or `commandPayloadLimit` getter throws, or whose limits are
+not positive whole numbers. Not detected: a transport method that is missing
+or not a function, which fails the run (an `ExecutionResult` with an
+`errorCode`), not the call; and a module that traps (it stops for good, as
+any WebAssembly module does).
+
 `fixtures/printer-errors.json` holds every code with its message, and cases
 that each give an export a request that fails with one of them, with the
 wire error and the text the export threw before. In Rust the error is
@@ -181,7 +202,7 @@ records hold and which never crosses into JavaScript. The codes:
 | --- | --- |
 | `request.too_large` | a JSON argument, or the status frames together, over the 16 MiB encoded input limit |
 | `request.invalid_json` | a JSON argument that does not parse, or not as the export reads it (an unknown options field) |
-| `request.invalid_argument` | pages or frames that are not an array, a frame that is not a `Uint8Array` (`details.item`), IPP limits below the header |
+| `request.invalid_argument` | an argument of another type than the export's (a model or options that are not a string, IPP data that is not a `Uint8Array`, a size or limit that is not a whole number in range), pages or frames that are not an array, a frame that is not a `Uint8Array` (`details.item`), IPP limits below the header |
 | `printer.unknown_model` | a model id the catalogue does not hold |
 | `printer.status_unsupported` | the status plan or status of a printer without one (TSPL) |
 | `page.invalid` | a page of `plan` that is not a packed mono page of its size, dpi and media (`details.page`, `details.field`), or a raster of `protocolPlan` that does not match its size |
@@ -205,16 +226,17 @@ records hold and which never crosses into JavaScript. The codes:
 | `status.invalid_reply` | a Brother reply that is not 32 bytes of the status header |
 | `ipp.invalid` | an IPP message that cannot be decoded or encoded |
 | `ipp.too_large` | an IPP message over its limits |
-| `execute.invalid_plan` | plan JSON that `executePlan` cannot read |
+| `execute.invalid_plan` | a plan that is neither plan JSON nor a plan object, or that `executePlan` cannot read |
 | `execute.invalid_timing` | a timing override that is not valid |
-| `execute.invalid_transport` | a transport with invalid payload limits |
+| `execute.invalid_transport` | a transport that is not an object, whose limit getter throws, or whose payload limits are invalid |
 
 `crates/mb-printer-wasm/tests/printer_errors.rs` checks the codes and
 messages against `ErrorCode`, runs the cases that reach a Rust function
 natively, and checks that every code has a case, that no text stands for two
 codes, that every error text of the page-plan and status records is a case's
-text, and that no error holds the marker string the requests put where
-request data could reach a message. `wasm-node-equivalence.cjs` runs every
+text, that every request holds the marker string where request data could
+reach a message except the cases it names in `UNMARKED`, and that no error
+holds that marker. `wasm-node-equivalence.cjs` runs every
 case in Node and `browser-equivalence.html` in Chromium, and both read the
 recorded error texts of `page-plans.json` and `status-frames.json` as the
 wire error the fixture gives for each.
@@ -234,7 +256,7 @@ wire error the fixture gives for each.
 ## Today's functions
 
 Each of the 11 functions that `crates/mb-printer-wasm/src/wasm/bindings.rs`
-exports today (`executePlan` at line 376), in the order of that file, and the
+exports today (`executePlan` near line 670), in the order of that file, and the
 methods that replace it. A row whose last column starts with **Dropped:** or
 **Stays outside:** gives the reason. 10 of the 11 wrap a plain function of
 `crates/mb-printer-wasm/src/lib.rs`; `executePlan` calls
