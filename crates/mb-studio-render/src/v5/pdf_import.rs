@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Memory-safe, pure-Rust PDF normalization for native and browser/WASM callers.
-use crate::{laposte::NormalizedPage, limits::ProcessingLimits, raster::GrayRaster};
+use crate::v5::{laposte::NormalizedPage, limits::ProcessingLimits, raster::GrayRaster};
 use hayro::hayro_interpret::InterpreterSettings;
 use hayro::hayro_syntax::Pdf;
 use hayro::vello_cpu::color::palette::css::WHITE;

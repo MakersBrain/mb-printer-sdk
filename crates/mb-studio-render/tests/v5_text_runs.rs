@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Document v5: text in styled runs, with an embedded face and with the built-in one.
-use mb_printer_core::document::{Element, TextRun};
-use mb_printer_core::raster::MonoRaster;
-use mb_printer_core::{Document, ValidationError, materialize, render};
+use mb_studio_render::v5::document::{Element, TextRun};
+use mb_studio_render::v5::raster::MonoRaster;
+use mb_studio_render::v5::{Document, ValidationError, materialize, render};
 use std::collections::BTreeMap;
 
 /// ttf-parser's AGPL-compatible demo font (upright), the same face the render tests embed.

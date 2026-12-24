@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Document v5: italic and underlined text, with an embedded face and with the built-in one.
-use mb_printer_core::raster::MonoRaster;
-use mb_printer_core::{Document, render};
+use mb_studio_render::v5::raster::MonoRaster;
+use mb_studio_render::v5::{Document, render};
 
 /// ttf-parser's AGPL-compatible demo font (upright), the same face the render tests embed.
 const DEMO_FONT: &str = include_str!("fixtures/demo-font.ttf.base64");

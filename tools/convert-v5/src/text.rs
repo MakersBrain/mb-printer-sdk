@@ -555,7 +555,7 @@ impl<'a> Fonts<'a> {
                 let described = state_bytes
                     .clone()
                     .or_else(|| {
-                        in_file.and_then(mb_printer_core::document::Resource::decoded_bytes)
+                        in_file.and_then(mb_studio_render::v5::document::Resource::decoded_bytes)
                     })
                     .and_then(|bytes| sfnt::describe(&bytes));
                 // The resource's name without its extension, the family the

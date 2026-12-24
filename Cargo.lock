@@ -1981,6 +1981,7 @@ dependencies = [
  "js-sys",
  "mb-printer-core",
  "mb-printer-executor",
+ "mb-studio-render",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -1993,16 +1994,28 @@ dependencies = [
 name = "mb-studio-render"
 version = "0.1.0"
 dependencies = [
+ "barcoders",
  "base64",
  "crc32fast",
  "flate2",
+ "font8x8",
+ "fontdue",
+ "hayro",
+ "image",
  "json-serde",
  "jsonschema",
  "mb-printer-core",
+ "png 0.18.1",
+ "qrcode",
  "regress",
+ "resvg",
+ "rustybuzz",
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "thiserror 2.0.20",
+ "tracing",
+ "wuff",
  "zip",
 ]
 

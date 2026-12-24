@@ -7,9 +7,9 @@
 //! This test calls the plain Rust functions behind them natively,
 //! `render_protocol_plan_with_options` and
 //! `render_protocol_batch_plan_with_options`, which is the code the browser
-//! runs, and `render::render_for_printer_with_limits` for the head raster
-//! they plan from: the page after the Brother media fit, the rotation and the
-//! head placement.
+//! runs, and `render_head_raster` for the head raster they plan from: the
+//! page after the Brother media fit, the rotation and the head placement,
+//! as the exports render, pack and fit it.
 //!
 //! `fixtures/thermal-plan/records.json` holds one record per case: its inputs
 //! by name (the documents, the model, the options text the editor would
@@ -43,7 +43,8 @@
 //! that is meant to change what prints; without it the test compares and
 //! names every case that differs.
 use base64::Engine as _;
-use mb_printer_core::{Document, capabilities, limits::ProcessingLimits, render};
+use mb_printer_core::capabilities;
+use mb_studio_render::v5::{Document, limits::ProcessingLimits, render};
 use serde::Serialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -583,8 +584,8 @@ fn continuous_options(copies: u64, cut_mode: &'static str, chain_copies: bool) -
 }
 
 /// The document limits the WebAssembly exports render with
-/// (`processing_limits()` in `src/lib.rs`). They feed only the render and
-/// the head fitting here, which read none of the plan limits.
+/// (`processing_limits()` in `src/lib.rs`). They feed only the render of
+/// the recorded pages here.
 fn limits() -> ProcessingLimits {
     ProcessingLimits::default()
 }
@@ -688,12 +689,7 @@ fn head(text: &str, model: &str) -> Outcome<Head> {
         Ok(document) => document,
         Err(error) => return Outcome::failed(error),
     };
-    match render::render_for_printer_with_limits(
-        &document,
-        &printer(model),
-        render::options_for_document(&document),
-        &limits(),
-    ) {
+    match mb_printer_wasm::render_head_raster(&document, &printer(model)) {
         Ok(raster) => Outcome::Done(Head {
             width_bytes: raster.width_bytes,
             height: raster.height,

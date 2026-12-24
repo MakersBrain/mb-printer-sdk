@@ -14,6 +14,11 @@ readme = "README.md"
 keywords = ["thermal-printer", "label", "wasm", "webassembly"]
 categories = ["wasm", "graphics"]
 include = ["/src/**", "/tests/**", "/build.rs", "/Cargo.toml", "/README.md", "/LICENSE"]
+# Not published while it takes the v5 document code from mb-studio-render
+# (story E2-11), which is never published: cargo cannot package a crate whose
+# dependency no registry holds. The npm package is built from it as before.
+# Story E2-22 removes that dependency, and with it this line.
+publish = false
 
 [lints]
 workspace = true
@@ -22,6 +27,9 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 mb-printer-core = { version = "=0.1.0", path = "../mb-printer-core" }
 mb-printer-executor = { version = "=0.1.0", path = "../mb-printer-executor" }
+# The v5 document code, with the PDF import, until story E2-22 takes the
+# Studio exports out of this crate.
+mb-studio-render = { version = "=0.1.0", path = "../mb-studio-render", default-features = false, features = ["v5", "import-pdf"] }
 serde_json.workspace = true
 serde.workspace = true
 # tests/thermal_plan_records.rs hashes rasters and plans and stores the page

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-use mb_printer_core::Document;
-use mb_printer_core::schema_types_generated::{
+use mb_studio_render::v5::Document;
+use mb_studio_render::v5::schema_types_generated::{
     ELEMENT_DISCRIMINATORS, MbLabelV5Dto, SchemaElementKind,
 };
 use std::collections::BTreeSet;

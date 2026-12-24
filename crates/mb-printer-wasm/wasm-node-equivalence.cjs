@@ -27,7 +27,7 @@ for (const test of templateCorpus.cases) {
     if (!test.error || !String(error).includes(test.error)) throw error;
   }
 }
-const materializeFixture = JSON.parse(fs.readFileSync(path.join(__dirname, "../mb-printer-core/fixtures/materialize/parity.json"), "utf8"));
+const materializeFixture = JSON.parse(fs.readFileSync(path.join(__dirname, "../mb-studio-render/fixtures/materialize/parity.json"), "utf8"));
 const materializeDocument = JSON.stringify(materializeFixture.document);
 const materialized = JSON.parse(wasm.materializeRecord(
   materializeDocument,

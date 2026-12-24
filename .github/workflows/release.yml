@@ -70,8 +70,10 @@ jobs:
           # which publish = false keeps out of the registry cargo package builds,
           # so it cannot be packaged and is never released. For the same reason
           # mb-printer-agent cannot be packaged without mb-printer-agent-proto;
-          # both have publish = false and are never released.
-          cargo package --workspace --exclude convert-v5 --exclude mb-printer-agent --exclude mb-printer-agent-proto --locked --no-verify
+          # both have publish = false and are never released. mb-printer-wasm has
+          # publish = false until story E2-22 for the same reason: it depends on
+          # mb-studio-render for the v5 document code.
+          cargo package --workspace --exclude convert-v5 --exclude mb-printer-agent --exclude mb-printer-agent-proto --exclude mb-printer-wasm --locked --no-verify
       - run: cd target/package/mb-printer-core-$(cat VERSION) && cargo test --locked
       - run: npm ci && npm run build && npm run test:schema && npm run test:wasm-node
         working-directory: crates/mb-printer-wasm
@@ -100,8 +102,9 @@ jobs:
       - name: Collect release artifacts and checksums
         run: |
           mkdir release-artifacts
-          # Only the crates that publish; mb-studio-render (publish = false) stays out.
-          for crate in mb-printer-core mb-printer-executor mb-printer-native mb-printer-wasm; do
+          # Only the crates that publish; mb-studio-render (publish = false) stays
+          # out, and so does mb-printer-wasm until story E2-22.
+          for crate in mb-printer-core mb-printer-executor mb-printer-native; do
             cp target/package/"$crate"-[0-9]*.crate release-artifacts/
           done
           cp crates/mb-printer-wasm/makersbrain-printer-sdk-*.tgz release-artifacts/
@@ -149,7 +152,6 @@ jobs:
           cargo publish -p mb-printer-core --locked
           cargo publish -p mb-printer-executor --locked
           cargo publish -p mb-printer-native --locked
-          cargo publish -p mb-printer-wasm --locked
       - name: Publish npm package with provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

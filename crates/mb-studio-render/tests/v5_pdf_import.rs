@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-use mb_printer_core::{export, limits::ProcessingLimits, pdf_import, raster::MonoRaster};
+use mb_studio_render::v5::{export, limits::ProcessingLimits, pdf_import, raster::MonoRaster};
 
 fn base14_helvetica_pdf() -> Vec<u8> {
     let content = "BT /F1 24 Tf 10 35 Td (Hello) Tj ET";

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The canonical read: the v5 file as the SDK reads it today, with
-//! `mb_printer_core::Document::from_json` and `validate`, after a check that
+//! `mb_studio_render::v5::Document::from_json` and `validate`, after a check that
 //! it is version 5 at all. The file is then read again exactly (`json`), and
 //! its editor state decoded and the [`EditorView`] built from both.
 
 use std::fmt;
 
-use mb_printer_core::Document;
 use mb_studio_render::model::{ErrorCode, MAX_DOCUMENT_BYTES, ModelError};
+use mb_studio_render::v5::Document;
 use serde_json::Value;
 
 use crate::editor_state::{self, EditorState};

@@ -39,8 +39,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use mb_printer_core::Document;
-use mb_printer_core::document::{
+use mb_studio_render::v5::Document;
+use mb_studio_render::v5::document::{
     BarcodeSymbology, Common, Element as CoreElement, FontStyle as CoreFontStyle,
     HorizontalAlign as CoreHorizontalAlign, MediaShape, Orientation as CoreOrientation,
     QrCorrection, TextOverflow, VerticalAlign as CoreVerticalAlign,
@@ -1330,7 +1330,7 @@ fn sdk_dither(value: &Json) -> Dither {
 }
 
 /// A box in micrometres, in millimetres (`fromBounds`).
-fn bounds(value: &mb_printer_core::document::Bounds) -> Bounds {
+fn bounds(value: &mb_studio_render::v5::document::Bounds) -> Bounds {
     Bounds {
         x: from_mm(value.x as f64),
         y: from_mm(value.y as f64),

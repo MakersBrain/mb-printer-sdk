@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-use mb_printer_core::template::{self, Context};
+use mb_studio_render::v5::template::{self, Context};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 

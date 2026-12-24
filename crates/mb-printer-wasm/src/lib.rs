@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! WebAssembly-friendly JSON and JavaScript adapters over the portable printer
-//! core and shared asynchronous executor.
+//! core, the v5 document code of mb-studio-render and the shared asynchronous
+//! executor.
 #![forbid(unsafe_code)]
-use mb_printer_core::{
-    Document, capabilities, export, ipp, materialize, media, page, pdf_import, protocol,
-    raster::PackedMonoRaster, render, template,
-};
+use mb_printer_core::{capabilities, ipp, media, page, protocol, raster::PackedMonoRaster};
+use mb_studio_render::v5::{Document, export, materialize, pdf_import, render, template};
 use std::collections::BTreeMap;
 use std::num::NonZeroU16;
 
@@ -29,9 +28,9 @@ impl SheetApiError {
         }
     }
 
-    fn sheet(error: mb_printer_core::sheet::SheetError) -> Self {
+    fn sheet(error: mb_studio_render::v5::sheet::SheetError) -> Self {
         let details = match &error {
-            mb_printer_core::sheet::SheetError::LabelSizeMismatch {
+            mb_studio_render::v5::sheet::SheetError::LabelSizeMismatch {
                 item,
                 actual_width_um,
                 actual_height_um,
@@ -44,20 +43,20 @@ impl SheetApiError {
                 "expectedWidthUm": expected_width_um,
                 "expectedHeightUm": expected_height_um,
             }),
-            mb_printer_core::sheet::SheetError::SlotOutsidePaper { index } => {
+            mb_studio_render::v5::sheet::SheetError::SlotOutsidePaper { index } => {
                 serde_json::json!({ "index": index })
             }
-            mb_printer_core::sheet::SheetError::OverlappingSlots { left, right } => {
+            mb_studio_render::v5::sheet::SheetError::OverlappingSlots { left, right } => {
                 serde_json::json!({ "left": left, "right": right })
             }
-            mb_printer_core::sheet::SheetError::InvalidFirstSlot { first_slot } => {
+            mb_studio_render::v5::sheet::SheetError::InvalidFirstSlot { first_slot } => {
                 serde_json::json!({ "firstSlot": first_slot })
             }
-            mb_printer_core::sheet::SheetError::InvalidDocument { item, .. }
-            | mb_printer_core::sheet::SheetError::Render { item, .. } => {
+            mb_studio_render::v5::sheet::SheetError::InvalidDocument { item, .. }
+            | mb_studio_render::v5::sheet::SheetError::Render { item, .. } => {
                 serde_json::json!({ "item": item })
             }
-            mb_printer_core::sheet::SheetError::OutputTooLarge { limit } => {
+            mb_studio_render::v5::sheet::SheetError::OutputTooLarge { limit } => {
                 serde_json::json!({ "limit": limit })
             }
             _ => serde_json::json!({}),
@@ -160,7 +159,7 @@ struct SheetOptionsWire {
     dpi: u16,
 }
 
-impl TryFrom<SheetOptionsWire> for mb_printer_core::sheet::SheetOptions {
+impl TryFrom<SheetOptionsWire> for mb_studio_render::v5::sheet::SheetOptions {
     type Error = SheetApiError;
 
     fn try_from(value: SheetOptionsWire) -> Result<Self, Self::Error> {
@@ -197,8 +196,8 @@ fn document_render_options(document: &Document) -> render::RenderOptions {
 
 /// The document-side limits of the exports: parsing, validating, rendering
 /// and exporting a document.
-fn processing_limits() -> mb_printer_core::limits::ProcessingLimits {
-    mb_printer_core::limits::ProcessingLimits::default()
+fn processing_limits() -> mb_studio_render::v5::limits::ProcessingLimits {
+    mb_studio_render::v5::limits::ProcessingLimits::default()
 }
 
 /// The largest JSON a printer-side export returns, as
@@ -237,7 +236,7 @@ fn bounded_json<T: serde::Serialize>(value: &T, max_output_bytes: usize) -> Resu
 
 fn parse_document(
     input: &str,
-    limits: &mb_printer_core::limits::ProcessingLimits,
+    limits: &mb_studio_render::v5::limits::ProcessingLimits,
 ) -> Result<Document, String> {
     enforce_json_wire(&[input])?;
     let document = Document::from_json(input).map_err(|error| error.to_string())?;
@@ -438,12 +437,12 @@ pub fn extract_laposte_json(
     {
         return Err("raster dimensions exceed processing limit".into());
     }
-    let stamps = mb_printer_core::laposte::extract(
-        &[mb_printer_core::laposte::NormalizedPage {
+    let stamps = mb_studio_render::v5::laposte::extract(
+        &[mb_studio_render::v5::laposte::NormalizedPage {
             page,
             width_um,
             height_um,
-            raster: mb_printer_core::raster::GrayRaster {
+            raster: mb_studio_render::v5::raster::GrayRaster {
                 width: raster_width,
                 height: raster_height,
                 pixels,
@@ -578,7 +577,7 @@ pub fn plan_sheet_json(
 ) -> Result<String, SheetApiError> {
     let wire_limits = mb_printer_core::limits::WireLimits::default();
     enforce_wire(&[plan_input_json, layout_json, options_json], wire_limits)?;
-    let input: mb_printer_core::sheet::SheetPlanInput = serde_json::from_str(plan_input_json)
+    let input: mb_studio_render::v5::sheet::SheetPlanInput = serde_json::from_str(plan_input_json)
         .map_err(|error| SheetApiError::request("request.invalid_json", error.to_string()))?;
     if input.item_count > wire_limits.max_request_documents {
         return Err(SheetApiError::request(
@@ -586,15 +585,16 @@ pub fn plan_sheet_json(
             "sheet request contains too many items",
         ));
     }
-    let definition: mb_printer_core::sheet::SheetDefinition = serde_json::from_str(layout_json)
-        .map_err(|error| SheetApiError::request("request.invalid_json", error.to_string()))?;
+    let definition: mb_studio_render::v5::sheet::SheetDefinition =
+        serde_json::from_str(layout_json)
+            .map_err(|error| SheetApiError::request("request.invalid_json", error.to_string()))?;
     let options: SheetOptionsWire = serde_json::from_str(options_json)
         .map_err(|error| SheetApiError::request("request.invalid_json", error.to_string()))?;
-    let plan = mb_printer_core::sheet::plan(
+    let plan = mb_studio_render::v5::sheet::plan(
         input,
         &definition,
         options.try_into()?,
-        &mb_printer_core::limits::ProcessingLimits::default(),
+        &mb_studio_render::v5::limits::ProcessingLimits::default(),
     )
     .map_err(SheetApiError::sheet)?;
     serde_json::to_string(&plan)
@@ -620,15 +620,16 @@ pub fn build_sheet_pdf_json(
             "sheet request contains too many documents",
         ));
     }
-    let definition: mb_printer_core::sheet::SheetDefinition = serde_json::from_str(layout_json)
-        .map_err(|error| SheetApiError::request("request.invalid_json", error.to_string()))?;
+    let definition: mb_studio_render::v5::sheet::SheetDefinition =
+        serde_json::from_str(layout_json)
+            .map_err(|error| SheetApiError::request("request.invalid_json", error.to_string()))?;
     let options: SheetOptionsWire = serde_json::from_str(options_json)
         .map_err(|error| SheetApiError::request("request.invalid_json", error.to_string()))?;
-    mb_printer_core::sheet::pdf(
+    mb_studio_render::v5::sheet::pdf(
         &documents,
         &definition,
         options.try_into()?,
-        &mb_printer_core::limits::ProcessingLimits::default(),
+        &mb_studio_render::v5::limits::ProcessingLimits::default(),
     )
     .map_err(SheetApiError::sheet)
 }
@@ -668,7 +669,7 @@ pub fn extract_laposte_pdf_json(code: &str, bytes: Vec<u8>, dpi: u16) -> Result<
     limits.max_total_pixels = limits.max_total_pixels.min(json_pixels);
     let pages =
         pdf_import::normalize_with_limits(bytes, dpi, false, &limits).map_err(|e| e.to_string())?;
-    let stamps = mb_printer_core::laposte::extract(&pages, code).map_err(|e| e.to_string())?;
+    let stamps = mb_studio_render::v5::laposte::extract(&pages, code).map_err(|e| e.to_string())?;
     let values:Vec<_>=stamps.into_iter().map(|s|serde_json::json!({"page":s.page,"sourcePage":s.page,"slot":s.slot,"widthUm":s.width_um,"heightUm":s.height_um,"rasterWidth":s.raster.width,"rasterHeight":s.raster.height,"pixels":s.raster.pixels})).collect();
     bounded_json(&values, limits.max_output_bytes)
 }
@@ -889,15 +890,21 @@ pub fn parse_status_json(model: &str, frames: &[Vec<u8>]) -> Result<String, Stri
 /// with its own setting, packed, with its dpi and its media.
 fn render_page(
     document: &Document,
-    limits: &mb_printer_core::limits::ProcessingLimits,
+    limits: &mb_studio_render::v5::limits::ProcessingLimits,
 ) -> Result<page::Page, String> {
     let raster = render::render_with_limits(document, document_render_options(document), limits)
         .map_err(|e| e.to_string())?;
     // The render is a valid one-bit raster within the document limits, so
     // packing it cannot fail; the head fitting refused an invalid one with
-    // this text.
-    let raster = PackedMonoRaster::from_mono(&raster, u64::MAX)
-        .map_err(|_| print_path_error(page::PageError::InvalidPage))?;
+    // this text. The packed rows cross from the renderer's raster types to
+    // the printer side's.
+    let raster = raster
+        .pack_msb()
+        .ok()
+        .and_then(|bytes| {
+            PackedMonoRaster::try_new(raster.width, raster.height, bytes, u64::MAX).ok()
+        })
+        .ok_or_else(|| print_path_error(page::PageError::InvalidPage))?;
     Ok(page::Page {
         raster,
         dpi: document.media.dpi,
@@ -907,6 +914,27 @@ fn render_page(
             continuous: document.media.continuous,
         },
     })
+}
+
+/// Renders a v5 document and fits it to `printer`'s head: the raster its
+/// thermal print plans from, after the Brother media fit, the rotation and
+/// the head placement. It is the page of the print exports, rendered and
+/// packed with the document's own setting and the document limits, then
+/// `page::fit_to_head` with the document's media and the printer-side
+/// limits: the composition `render::render_for_printer` made inside the
+/// renderer until the document code left mb-printer-core (story E2-11).
+///
+/// # Errors
+///
+/// The text of the first fault: the document's validation or the render,
+/// then the head fitting, with the texts of the print exports.
+pub fn render_head_raster(
+    document: &Document,
+    printer: &capabilities::PrinterDefinition,
+) -> Result<protocol::Raster, String> {
+    let page = render_page(document, &processing_limits())?;
+    page::fit_to_head(&page.raster.unpack(), printer, &page.media, &plan_limits())
+        .map_err(print_path_error)
 }
 
 /// The options JSON of a print export, planned as one page or as a batch
@@ -956,11 +984,16 @@ mod limit_tests {
         assert_eq!(PLAN_OUTPUT_BYTES, processing_limits().max_output_bytes);
     }
 
+    /// The printer limits are the defaults with the plan's owned bytes capped
+    /// at a quarter of the document output cap, as the exports had them when
+    /// one `ProcessingLimits` held both sides.
     #[test]
     fn printer_limits_keep_the_values_the_exports_had() {
-        let mut before = mb_printer_core::limits::ProcessingLimits::default();
-        before.max_plan_bytes = before.max_plan_bytes.min(before.max_output_bytes / 4);
-        assert_eq!(plan_limits(), before.plan_limits());
+        let expected = mb_printer_core::limits::PlanLimits {
+            max_plan_bytes: processing_limits().max_output_bytes / 4,
+            ..mb_printer_core::limits::PlanLimits::default()
+        };
+        assert_eq!(plan_limits(), expected);
         assert_eq!(plan_limits().max_plan_bytes, 32 * 1024 * 1024);
     }
 }
@@ -975,7 +1008,7 @@ mod render_option_tests {
         let document = Document::from_json(input).unwrap();
         assert_eq!(
             document_render_options(&document).dither,
-            mb_printer_core::raster::Dither::Atkinson
+            mb_studio_render::v5::raster::Dither::Atkinson
         );
     }
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-use crate::{document::Resource, limits::ProcessingLimits, raster::GrayRaster};
+use crate::v5::{document::Resource, limits::ProcessingLimits, raster::GrayRaster};
 use image::ImageReader;
 use resvg::{tiny_skia, usvg};
 use std::io::Cursor;
@@ -38,9 +38,9 @@ pub fn normalize_with_limits(
     let bytes = resource
         .decoded_bytes_with_limits(limits)
         .map_err(|error| match error {
-            crate::document::ResourceDecodeError::Invalid => ResourceError::Base64,
-            crate::document::ResourceDecodeError::EncodedTooLarge
-            | crate::document::ResourceDecodeError::DecodedTooLarge => ResourceError::TooLarge,
+            crate::v5::document::ResourceDecodeError::Invalid => ResourceError::Base64,
+            crate::v5::document::ResourceDecodeError::EncodedTooLarge
+            | crate::v5::document::ResourceDecodeError::DecodedTooLarge => ResourceError::TooLarge,
         })?;
     match resource.media_type.as_str() {
         "image/png" | "image/jpeg" => decode_image(&bytes, limits.max_resource_pixels),

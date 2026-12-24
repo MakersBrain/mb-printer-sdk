@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Document v5: colours, opacity, page background, letter spacing and line height.
-use mb_printer_core::document::ValidationError;
-use mb_printer_core::raster::MonoRaster;
-use mb_printer_core::{Document, render};
+use mb_studio_render::v5::document::ValidationError;
+use mb_studio_render::v5::raster::MonoRaster;
+use mb_studio_render::v5::{Document, render};
 
 /// A 20 x 10 mm label at 254 dpi (10 dots per mm), so millimetres map to whole dots.
 fn document(version: u8, media_extra: &str, elements: &str) -> Document {

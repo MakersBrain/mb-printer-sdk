@@ -26,7 +26,7 @@
 //!
 //! Run with `UPDATE_THERMAL_RECORDS=1` to rewrite the records after the
 //! corpus or the renderer changed on purpose; without it the test compares.
-use mb_printer_core::{Document, raster::Dither, render};
+use mb_studio_render::v5::{Document, raster::Dither, render};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use std::{

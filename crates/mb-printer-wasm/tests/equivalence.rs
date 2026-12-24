@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-use mb_printer_core::{Document, render};
+use mb_studio_render::v5::{Document, render};
 use std::collections::BTreeMap;
 const DOC: &str = r#"{"version":4,"name":"eq","media":{"width":10000,"height":10000,"unit":"micrometre","dpi":203,"orientation":"portrait","printableBounds":{"x":0,"y":0,"width":10000,"height":10000},"shape":"rectangle"},"coordinateSystem":{"unit":"micrometre","origin":"top-left","rounding":"half-away-from-zero"},"elements":[{"type":"rectangle","id":"r","transform":{"x":1000,"y":1000,"width":8000,"height":8000},"zOrder":0,"strokeWidth":250,"fill":false}],"resources":[],"fields":[],"extensions":{}}"#;
 #[test]
@@ -328,7 +328,7 @@ fn sheet_facade_plans_and_exports_with_structured_errors() {
 #[test]
 fn materialization_facade_matches_core_and_preserves_structured_errors() {
     let fixture: serde_json::Value = serde_json::from_str(include_str!(
-        "../../mb-printer-core/fixtures/materialize/parity.json"
+        "../../mb-studio-render/fixtures/materialize/parity.json"
     ))
     .unwrap();
     let document_json = serde_json::to_string(&fixture["document"]).unwrap();
@@ -336,10 +336,10 @@ fn materialization_facade_matches_core_and_preserves_structured_errors() {
     let options_json = serde_json::to_string(&fixture["options"]).unwrap();
     let document: Document = serde_json::from_str(&document_json).unwrap();
     let record: BTreeMap<String, String> = serde_json::from_str(&record_json).unwrap();
-    let native = mb_printer_core::materialize::materialize_record(
+    let native = mb_studio_render::v5::materialize::materialize_record(
         &document,
         &record,
-        mb_printer_core::materialize::MaterializeOptions {
+        mb_studio_render::v5::materialize::MaterializeOptions {
             locale: fixture["options"]["locale"].as_str().unwrap(),
             current_date: fixture["options"]["currentDate"].as_str().unwrap(),
         },
@@ -394,7 +394,7 @@ fn materialization_facade_matches_core_and_preserves_structured_errors() {
 #[test]
 fn materialization_facade_rejects_record_counts_above_the_wire_limit() {
     let fixture: serde_json::Value = serde_json::from_str(include_str!(
-        "../../mb-printer-core/fixtures/materialize/parity.json"
+        "../../mb-studio-render/fixtures/materialize/parity.json"
     ))
     .unwrap();
     let document_json = fixture["document"].to_string();
@@ -670,4 +670,16 @@ fn render_mono_page_is_the_dithered_render_packed_with_its_media() {
         mb_printer_wasm::render_mono_page("{").unwrap_err(),
         mb_printer_wasm::render_packed("{").unwrap_err()
     );
+}
+
+/// Story E2-11: the printer limits that `ProcessingLimits::plan_limits` took
+/// from a document limit keep that limit's value, now that the document
+/// limits live in mb-studio-render and the printer limits in mb-printer-core.
+#[test]
+fn plan_limits_take_each_field_from_its_processing_limit() {
+    let processing = mb_studio_render::v5::limits::ProcessingLimits::default();
+    let plan = mb_printer_core::limits::PlanLimits::default();
+    assert_eq!(plan.max_page_pixels, processing.max_canvas_pixels);
+    assert_eq!(plan.max_total_pixels, processing.max_total_pixels);
+    assert_eq!(plan.max_status_bytes, processing.max_resource_bytes);
 }

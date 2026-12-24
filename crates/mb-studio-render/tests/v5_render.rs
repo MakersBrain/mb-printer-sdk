@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 use mb_printer_core::{
-    Document, capabilities, export,
-    raster::{Dither, Fit, GrayRaster, Rotation},
+    capabilities,
+    limits::PlanLimits,
+    page, protocol,
+    raster::{Fit, PackedMonoRaster, Rotation},
+};
+use mb_studio_render::v5::{
+    Document, export,
+    raster::{Dither, GrayRaster},
     render,
 };
 const DOC: &str = r#"{
@@ -38,6 +44,12 @@ fn dithers_rotation_fitting_and_packing_are_stable() {
     ] {
         let m = g.dither(d).unwrap();
         assert_eq!(m.pack_msb().unwrap().len(), 2);
+        // The rotation and the head fitting are the printer side's.
+        let m = mb_printer_core::raster::MonoRaster {
+            width: m.width,
+            height: m.height,
+            pixels: m.pixels,
+        };
         let r = m.rotate(Rotation::Clockwise90);
         assert_eq!((r.width, r.height), (2, 3));
         assert_eq!(r.fit_head(8, Fit::Center).unwrap().width, 8)
@@ -87,7 +99,7 @@ fn multi_page_pdf_is_deterministic() {
 }
 #[test]
 fn physical_pdf_uses_authoritative_media_geometry() {
-    let raster = mb_printer_core::raster::MonoRaster {
+    let raster = mb_studio_render::v5::raster::MonoRaster {
         width: 64,
         height: 8,
         pixels: vec![0; 512],
@@ -260,14 +272,34 @@ fn affine_group_rotation_matches_flattened_transform() {
         render::render(&flattened, Default::default()).unwrap()
     );
 }
+/// A document's head raster as the print path composes it since the head
+/// fitting left the renderer: the render with the default options, packed
+/// as the page that crosses to the printer side, then fitted to the head
+/// with the document's media.
+fn head_raster(document: &Document, printer: &capabilities::PrinterDefinition) -> protocol::Raster {
+    let raster = render::render(document, Default::default()).unwrap();
+    let packed = PackedMonoRaster::try_new(
+        raster.width,
+        raster.height,
+        raster.pack_msb().unwrap(),
+        u64::MAX,
+    )
+    .unwrap();
+    let media = page::MediaSpec {
+        width_um: document.media.width,
+        height_um: document.media.height,
+        continuous: document.media.continuous,
+    };
+    page::fit_to_head(&packed.unpack(), printer, &media, &PlanLimits::default()).unwrap()
+}
 #[test]
 fn render_to_printer_raster_is_plan_ready() {
     let d = Document::from_json(DOC).unwrap();
     let p = capabilities::by_id("m03").unwrap();
-    let r = render::render_for_printer(&d, &p, Default::default()).unwrap();
+    let r = head_raster(&d, &p);
     assert_eq!(r.width_bytes, 54);
     assert_eq!(r.data.len(), 54 * r.height as usize);
-    mb_printer_core::protocol::plan(&p, &r, &Default::default()).unwrap();
+    protocol::plan(&p, &r, &Default::default()).unwrap();
 }
 
 #[test]
@@ -286,7 +318,7 @@ fn brother_continuous_roll_uses_its_printable_strip_without_shortening_the_label
     )
     .unwrap();
     let printer = capabilities::by_id("ql-1100").unwrap();
-    let raster = render::render_for_printer(&document, &printer, Default::default()).unwrap();
+    let raster = head_raster(&document, &printer);
 
     // 60 mm remains 709 rows at 300 dpi. The 62 mm DK roll's 696-dot
     // printable strip starts at head dot 544 (1296 - 696 - 56).

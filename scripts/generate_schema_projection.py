@@ -7,9 +7,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = ROOT / "schema/mb-label-v5.schema.json"
 JSON_OUT = ROOT / "schema/mb-label-v5.projection.json"
-RUST_COPY = ROOT / "crates/mb-printer-core/schema/mb-label-v5.projection.json"
+RUST_COPY = ROOT / "crates/mb-studio-render/schema/mb-label-v5.projection.json"
 TS_OUT = ROOT / "crates/mb-printer-wasm/schema-types.generated.ts"
-RUST_OUT = ROOT / "crates/mb-printer-core/src/schema_types_generated.rs"
+RUST_OUT = ROOT / "crates/mb-studio-render/src/v5/schema_types_generated.rs"
 
 def build() -> tuple[str, str, str]:
     schema = json.loads(SCHEMA.read_text())

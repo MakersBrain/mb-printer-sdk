@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-use mb_printer_core::{
+use mb_studio_render::v5::{
     Document,
     document::{Resource, ResourceDecodeError, ValidationError},
     export,

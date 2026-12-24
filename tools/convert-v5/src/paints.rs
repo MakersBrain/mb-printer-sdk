@@ -61,9 +61,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::str::FromStr as _;
 
 use base64::Engine as _;
-use mb_printer_core::limits::ProcessingLimits;
-use mb_printer_core::resources::normalize_with_limits;
 use mb_studio_render::model::{Resource as V6Resource, StudioDocument};
+use mb_studio_render::v5::limits::ProcessingLimits;
+use mb_studio_render::v5::resources::normalize_with_limits;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
@@ -919,7 +919,7 @@ struct Held<'a> {
 /// SDK decodes a resource (`Resource::decoded_bytes`); `None` when they do
 /// not decode or are empty. `text` names the font by their SHA-256.
 pub(crate) fn state_font_bytes(font: &FontResource) -> Option<Vec<u8>> {
-    mb_printer_core::document::Resource {
+    mb_studio_render::v5::document::Resource {
         id: font.id.clone(),
         media_type: font.mime_type.clone(),
         sha256: String::new(),
@@ -958,7 +958,7 @@ pub(crate) fn map(
 /// (`resource.origin_dropped`).
 fn resources(source: &Source<'_>, report: &mut Report) -> Result<Vec<V6Resource>, Refusal> {
     let view = &source.view;
-    let file: BTreeMap<&str, &mb_printer_core::document::Resource> = source
+    let file: BTreeMap<&str, &mb_studio_render::v5::document::Resource> = source
         .document
         .resources
         .iter()

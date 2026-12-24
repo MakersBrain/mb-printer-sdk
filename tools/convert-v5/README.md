@@ -56,12 +56,12 @@ and locales, and compares every byte.
 
 ## Reading a v5 file
 
-The file is read as the SDK reads it, with `mb_printer_core::Document::from_json`
+The file is read as the SDK reads it, with `mb_studio_render::v5::Document::from_json`
 and `validate`. Before that, its `version` must be the number 5; otherwise it
 is refused with a message that names what it found: `version 4`, `version 6`
 (adding that its format is `makersbrain.studio` for a v6 document),
 `no version`, or a value that is not a number. A file that is not JSON, that
-mb-printer-core cannot read, or that its `validate` refuses is refused with
+the SDK cannot read, or that its `validate` refuses is refused with
 its reason.
 
 Every number is also read exactly (see below), into an ordered JSON tree,
@@ -131,7 +131,7 @@ for an element or resource of the file with that id, so an entry for any
 other id is not reported. It reads a `fallback` only for an SVG element: on
 any other element, a fallback the editor's own check refuses is reported as
 ignored, and nothing the port's stricter check finds is reported. A field of
-the file that is `null`, which mb-printer-core reads as no value, is still a
+the file that is `null`, which the SDK reads as no value, is still a
 field the file has, so the editor's saved value for it goes, as `lossless`
 decides (`null !== undefined`).
 
@@ -685,7 +685,7 @@ makes that differ between a workspace build, a `-p` build and the wasm32
 build. `raw_value` is not harmless either: with it, `serde_json::Value`
 reads an object whose first key is `$serde_json::private::RawValue` as the
 JSON text in that key's string (`value/de.rs`, `visit_map`), so a v5
-extension holding that key would parse differently in mb-printer-core when
+extension holding that key would parse differently in the SDK's v5 code when
 built in the workspace. The converter's
 own parser needs no feature and no new dependency; `Cargo.lock` and the
 licence inventory are unchanged.

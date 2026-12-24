@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 use mb_printer_core::{
     capabilities::{self, PrinterOperation},
-    document::*,
-    limits::ProcessingLimits,
-    protocol, template,
+    limits::PlanLimits,
+    protocol,
 };
+use mb_studio_render::v5::{document::*, template};
 use std::collections::BTreeMap;
 #[test]
 fn printer_definitions_are_losslessly_loaded() {
@@ -275,30 +275,30 @@ fn protocol_rejects_copy_action_and_owned_byte_limits_before_expansion() {
         ..Default::default()
     };
 
-    let copy_limits = ProcessingLimits {
+    let copy_limits = PlanLimits {
         max_copies: 1,
-        ..ProcessingLimits::default()
+        ..PlanLimits::default()
     };
     assert_eq!(
-        protocol::plan_with_limits(&printer, &raster, &options, &copy_limits),
+        protocol::plan_with(&printer, &raster, &options, &copy_limits),
         Err(protocol::PlanError::Limit("copies"))
     );
 
-    let action_limits = ProcessingLimits {
+    let action_limits = PlanLimits {
         max_plan_actions: 2,
-        ..ProcessingLimits::default()
+        ..PlanLimits::default()
     };
     assert_eq!(
-        protocol::plan_with_limits(&printer, &raster, &options, &action_limits),
+        protocol::plan_with(&printer, &raster, &options, &action_limits),
         Err(protocol::PlanError::Limit("actions"))
     );
 
-    let byte_limits = ProcessingLimits {
+    let byte_limits = PlanLimits {
         max_plan_bytes: 1,
-        ..ProcessingLimits::default()
+        ..PlanLimits::default()
     };
     assert_eq!(
-        protocol::plan_with_limits(&printer, &raster, &options, &byte_limits),
+        protocol::plan_with(&printer, &raster, &options, &byte_limits),
         Err(protocol::PlanError::Limit("owned bytes"))
     );
 }
@@ -311,7 +311,7 @@ fn qr_quiet_zone_is_configurable_and_defaults_to_four_modules() {
         );
         let document = Document::from_json(&json).unwrap();
         document.validate().unwrap();
-        let raster = mb_printer_core::render::render(&document, Default::default()).unwrap();
+        let raster = mb_studio_render::v5::render::render(&document, Default::default()).unwrap();
         let (mut left, mut top, mut right, mut bottom) = (u32::MAX, u32::MAX, 0, 0);
         for y in 0..raster.height {
             for x in 0..raster.width {

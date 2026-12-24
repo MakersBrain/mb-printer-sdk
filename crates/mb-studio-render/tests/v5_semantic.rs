@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-use mb_printer_core::{Document, document::ValidationError};
+use mb_studio_render::v5::{Document, document::ValidationError};
 fn validate(mutator: impl FnOnce(&mut serde_json::Value)) -> Vec<ValidationError> {
     let mut v: serde_json::Value =
         serde_json::from_str(include_str!("../fixtures/v4/valid/all-elements.json")).unwrap();

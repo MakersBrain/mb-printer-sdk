@@ -51,25 +51,25 @@ Each method of `Engine` with the function `mb-studio-wasm` exports for it
 the export wraps. Story E1-05 adds `mb_studio_render::model::validate`,
 with `Container`, `DocumentLimits`, `parse_document_json` and `validate_value`;
 the other `mb-studio-render` paths are the modules of plan 3.2, which phase 2
-fills with today's `mb-printer-core` code (named in brackets) and phase 4
-extends.
+fills with today's v5 code, which story E2-11 moved from `mb-printer-core` to
+`mb_studio_render::v5` (named in brackets), and phase 4 extends.
 
 | Method | Host | Rust export | Wraps |
 | --- | --- | --- | --- |
 | `Engine.buildInfo` | both | `build_info() -> String` | the crate's `BUILD_INFO`, as `mb-printer-wasm` has today; read once when the engine starts |
 | `Engine.putResource` | both | `put_resource(sha256: &str, media_type: &str, bytes: &[u8]) -> Result<(), JsValue>` | `model::ResourceStore::put` (new in E2) |
-| `Engine.evaluate` | inline | `evaluate(source: &str, context_json: &str) -> Result<String, JsValue>` | `template::evaluate` (`mb_printer_core::template::evaluate_with_context`) |
+| `Engine.evaluate` | inline | `evaluate(source: &str, context_json: &str) -> Result<String, JsValue>` | `template::evaluate` (`mb_studio_render::v5::template::evaluate_with_context`) |
 | `Engine.measureText` | inline | `measure_text(document_json: &str, frame: &str) -> Result<String, JsValue>` | `layout::layout_frame` (new: parley, spike S2) |
 | `Engine.validate` | worker | `validate(json: &[u8], container: &str) -> Result<String, JsValue>` | `model::validate(json, container, &DocumentLimits::default())`, `container` being `Container::Flat` or `Container::Package` (E1-05) |
-| `Engine.measure` | worker | `measure(document_json: &str, options_json: &str) -> Result<String, JsValue>` | `layout::measure` (`mb_printer_core::render::measure_with_limits`) |
-| `Engine.renderPage` | worker | `render_page(document_json: &str, page: &str, options_json: &str) -> Result<JsValue, JsValue>` | `scene` then `backend::raster` (`mb_printer_core::render::render_with_limits`) |
+| `Engine.measure` | worker | `measure(document_json: &str, options_json: &str) -> Result<String, JsValue>` | `layout::measure` (`mb_studio_render::v5::render::measure_with_limits`) |
+| `Engine.renderPage` | worker | `render_page(document_json: &str, page: &str, options_json: &str) -> Result<JsValue, JsValue>` | `scene` then `backend::raster` (`mb_studio_render::v5::render::render_with_limits`) |
 | `Engine.export` | worker | `export_document(document_json: &str, request_json: &str) -> Result<Vec<u8>, JsValue>`, `js_name = exportDocument`; the worker maps `Engine.export` to it (wasm-bindgen renames any JavaScript keyword, `js_name` included, so `export` would become `_export`) | `template::materialize`, `scene`, `impose` for a label sheet, then `backend::pdf`, `svg`, `raster` or `cut` (`export::pdf_pages_physical_with_limits`, `sheet::pdf`, `export::png_with_limits`) |
-| `Engine.materialize` | worker | `materialize(document_json: &str, request_json: &str) -> Result<String, JsValue>` | `template::materialize_record` (`mb_printer_core::materialize::materialize_record`) |
-| `Engine.planZoneBatch` | worker | `plan_zone_batch(document_json: &str, request_json: &str) -> Result<String, JsValue>` | `template::plan_zone_batch` (`mb_printer_core::materialize::plan_zone_batch`) |
-| `Engine.materializeZoneBatch` | worker | `materialize_zone_batch(document_json: &str, request_json: &str) -> Result<String, JsValue>` | `template::materialize_zone_batch` (`mb_printer_core::materialize::materialize_zone_batch`) |
-| `Engine.planSheet` | worker | `plan_sheet(request_json: &str) -> Result<String, JsValue>` | `impose::plan` (`mb_printer_core::sheet::plan`) |
-| `Engine.importPdf` | worker, PDF module | `import_pdf(bytes: &[u8], options_json: &str) -> Result<JsValue, JsValue>` | `import::pdf::import` (`mb_printer_core::pdf_import::normalize_with_limits`) |
-| `Engine.importLaPoste` | worker, PDF module | `import_laposte(bytes: &[u8], options_json: &str) -> Result<JsValue, JsValue>` | `import::laposte::extract` after `import::pdf` (`mb_printer_core::laposte::extract`) |
+| `Engine.materialize` | worker | `materialize(document_json: &str, request_json: &str) -> Result<String, JsValue>` | `template::materialize_record` (`mb_studio_render::v5::materialize::materialize_record`) |
+| `Engine.planZoneBatch` | worker | `plan_zone_batch(document_json: &str, request_json: &str) -> Result<String, JsValue>` | `template::plan_zone_batch` (`mb_studio_render::v5::materialize::plan_zone_batch`) |
+| `Engine.materializeZoneBatch` | worker | `materialize_zone_batch(document_json: &str, request_json: &str) -> Result<String, JsValue>` | `template::materialize_zone_batch` (`mb_studio_render::v5::materialize::materialize_zone_batch`) |
+| `Engine.planSheet` | worker | `plan_sheet(request_json: &str) -> Result<String, JsValue>` | `impose::plan` (`mb_studio_render::v5::sheet::plan`) |
+| `Engine.importPdf` | worker, PDF module | `import_pdf(bytes: &[u8], options_json: &str) -> Result<JsValue, JsValue>` | `import::pdf::import` (`mb_studio_render::v5::pdf_import::normalize_with_limits`) |
+| `Engine.importLaPoste` | worker, PDF module | `import_laposte(bytes: &[u8], options_json: &str) -> Result<JsValue, JsValue>` | `import::laposte::extract` after `import::pdf` (`mb_studio_render::v5::laposte::extract`) |
 
 A `Result<String, JsValue>` returns JSON text that holds no bulk bytes. A
 result with bytes is a `Vec<u8>` (a fresh `Uint8Array` in JavaScript), or a

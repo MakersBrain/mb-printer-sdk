@@ -49,7 +49,7 @@ The functions cited are `capabilities::by_id`
 (`crates/mb-printer-core/src/capabilities.rs:180`), `media::presets_for`
 (`crates/mb-printer-core/src/media.rs:89`), `protocol::plan`
 (`crates/mb-printer-core/src/protocol.rs:202`) and `sheet::plan`
-(`crates/mb-printer-core/src/sheet.rs:354`), and in mb-studio's
+(`crates/mb-studio-render/src/v5/sheet.rs:354`), and in mb-studio's
 `packages/studio-editor/src/`, `output/print/current-label.ts` and
 `output/continuous-media.ts`.
 
@@ -79,7 +79,7 @@ The functions cited are `capabilities::by_id`
 | `imposition.firstSlot` | an integer of at least 0, default 0 | | `sheet::plan`: below the number of slots (`sheet.invalid_first_slot`) |
 | `imposition.fillOrder` | `row-major` or `column-major`, default `row-major` | | |
 | `media.preset` | a string of at most 128 characters | rule 10: the id is not checked here; rule 11: requires `printer.model` (`document.media_preset`) | a preset id that `printer.model` can carry: `media::presets_for(&by_id(model))` lists them. See "Allowed values" |
-| `media.printableBounds` (`x`, `y`, `width`, `height`) | all required; `x` and `y` any micrometre value, sizes positive | rule 11: `x` and `y` at least 0, and the bounds inside every page the profile outputs, as v5 refused bounds outside the media (`Document::validate`, `crates/mb-printer-core/src/document.rs:519-529`); `document.bounds` | |
+| `media.printableBounds` (`x`, `y`, `width`, `height`) | all required; `x` and `y` any micrometre value, sizes positive | rule 11: `x` and `y` at least 0, and the bounds inside every page the profile outputs, as v5 refused bounds outside the media (`Document::validate`, `crates/mb-studio-render/src/v5/document.rs:519-529`); `document.bounds` | |
 | `media.continuous.lengthMode` | `fixed` or `fit-content`, required | | |
 | `media.continuous.fixedLength` | positive micrometres | rule 6: present when `lengthMode` is `fixed` | the model's length limits: its `continuousMedia` in `printers.json`, which only the QL models state, or else its media height range. The editor checks them today (`continuousLimitsForPrinter` and `validateContinuousMedia`, `output/continuous-media.ts:42` and `:137`) |
 | `media.continuous.minLength`, `maxLength` | positive micrometres | rule 6: `minLength` at most `maxLength` | as `fixedLength` |

@@ -10,24 +10,12 @@
 pub mod administration;
 pub mod capabilities;
 pub mod discovery;
-pub mod document;
-pub mod export;
 pub mod ipp;
-pub mod laposte;
 pub mod limits;
-pub mod materialize;
 pub mod media;
 pub mod page;
-pub mod pdf_import;
 pub mod probe;
 pub mod protocol;
 pub mod providers;
 pub mod raster;
-pub mod render;
-pub mod resources;
-pub mod schema_types_generated;
-pub mod sheet;
 pub mod snmp;
-pub mod template;
-
-pub use document::{Document, ValidationError};

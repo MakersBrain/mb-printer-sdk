@@ -6,7 +6,8 @@ printer protocol execution. The workspace has seven crates with one-way
 dependency flow from contracts and portable domain logic toward platform
 integration:
 
-- `mb-printer-core` owns printer models, BLE profiles, rendering, and protocol plans.
+- `mb-printer-core` owns printer models, BLE profiles, the page boundary
+  (head fitting and planning from pages) and protocol plans.
 - `mb-printer-executor` owns the runtime-independent asynchronous transport
   contract and the single plan executor.
 - `mb-printer-native` supplies Tokio-native BLE, TCP, USB, serial, and file
@@ -17,9 +18,13 @@ integration:
   fail-closed request validation.
 - `mb-printer-agent` is the native policy boundary that resolves published
   printers and delegates authorized operations to native transports.
-- `mb-studio-render` holds the v6 Studio document model. It depends on no
+- `mb-studio-render` holds the v6 Studio document model and, behind its `v5`
+  and `import-pdf` features, the v5 document code the editor prints today:
+  documents, templates, rendering, exports, sheets, La Poste extraction and
+  PDF import, moved from `mb-printer-core` by story E2-11. It depends on no
   other crate here, is not published, and moves to `mb-studio-sdk` in phase 2
-  (see `docs/studio-sdk-names.md`). Its schema is
+  (see `docs/studio-sdk-names.md`); `mb-printer-wasm` takes the v5 code from
+  it until story E2-22. Its schema is
   [`schema/studio-v6.schema.json`](schema/studio-v6.schema.json), described in
   [`schema/studio-v6.md`](schema/studio-v6.md), with fixtures in
   [`fixtures/v6/`](fixtures/v6/). Its Rust types are generated from the schema
