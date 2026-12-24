@@ -535,7 +535,8 @@ fn print_path_error(error: page::PageError) -> PrinterError {
         }
         PageError::ExtraFeedOutOfRange => ErrorCode::PlanExtraFeedRange,
         PageError::CutEveryRange => ErrorCode::PlanCopyCountRange,
-        // The media sizes, and any error a later core adds.
+        PageError::TsplMediaRange | PageError::BrotherMediaRange => ErrorCode::PlanOutOfRange,
+        // Any error a later core adds.
         _ => ErrorCode::PlanOutOfRange,
     };
     PrinterError::new(code, error.to_string())
