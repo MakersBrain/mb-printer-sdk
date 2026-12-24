@@ -22,3 +22,4 @@
 pub mod model;
 #[cfg(feature = "v5")]
 pub mod v5;
+// E2-13 freeze demonstration: this branch must fail the freeze step.
