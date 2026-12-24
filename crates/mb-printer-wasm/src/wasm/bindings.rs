@@ -302,14 +302,11 @@ fn bytes_argument(value: &JsValue, text: &'static str) -> Result<Vec<u8>, JsValu
         .ok_or_else(|| invalid_argument(text))
 }
 
-/// The JSON value of a JavaScript value, read with `JSON.stringify`, which
+/// The JSON text of a JavaScript value, as `JSON.stringify` writes it, which
 /// catches what a getter, proxy trap or `toJSON` throws; `None` for a value
 /// JSON leaves out, such as `undefined`.
-fn json_value(value: &JsValue) -> Result<Option<serde_json::Value>, ()> {
-    let Some(text) = js_sys::JSON::stringify(value).map_err(|_| ())?.as_string() else {
-        return Ok(None);
-    };
-    serde_json::from_str(&text).map(Some).map_err(|_| ())
+fn json_text(value: &JsValue) -> Result<Option<String>, ()> {
+    Ok(js_sys::JSON::stringify(value).map_err(|_| ())?.as_string())
 }
 
 /// The own string keys of an object, with the value of each, read with
@@ -327,10 +324,43 @@ fn entries(object: &JsValue) -> Result<Vec<(String, JsValue)>, ()> {
     Ok(read)
 }
 
+/// Writes the members of an object to `text` as a JSON object: each value as
+/// `JSON.stringify` writes it, except what `value` writes itself (it returns
+/// `false` for a member it leaves to `JSON.stringify`). A member JSON leaves
+/// out is left out. Returns the names written.
+fn push_object(
+    text: &mut String,
+    object: &JsValue,
+    mut value: impl FnMut(&mut String, &str, &JsValue) -> Result<bool, ()>,
+) -> Result<Vec<String>, ()> {
+    let mut written = Vec::new();
+    text.push('{');
+    for (name, item) in entries(object)? {
+        let start = text.len();
+        if !written.is_empty() {
+            text.push(',');
+        }
+        text.push_str(&serde_json::to_string(&name).map_err(|_| ())?);
+        text.push(':');
+        if !value(text, &name, &item)? {
+            let Some(json) = json_text(&item)? else {
+                text.truncate(start);
+                continue;
+            };
+            text.push_str(&json);
+        }
+        written.push(name);
+    }
+    text.push('}');
+    Ok(written)
+}
+
 /// The plan JSON of an `executePlan` argument: the text itself, or a plan
-/// object as `plan` and `statusPlan` return it, written as its plan JSON
-/// with each `Uint8Array` as an array of numbers, so that both execute the
-/// same bytes. Anything else is `execute.invalid_plan`.
+/// object as `plan` and `statusPlan` return it, written as its plan JSON with
+/// each `Uint8Array` as an array of numbers, straight into the text, so that
+/// both execute the same bytes. A status plan has no `source_commit`, which
+/// a plan to execute names, so an object without one gets the module's.
+/// Anything else is `execute.invalid_plan`.
 fn plan_text(plan: &JsValue) -> Result<String, JsValue> {
     if let Some(text) = plan.as_string() {
         return Ok(text);
@@ -344,43 +374,43 @@ fn plan_text(plan: &JsValue) -> Result<String, JsValue> {
     if !plan.is_object() || array_length(plan, ErrorCode::ExecuteInvalidPlan, "").is_ok() {
         return Err(invalid());
     }
-    let mut object = serde_json::Map::new();
-    for (name, value) in entries(plan).map_err(|_| invalid())? {
+    let mut text = String::new();
+    let names = push_object(&mut text, plan, |text, name, value| {
         if name != "actions" {
-            if let Some(value) = json_value(&value).map_err(|_| invalid())? {
-                object.insert(name, value);
-            }
-            continue;
+            return Ok(false);
         }
-        let count =
-            array_length(&value, ErrorCode::ExecuteInvalidPlan, "").map_err(|_| invalid())?;
-        let mut actions = Vec::new();
+        let count = array_length(value, ErrorCode::ExecuteInvalidPlan, "").map_err(|_| ())?;
+        text.push('[');
         for index in 0..count {
-            let action = element(&value, index);
+            let action = element(value, index);
             if !action.is_object() {
-                return Err(invalid());
+                return Err(());
             }
-            let mut written = serde_json::Map::new();
-            for (key, item) in entries(&action).map_err(|_| invalid())? {
-                let item = match uint8_array_length(&item) {
-                    Some(length) => Some(
-                        uint8_array_bytes(&item, length)
-                            .ok_or_else(invalid)?
-                            .into_iter()
-                            .map(serde_json::Value::from)
-                            .collect(),
-                    ),
-                    None => json_value(&item).map_err(|_| invalid())?,
+            if index > 0 {
+                text.push(',');
+            }
+            push_object(text, &action, |text, _, item| {
+                let Some(length) = uint8_array_length(item) else {
+                    return Ok(false);
                 };
-                if let Some(item) = item {
-                    written.insert(key, item);
-                }
-            }
-            actions.push(serde_json::Value::Object(written));
+                super::push_bytes_json(text, &uint8_array_bytes(item, length).ok_or(())?);
+                Ok(true)
+            })?;
         }
-        object.insert(name, serde_json::Value::Array(actions));
+        text.push(']');
+        Ok(true)
+    })
+    .map_err(|_| invalid())?;
+    if !names.iter().any(|name| name == "source_commit") {
+        text.pop();
+        if !names.is_empty() {
+            text.push(',');
+        }
+        text.push_str("\"source_commit\":");
+        text.push_str(&super::json(&mb_printer_core::protocol::SOURCE_COMMIT));
+        text.push('}');
     }
-    Ok(serde_json::Value::Object(object).to_string())
+    Ok(text)
 }
 
 /// The `count` pages of a `plan` call, each checked and copied out of
@@ -662,7 +692,7 @@ pub fn parse_status(
 
 /// Executes a plan through a structural browser transport: plan JSON, or a
 /// plan object as `plan` and `statusPlan` return it, which executes the same
-/// bytes. All execution policy remains in `mb-printer-executor`; JavaScript
+/// bytes (a status plan, which has no `source_commit`, gets the module's). All execution policy remains in `mb-printer-executor`; JavaScript
 /// only supplies the platform I/O operations. Rejects with a `PrinterError`
 /// (`execute.invalid_plan`, `execute.invalid_timing`,
 /// `execute.invalid_transport`) when the request is refused; a failure while

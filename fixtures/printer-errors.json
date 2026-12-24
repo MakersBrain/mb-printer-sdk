@@ -1,6 +1,6 @@
 {
   "spdxLicense": "AGPL-3.0-or-later",
-  "description": "The error codes of the printer module, mb-printer-wasm and @makersbrain/printer-sdk (story E2-37): every code with its fixed English message in codes, and in cases a request to an export that fails with one of them, the wire error of section 8.2 of the architecture review plan that the export rejects with, and the text the export threw before story E2-37, which the plan and status records hold (for a fault the module did not detect before, the text it now keeps inside WebAssembly). In accepted, a request the export takes, given twice: args and sameAs must resolve to the same result and write the same bytes. A request's args are the export's arguments in its order, as JSON; {\"$bytes\": hex} and {\"$zeros\": n} are Uint8Arrays, {\"$string\": text, \"$times\": n} is the text n times over, {\"$repeat\": value, \"$times\": n} an array of n such values and {\"$transport\": {\"payloadLimit\": n}} a transport for executePlan that accepts and records every write, whose payloadLimit getter throws when n is \"$throws\". Every request holds the marker e2-37-marker where request data could reach a message, except the cases crates/mb-printer-wasm/tests/printer_errors.rs names in UNMARKED. printer_errors.rs runs the native cases through the Rust functions and checks the codes, wasm-node-equivalence.cjs runs every case in Node and browser-equivalence.html in Chromium; run the Rust test with UPDATE_PRINTER_ERRORS=1 to rewrite the codes and the native cases.",
+  "description": "The error codes of the printer module, mb-printer-wasm and @makersbrain/printer-sdk (story E2-37): every code with its fixed English message in codes, and in cases a request to an export that fails with one of them, the wire error of section 8.2 of the architecture review plan that the export rejects with, and the text the export threw before story E2-37, which the plan and status records hold (for a fault the module did not detect before, the text it now keeps inside WebAssembly). In accepted, a request the export takes, given twice: args and sameAs must resolve to the same result and write the same bytes (a plan object and a status plan object, which has no source_commit, against their plan JSON). A request's args are the export's arguments in its order, as JSON; {\"$bytes\": hex} and {\"$zeros\": n} are Uint8Arrays, {\"$string\": text, \"$times\": n} is the text n times over, {\"$repeat\": value, \"$times\": n} an array of n such values and {\"$transport\": {\"payloadLimit\": n}} a transport for executePlan that accepts and records every write, whose payloadLimit getter throws when n is \"$throws\". Every request holds the marker e2-37-marker where request data could reach a message, except the cases crates/mb-printer-wasm/tests/printer_errors.rs names in UNMARKED. printer_errors.rs runs the native cases through the Rust functions and checks the codes, wasm-node-equivalence.cjs runs every case in Node and browser-equivalence.html in Chromium; run the Rust test with UPDATE_PRINTER_ERRORS=1 to rewrite the codes and the native cases.",
   "codes": [
     {
       "code": "request.too_large",
@@ -1869,6 +1869,8 @@
   ],
   "accepted": [
     {
+      "name": "a plan object executes the bytes of its plan JSON",
+      "export": "executePlan",
       "args": [
         {
           "actions": [
@@ -1899,10 +1901,65 @@
         },
         {}
       ],
-      "export": "executePlan",
-      "name": "a plan object executes the bytes of its plan JSON",
       "sameAs": [
         "{\"protocol\":\"m-series\",\"source_commit\":\"e2-37-marker\",\"actions\":[{\"action\":\"command-write\",\"name\":\"e2-37-marker\",\"bytes\":[1,2,3],\"atomic\":true},{\"action\":\"raster-write\",\"bytes\":[4,5,6,7,8],\"logical_chunk\":2,\"delay_after_each_physical_write_ms\":0}]}",
+        {
+          "$transport": {
+            "payloadLimit": 64
+          }
+        },
+        {}
+      ]
+    },
+    {
+      "name": "a status plan object, which has no source_commit, executes the bytes of its plan JSON",
+      "export": "executePlan",
+      "args": [
+        {
+          "actions": [
+            {
+              "action": "subscribe-notifications"
+            },
+            {
+              "action": "command-write",
+              "atomic": true,
+              "bytes": {
+                "$bytes": "1f1108"
+              },
+              "name": "battery query"
+            },
+            {
+              "action": "wait-for-response",
+              "fallback_delay_ms": 100,
+              "timeout_ms": 800,
+              "validation": "phomemo-notification"
+            },
+            {
+              "action": "command-write",
+              "atomic": true,
+              "bytes": {
+                "$bytes": "1f1111"
+              },
+              "name": "paper query"
+            },
+            {
+              "action": "wait-for-response",
+              "fallback_delay_ms": 100,
+              "timeout_ms": 800,
+              "validation": "phomemo-notification"
+            }
+          ],
+          "protocol": "m110"
+        },
+        {
+          "$transport": {
+            "payloadLimit": 64
+          }
+        },
+        {}
+      ],
+      "sameAs": [
+        "{\"protocol\":\"m110\",\"source_commit\":\"e2-37-marker\",\"actions\":[{\"action\":\"subscribe-notifications\"},{\"action\":\"command-write\",\"name\":\"battery query\",\"bytes\":[31,17,8],\"atomic\":true},{\"action\":\"wait-for-response\",\"timeout_ms\":800,\"fallback_delay_ms\":100,\"validation\":\"phomemo-notification\"},{\"action\":\"command-write\",\"name\":\"paper query\",\"bytes\":[31,17,17],\"atomic\":true},{\"action\":\"wait-for-response\",\"timeout_ms\":800,\"fallback_delay_ms\":100,\"validation\":\"phomemo-notification\"}]}",
         {
           "$transport": {
             "payloadLimit": 64

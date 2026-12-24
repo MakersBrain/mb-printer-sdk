@@ -135,25 +135,44 @@ impl PlanBytes {
     /// write's bytes as a JSON array of numbers.
     pub fn to_json(&self) -> String {
         const EMPTY: &str = "\"bytes\":[]";
-        let mut text = String::with_capacity(self.skeleton.len());
+        let length = self
+            .writes
+            .iter()
+            .fold(self.skeleton.len(), |length, write| {
+                length.saturating_add(encoded_bytes_len(write) - 2)
+            });
+        let mut text = String::with_capacity(length);
         let mut rest = self.skeleton.as_str();
         for write in &self.writes {
             // `"bytes":[]` cannot occur inside a JSON string, where a quote
             // is escaped, so each match is a write's empty bytes.
             let Some(at) = rest.find(EMPTY) else { break };
-            text.push_str(&rest[..at + EMPTY.len() - 1]);
-            for (index, byte) in write.iter().enumerate() {
-                if index > 0 {
-                    text.push(',');
-                }
-                text.push_str(&byte.to_string());
-            }
-            text.push(']');
+            text.push_str(&rest[..at + EMPTY.len() - 2]);
+            push_bytes_json(&mut text, write);
             rest = &rest[at + EMPTY.len()..];
         }
         text.push_str(rest);
         text
     }
+}
+
+/// Writes `bytes` to `text` as a JSON array of numbers, digit by digit,
+/// without a string for each number.
+pub(crate) fn push_bytes_json(text: &mut String, bytes: &[u8]) {
+    text.push('[');
+    for (index, &byte) in bytes.iter().enumerate() {
+        if index > 0 {
+            text.push(',');
+        }
+        if byte >= 100 {
+            text.push(char::from(b'0' + byte / 100));
+        }
+        if byte >= 10 {
+            text.push(char::from(b'0' + byte / 10 % 10));
+        }
+        text.push(char::from(b'0' + byte % 10));
+    }
+    text.push(']');
 }
 
 /// The length of `bytes` as a JSON array of numbers.

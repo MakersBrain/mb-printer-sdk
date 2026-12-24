@@ -237,7 +237,15 @@ fn written(file: &Value) -> String {
         description: &'a Value,
         codes: Vec<Code<'a>>,
         cases: Vec<Case<'a>>,
-        accepted: &'a Value,
+        accepted: Vec<Accepted<'a>>,
+    }
+    #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Accepted<'a> {
+        name: &'a Value,
+        export: &'a Value,
+        args: &'a Value,
+        same_as: &'a Value,
     }
     #[derive(Serialize)]
     struct Code<'a> {
@@ -310,7 +318,17 @@ fn written(file: &Value) -> String {
                 }
             })
             .collect(),
-        accepted: &file["accepted"],
+        accepted: file["accepted"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|case| Accepted {
+                name: &case["name"],
+                export: &case["export"],
+                args: &case["args"],
+                same_as: &case["sameAs"],
+            })
+            .collect(),
     };
     serde_json::to_string_pretty(&ordered).unwrap() + "\n"
 }

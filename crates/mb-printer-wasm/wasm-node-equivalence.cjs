@@ -200,5 +200,10 @@ const decode = value => {
     const [result, expected] = [await wasm[test.export](...args), await wasm[test.export](...sameAs)];
     if (result.status !== "completed" || !isDeepStrictEqual(result, expected) || args[1].writes.length === 0 || !isDeepStrictEqual(args[1].writes, sameAs[1].writes)) throw new Error(`printer-errors.json accepted request diverged: ${test.name}`);
   }
+  // The status plans the module returns execute as they are.
+  for (const model of ["m110", "ql-1100"]) {
+    const result = await wasm.executePlan(wasm.statusPlan(model), decode({$transport: {payloadLimit: 512}}), {});
+    if (result.status !== "completed") throw new Error(`statusPlan object of ${model} not executed: ${JSON.stringify(result)}`);
+  }
   console.log("Node/WASM shared fixture equivalence passed (printer module)");
 })().catch(error => { console.error(error); process.exitCode = 1; });
