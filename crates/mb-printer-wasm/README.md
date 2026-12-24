@@ -58,6 +58,23 @@ Within this repository, editor integration tests may use the stable generated
 entrypoint `mb-printer-sdk/crates/mb-printer-wasm/pkg/web/mb_printer_wasm.js`
 after running `npm run build` in this package.
 
+## The printers-only build
+
+The Studio functions (validation, templates, rendering, exports, sheets and
+PDF import) and the three calls that render and plan in one step
+(`renderProtocolPlan`, `renderProtocolPlanWithOptions` and
+`renderProtocolBatchPlanWithOptions`) sit behind the crate's default feature
+`studio` until story E2-22 removes them; the Studio package
+`@makersbrain/studio-sdk` (`crates/mb-studio-wasm`) has the Studio functions
+under the same names. `npm run build:printers` builds the crate without it
+into the same `pkg/` and `dist/`: a module of the 13 printer functions
+(`printerCapabilities`, `buildInfo`, `protocolPlan`, `mediaPresets`,
+`matchMedia`, `statusPlan`, `parsePhomemoStatus`, `parseBrotherStatus`,
+`decodeIpp`, `encodeIpp`, `plan`, `parseStatus` and `executePlan`), whose
+`PROVENANCE.json` names the features. It plans the `MonoPage` that the Studio
+package's `renderMonoPage` returns. `npm run build` makes the full module
+again.
+
 ## Build identity
 
 `buildInfo()` returns JSON describing the embedded module: `name`, `version`,

@@ -5,6 +5,33 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 
 ## Unreleased
 
+- The Studio functions have a WebAssembly module and npm package of their
+  own, beside the printer package (story E2-12): the crate
+  `mb-studio-wasm` (`publish = false`) and the package
+  `@makersbrain/studio-sdk` (private, not published) export the 17 Studio
+  functions under today's names, with today's results and error texts:
+  `validateDocument`, `evaluateTemplate`, `evaluateTemplateContext`,
+  `materializeRecord`, `planZoneBatch`, `materializeZoneBatch`,
+  `renderPacked`, `renderPng`, `measureDocument`, `renderPdf`,
+  `renderBatchPdf`, `planSheet`, `buildSheetPdf`, `normalizePdf`,
+  `extractLaPostePdf`, `renderMonoPage` and `buildInfo`, whose result names
+  `mb-studio-wasm` and has no `protocolSourceCommit` (set
+  `MB_STUDIO_SDK_GIT_COMMIT` where git is absent). `extractLaPoste` is not
+  carried over. The package exports `.`, `./web`, `./node` and the label
+  schemas and types, as the printer package does. `mb-printer-wasm` keeps
+  every export until story E2-22, behind a new default feature `studio`
+  for its Studio exports, the three render-and-plan calls and its
+  dependency on `mb-studio-render`; built without it (`npm run
+  build:printers`, or `MB_WASM_FEATURES=printers`) it is the printers-only
+  module of 13 exports, which the editor ships from story E2-18 on. The
+  default build, its exports, types, files and `PROVENANCE.json` are
+  unchanged. `renderMonoPage` in the Studio module then `plan` in either
+  printer module gives every recorded plan. The build and test scripts
+  take the crate, and CI checks that the `wasm-bindgen-cli` the build
+  installs is the locked `wasm-bindgen`. The E2-02 document records are
+  checked from `mb-studio-render` (`tests/thermal_plan.rs`), and
+  `fixtures/protocol/page-plans.json` from the printer side alone.
+
 - The v5 document code moved from `mb-printer-core` to `mb-studio-render`
   (story E2-11): `document`, `template`, `materialize`, `render`, `export`,
   `resources`, `sheet`, `laposte`, `schema_types_generated` and

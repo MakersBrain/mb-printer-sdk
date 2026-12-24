@@ -24,7 +24,11 @@ integration:
   PDF import, moved from `mb-printer-core` by story E2-11. It depends on no
   other crate here, is not published, and moves to `mb-studio-sdk` in phase 2
   (see `docs/studio-sdk-names.md`); `mb-printer-wasm` takes the v5 code from
-  it until story E2-22. Its schema is
+  it until story E2-22, behind its default feature `studio`.
+- `mb-studio-wasm` is the Studio WebAssembly module, the npm package
+  `@makersbrain/studio-sdk`: the Studio functions of `mb-printer-wasm`
+  under the same names, over `mb-studio-render` alone (story E2-12). It is
+  not published, and moves to `mb-studio-sdk` with `mb-studio-render`. Its schema is
   [`schema/studio-v6.schema.json`](schema/studio-v6.schema.json), described in
   [`schema/studio-v6.md`](schema/studio-v6.md), with fixtures in
   [`fixtures/v6/`](fixtures/v6/). Its Rust types are generated from the schema

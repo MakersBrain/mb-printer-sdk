@@ -18,8 +18,10 @@ v6 types, validation and converter have a home that phase 2 moves with
 other crate of this workspace, and is not part of the lockstep release of
 `VERSIONING.md`: crates.io never receives it. Until phase 2 it carries the
 workspace version, and the GitHub release attaches its `.crate` archive as a
-build artifact, as it does for the other unpublished crates. `mb-studio-wasm` and `@makersbrain/studio-sdk` do not exist
-yet.
+build artifact, as it does for the other unpublished crates. Story E2-12
+adds `crates/mb-studio-wasm`, also with `publish = false`, and its npm package
+`@makersbrain/studio-sdk`, which is private and not published until the
+Studio SDK's own release.
 
 The two SDKs never depend on each other: `mb-printer-sdk` keeps the printers,
 `mb-studio-sdk` the documents.
