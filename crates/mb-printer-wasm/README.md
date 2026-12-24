@@ -1,43 +1,60 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 # @makersbrain/printer-sdk
 
-Deterministic browser and Node bindings for Makers' Brain v4 label validation,
-rendering, PDF import/export, La Poste sheet extraction, printer capabilities,
-and typed protocol plans.
+The Makers' Brain thermal-printer protocol SDK for browsers and Node:
+deterministic bindings over `mb-printer-core` and `mb-printer-executor` for the
+printer catalogue, media presets, planning rendered pages into protocol
+plans, status requests and replies, IPP encoding and decoding, and plan
+execution over browser transports.
+
+The package reads no label document. Documents are validated, rendered and
+exported by the Studio SDK, `@makersbrain/studio-sdk` from
+[mb-studio-sdk](https://github.com/MakersBrain/mb-studio-sdk), whose
+`renderMonoPage(documentJson)` returns the page this package plans.
 
 Browser applications use the web export and initialize its WASM module:
 
 ```js
-import init, { validateDocument, renderPacked } from "@makersbrain/printer-sdk/web";
+import init, { plan, parseStatus, statusPlan } from "@makersbrain/printer-sdk/web";
 await init();
-const errors = JSON.parse(validateDocument(documentJson));
-const bytes = renderPacked(documentJson);
+const planJson = plan("m110", [page], JSON.stringify({ copies: 1 }));
 ```
 
-`renderProtocolPlanWithOptions(documentJson, modelId, optionsJson)` accepts the
-strict camel-case protocol option object, including `copies`, `density`, feed,
-speed, offsets, TSPL media dimensions, and Brother cut/compression settings.
-Unknown option fields and unsafe zero copy/cut cadence values are rejected.
-`renderProtocolPlan` remains the deterministic default-options shorthand.
+The module exports 11 functions:
 
-The same plan can be made in two steps. `renderMonoPage(documentJson)` returns
-the page the print plans from, a `MonoPage`: `kind: "mono"`, `width`, `height`,
-`dpi`, the dots packed most significant bit first in a `Uint8Array` `pixels`,
-and the document's `media` in micrometres. `plan(modelId, pages, optionsJson)`
-plans such pages, each with its own media, with the same options plus `batch`
-for a Brother native batch, and returns the same plan JSON.
+| Function | What it does |
+| --- | --- |
+| `buildInfo()` | JSON identity of the module (below) |
+| `printerCapabilities()` | the bundled printer catalogue as JSON |
+| `mediaPresets(modelId)` | every media a model can carry |
+| `matchMedia(modelId, widthMm, heightMm)` | the preset a printer reported, or `null` |
+| `plan(modelId, pages, optionsJson)` | the protocol plan of rendered pages |
+| `protocolPlan(modelId, widthBytes, height, bytesJson)` | the plan of one packed raster, with a fixed 62 x 29 mm Brother media |
+| `statusPlan(modelId)` | a plan that only asks the printer for its status |
+| `parseStatus(modelId, frames)` | the status a printer returned to its `statusPlan` |
+| `decodeIpp(bytes, maximumMessageBytes)` | an IPP message as JSON |
+| `encodeIpp(messageJson, maximumMessageBytes)` | an IPP message as bytes |
+| `executePlan(planJson, transport, timing, signal, onProgress)` | runs a plan over a transport |
+
+`plan(modelId, pages, optionsJson)` takes `MonoPage`s: `kind: "mono"`,
+`width`, `height`, `dpi`, the dots packed most significant bit first in a
+`Uint8Array` `pixels`, and the `media` each page was rendered for, in
+micrometres (`widthUm`, `heightUm`, `continuous`). The options are the strict
+camel-case protocol option object, including `copies`, `density`, feed,
+speed, offsets, TSPL media dimensions, Brother cut and compression settings
+and `continuous` job options, plus `batch` for a Brother native batch of
+several pages. Unknown option fields and unsafe zero copy or cut cadence
+values are rejected. It returns the plan as JSON.
+
 `parseStatus(modelId, frames)` decodes the `Uint8Array` status replies of a
-`statusPlan` and names the matched media of a Brother printer.
-
-The authoritative Draft 2020-12 document schema is published at
-`@makersbrain/printer-sdk/schema.json`; generated structural declarations remain
-available from `@makersbrain/printer-sdk/schema`.
+`statusPlan`: the model's `protocol`, the status, and for a Brother printer
+the matched media preset.
 
 CommonJS Node applications use the synchronous Node export:
 
 ```js
 const sdk = require("@makersbrain/printer-sdk/node");
-const errors = JSON.parse(sdk.validateDocument(documentJson));
+const printers = JSON.parse(sdk.printerCapabilities());
 ```
 
 `@makersbrain/printer-sdk/adapters` exports thin `WebBluetoothTransport`,
@@ -54,26 +71,14 @@ For a capability whose `flowControl` is `phomemo-credit`, construct
 adapter then consumes limit/credit frames internally and gates every write;
 the M110s capability marks its FF03 notification characteristic as required.
 
+`@makersbrain/printer-sdk/hardware-acceptance/*` exports the hardware
+acceptance matrix, the report schema and a report template.
+
 Within this repository, editor integration tests may use the stable generated
 entrypoint `mb-printer-sdk/crates/mb-printer-wasm/pkg/web/mb_printer_wasm.js`
-after running `npm run build` in this package.
-
-## The printers-only build
-
-The Studio functions (validation, templates, rendering, exports, sheets and
-PDF import) and the three calls that render and plan in one step
-(`renderProtocolPlan`, `renderProtocolPlanWithOptions` and
-`renderProtocolBatchPlanWithOptions`) sit behind the crate's default feature
-`studio` until story E2-22 removes them; the Studio package
-`@makersbrain/studio-sdk` (`crates/mb-studio-wasm`) has the Studio functions
-under the same names. `npm run build:printers` builds the crate without it
-into the same `pkg/` and `dist/`: a module of the 13 printer functions
-(`printerCapabilities`, `buildInfo`, `protocolPlan`, `mediaPresets`,
-`matchMedia`, `statusPlan`, `parsePhomemoStatus`, `parseBrotherStatus`,
-`decodeIpp`, `encodeIpp`, `plan`, `parseStatus` and `executePlan`), whose
-`PROVENANCE.json` names the features. It plans the `MonoPage` that the Studio
-package's `renderMonoPage` returns. `npm run build` makes the full module
-again.
+after running `npm run build` in this package. `npm run build:printers` is
+the same build under the name the printers-only build of stories E2-12 to
+E2-18 had, for the consumers that still call it.
 
 ## Build identity
 
@@ -82,15 +87,6 @@ the full git `commit` it was compiled from, whether the tree was `dirty`, and
 the `protocolSourceCommit` stamped into plans. `build.rs` reads the commit from
 git; set `MB_SDK_GIT_COMMIT` (and optionally `MB_SDK_GIT_DIRTY=1`) when building
 from an archive or container without a repository.
-
-## PDF limitations
-
-PDF decoding uses the pinned memory-safe pure-Rust Hayro backend. Embedded PDF
-fonts and Hayro's permissively licensed substitutes for the 14 standard PDF
-fonts are supported. CJK fonts must be embedded by the PDF producer; there is no
-portable implicit system-font lookup. Encrypted or password-protected PDFs are
-unsupported and return a distinct rejection. Malformed PDFs and pages over the
-configured raster limit are also rejected.
 
 Generated bindings use `wasm-bindgen-cli 0.2.127`. The module is compiled with
 the workspace's `wasm-release` profile (LTO, one codegen unit, `opt-level =

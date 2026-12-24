@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! The TypeScript types of the pages that `renderMonoPage` returns and `plan`
-//! takes. They are declared here and not in `bindings.rs`, whose
+//! The TypeScript types of the pages that `plan` takes, as the Studio
+//! module's `renderMonoPage` (`@makersbrain/studio-sdk`) returns them. They
+//! are declared here and not in `bindings.rs`, whose
 //! `#[wasm_bindgen]` items are all exported functions
 //! (`tests/engine_api.rs` reads them).
 use wasm_bindgen::prelude::*;

@@ -1,14 +1,14 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Runs one package's browser-equivalence.html in headless Chromium on the
+# Runs the package's browser-equivalence.html in headless Chromium on the
 # module it ships:
-#   test_wasm_browser.sh mb-printer-wasm|mb-studio-wasm
+#   test_wasm_browser.sh mb-printer-wasm
 set -eu
 sdk_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-usage="usage: test_wasm_browser.sh mb-printer-wasm|mb-studio-wasm"
+usage="usage: test_wasm_browser.sh mb-printer-wasm"
 crate_name=${1:?$usage}
 case "$crate_name" in
-  mb-printer-wasm | mb-studio-wasm) ;;
+  mb-printer-wasm) ;;
   *) echo "test_wasm_browser.sh: unknown crate $crate_name; $usage" >&2; exit 2 ;;
 esac
 port=18765

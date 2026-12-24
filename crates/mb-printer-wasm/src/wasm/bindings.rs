@@ -144,83 +144,6 @@ fn parse_timing(value: &JsValue) -> Result<ReferenceTiming, JsValue> {
     }
 }
 
-#[cfg(feature = "studio")]
-fn sheet_error(error: super::SheetApiError) -> JsValue {
-    let value = js_sys::Error::new(&error.message);
-    let _ = js_sys::Reflect::set(
-        value.as_ref(),
-        &JsValue::from_str("code"),
-        &JsValue::from_str(error.code),
-    );
-    if let Ok(json) = serde_json::to_string(&error.details)
-        && let Ok(details) = js_sys::JSON::parse(&json)
-    {
-        let _ = js_sys::Reflect::set(value.as_ref(), &JsValue::from_str("details"), &details);
-    }
-    value.into()
-}
-#[cfg(feature = "studio")]
-fn materialize_error(error: super::MaterializeApiError) -> JsValue {
-    let value = js_sys::Error::new(&error.message);
-    let _ = js_sys::Reflect::set(
-        value.as_ref(),
-        &JsValue::from_str("version"),
-        &JsValue::from_f64(f64::from(error.version)),
-    );
-    let _ = js_sys::Reflect::set(
-        value.as_ref(),
-        &JsValue::from_str("code"),
-        &JsValue::from_str(error.code),
-    );
-    if let Ok(json) = serde_json::to_string(&error.details)
-        && let Ok(details) = js_sys::JSON::parse(&json)
-    {
-        let _ = js_sys::Reflect::set(value.as_ref(), &JsValue::from_str("details"), &details);
-    }
-    value.into()
-}
-/// A page as `renderMonoPage` returns it and `plan` takes it: plain numbers,
-/// the packed rows as a `Uint8Array` and the media in micrometres.
-#[cfg(feature = "studio")]
-fn mono_page_value(page: &mb_printer_core::page::Page) -> JsValue {
-    let value = js_sys::Object::new();
-    set(&value, "kind", &JsValue::from_str("mono"));
-    set(
-        &value,
-        "width",
-        &JsValue::from_f64(f64::from(page.raster.width())),
-    );
-    set(
-        &value,
-        "height",
-        &JsValue::from_f64(f64::from(page.raster.height())),
-    );
-    set(&value, "dpi", &JsValue::from_f64(f64::from(page.dpi)));
-    set(
-        &value,
-        "pixels",
-        &js_sys::Uint8Array::from(page.raster.bytes()),
-    );
-    let media = js_sys::Object::new();
-    set(
-        &media,
-        "widthUm",
-        &JsValue::from_f64(page.media.width_um as f64),
-    );
-    set(
-        &media,
-        "heightUm",
-        &JsValue::from_f64(page.media.height_um as f64),
-    );
-    set(
-        &media,
-        "continuous",
-        &JsValue::from_bool(page.media.continuous),
-    );
-    set(&value, "media", &media);
-    value.into()
-}
-
 /// A property of a JavaScript value, read with `Reflect.get`: `undefined`
 /// when the value is not an object, has no such property, or a getter or
 /// proxy trap throws. No JavaScript exception crosses WebAssembly from here.
@@ -380,11 +303,6 @@ fn read_frames(frames: &JsValue) -> Result<Vec<Vec<u8>>, String> {
     }
     Ok(read)
 }
-#[cfg(feature = "studio")]
-#[wasm_bindgen(js_name=validateDocument)]
-pub fn validate_document(input: &str) -> String {
-    super::validate_document_json(input)
-}
 #[wasm_bindgen(js_name=printerCapabilities)]
 pub fn printer_capabilities() -> String {
     super::capabilities_json()
@@ -395,69 +313,6 @@ pub fn printer_capabilities() -> String {
 pub fn build_info() -> String {
     super::build_info_json()
 }
-#[cfg(feature = "studio")]
-#[wasm_bindgen(js_name=evaluateTemplate)]
-pub fn evaluate_template(input: &str, fields_json: &str) -> Result<String, JsValue> {
-    super::evaluate_template_json(input, fields_json).map_err(|e| JsValue::from_str(&e))
-}
-#[cfg(feature = "studio")]
-#[wasm_bindgen(js_name=evaluateTemplateContext)]
-pub fn evaluate_template_context(
-    input: &str,
-    fields_json: &str,
-    locale: &str,
-    current_date: &str,
-) -> Result<String, JsValue> {
-    super::evaluate_template_context_json(input, fields_json, locale, current_date)
-        .map_err(|e| JsValue::from_str(&e))
-}
-#[cfg(feature = "studio")]
-#[wasm_bindgen(js_name=materializeRecord)]
-pub fn materialize_record(
-    document_json: &str,
-    record_json: &str,
-    options_json: &str,
-) -> Result<String, JsValue> {
-    super::materialize_record_json(document_json, record_json, options_json)
-        .map_err(materialize_error)
-}
-#[cfg(feature = "studio")]
-#[wasm_bindgen(js_name=planZoneBatch)]
-pub fn plan_zone_batch(document_json: &str, input_json: &str) -> Result<String, JsValue> {
-    super::plan_zone_batch_json(document_json, input_json).map_err(materialize_error)
-}
-#[cfg(feature = "studio")]
-#[wasm_bindgen(js_name=materializeZoneBatch)]
-pub fn materialize_zone_batch(
-    document_json: &str,
-    records_json: &str,
-    options_json: &str,
-) -> Result<String, JsValue> {
-    super::materialize_zone_batch_json(document_json, records_json, options_json)
-        .map_err(materialize_error)
-}
-#[cfg(feature = "studio")]
-#[wasm_bindgen(js_name=extractLaPoste)]
-pub fn extract_laposte(
-    code: &str,
-    page: u32,
-    width_um: i64,
-    height_um: i64,
-    raster_width: u32,
-    raster_height: u32,
-    pixels: Vec<u8>,
-) -> Result<String, JsValue> {
-    super::extract_laposte_json(
-        code,
-        page,
-        width_um,
-        height_um,
-        raster_width,
-        raster_height,
-        pixels,
-    )
-    .map_err(|e| JsValue::from_str(&e))
-}
 #[wasm_bindgen(js_name=protocolPlan)]
 pub fn protocol_plan(
     model: &str,
@@ -467,59 +322,6 @@ pub fn protocol_plan(
 ) -> Result<String, JsValue> {
     super::protocol_plan_json(model, width_bytes, height, bytes_json)
         .map_err(|e| JsValue::from_str(&e))
-}
-#[cfg(feature = "studio")]
-#[wasm_bindgen(js_name=renderPacked)]
-pub fn render_packed(input: &str) -> Result<Vec<u8>, JsValue> {
-    super::render_packed(input).map_err(|e| JsValue::from_str(&e))
-}
-#[cfg(feature = "studio")]
-#[wasm_bindgen(js_name=renderPng)]
-pub fn render_png(input: &str) -> Result<Vec<u8>, JsValue> {
-    super::render_png(input).map_err(|e| JsValue::from_str(&e))
-}
-#[cfg(feature = "studio")]
-#[wasm_bindgen(js_name=measureDocument)]
-pub fn measure_document(input: &str) -> Result<String, JsValue> {
-    super::measure_document_json(input).map_err(|e| JsValue::from_str(&e))
-}
-#[cfg(feature = "studio")]
-#[wasm_bindgen(js_name=renderPdf)]
-pub fn render_pdf(input: &str) -> Result<Vec<u8>, JsValue> {
-    super::render_pdf(input).map_err(|e| JsValue::from_str(&e))
-}
-#[cfg(feature = "studio")]
-#[wasm_bindgen(js_name=renderBatchPdf)]
-pub fn render_batch_pdf(input: &str) -> Result<Vec<u8>, JsValue> {
-    super::render_batch_pdf(input).map_err(|e| JsValue::from_str(&e))
-}
-#[cfg(feature = "studio")]
-#[wasm_bindgen(js_name=planSheet)]
-pub fn plan_sheet(
-    plan_input_json: &str,
-    layout_json: &str,
-    options_json: &str,
-) -> Result<String, JsValue> {
-    super::plan_sheet_json(plan_input_json, layout_json, options_json).map_err(sheet_error)
-}
-#[cfg(feature = "studio")]
-#[wasm_bindgen(js_name=buildSheetPdf)]
-pub fn build_sheet_pdf(
-    documents_json: &str,
-    layout_json: &str,
-    options_json: &str,
-) -> Result<Vec<u8>, JsValue> {
-    super::build_sheet_pdf_json(documents_json, layout_json, options_json).map_err(sheet_error)
-}
-#[cfg(feature = "studio")]
-#[wasm_bindgen(js_name=normalizePdf)]
-pub fn normalize_pdf(bytes: Vec<u8>, dpi: u16, first_page_only: bool) -> Result<String, JsValue> {
-    super::normalize_pdf_json(bytes, dpi, first_page_only).map_err(|e| JsValue::from_str(&e))
-}
-#[cfg(feature = "studio")]
-#[wasm_bindgen(js_name=extractLaPostePdf)]
-pub fn extract_laposte_pdf(code: &str, bytes: Vec<u8>, dpi: u16) -> Result<String, JsValue> {
-    super::extract_laposte_pdf_json(code, bytes, dpi).map_err(|e| JsValue::from_str(&e))
 }
 #[wasm_bindgen(js_name=mediaPresets)]
 pub fn media_presets(model: &str) -> Result<String, JsValue> {
@@ -533,15 +335,6 @@ pub fn match_media(model: &str, width_mm: f64, height_mm: f64) -> Result<String,
 pub fn status_plan(model: &str) -> Result<String, JsValue> {
     super::status_plan_json(model).map_err(|e| JsValue::from_str(&e))
 }
-#[wasm_bindgen(js_name=parsePhomemoStatus)]
-pub fn parse_phomemo_status(frames_json: &str) -> Result<String, JsValue> {
-    super::parse_phomemo_status_json(frames_json).map_err(|e| JsValue::from_str(&e))
-}
-#[wasm_bindgen(js_name=parseBrotherStatus)]
-pub fn parse_brother_status(data: &[u8]) -> Result<String, JsValue> {
-    super::parse_brother_status_json(data).map_err(|e| JsValue::from_str(&e))
-}
-
 #[wasm_bindgen(js_name=decodeIpp)]
 pub fn decode_ipp(data: &[u8], maximum_message_bytes: usize) -> Result<String, JsValue> {
     super::decode_ipp_json(data, maximum_message_bytes).map_err(|error| JsValue::from_str(&error))
@@ -550,37 +343,6 @@ pub fn decode_ipp(data: &[u8], maximum_message_bytes: usize) -> Result<String, J
 #[wasm_bindgen(js_name=encodeIpp)]
 pub fn encode_ipp(input: &str, maximum_message_bytes: usize) -> Result<Vec<u8>, JsValue> {
     super::encode_ipp_json(input, maximum_message_bytes).map_err(|error| JsValue::from_str(&error))
-}
-#[cfg(feature = "studio")]
-#[wasm_bindgen(js_name=renderProtocolPlan)]
-pub fn render_protocol_plan(input: &str, model: &str) -> Result<String, JsValue> {
-    super::render_protocol_plan(input, model).map_err(|e| JsValue::from_str(&e))
-}
-#[cfg(feature = "studio")]
-#[wasm_bindgen(js_name=renderProtocolPlanWithOptions)]
-pub fn render_protocol_plan_with_options(
-    input: &str,
-    model: &str,
-    options_json: &str,
-) -> Result<String, JsValue> {
-    super::render_protocol_plan_with_options(input, model, options_json)
-        .map_err(|e| JsValue::from_str(&e))
-}
-#[cfg(feature = "studio")]
-#[wasm_bindgen(js_name=renderProtocolBatchPlanWithOptions)]
-pub fn render_protocol_batch_plan_with_options(
-    input: &str,
-    model: &str,
-    options_json: &str,
-) -> Result<String, JsValue> {
-    super::render_protocol_batch_plan_with_options(input, model, options_json)
-        .map_err(|e| JsValue::from_str(&e))
-}
-#[cfg(feature = "studio")]
-#[wasm_bindgen(js_name=renderMonoPage, unchecked_return_type = "MonoPage")]
-pub fn render_mono_page(input: &str) -> Result<JsValue, JsValue> {
-    let page = super::render_mono_page(input).map_err(|e| JsValue::from_str(&e))?;
-    Ok(mono_page_value(&page))
 }
 #[wasm_bindgen(js_name=plan)]
 pub fn plan(
