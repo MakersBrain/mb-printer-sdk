@@ -2,8 +2,8 @@
 //! Whether every `{{...}}` expression of a template string parses (rule 8 of
 //! `schema/studio-v6.md`).
 //!
-//! Two evaluators read these expressions today: `template.rs` of
-//! mb-printer-core and `core/template/evaluate.ts` of mb-studio. They find an
+//! Two evaluators read these expressions today: `v5/template.rs` of this
+//! crate and `core/template/evaluate.ts` of mb-studio. They find an
 //! expression the same way: from `{{` to the next `}}`, split at `|`, each
 //! part trimmed; the first part names a field and the others are transforms
 //! applied in order. A string parses here when both evaluators accept every
