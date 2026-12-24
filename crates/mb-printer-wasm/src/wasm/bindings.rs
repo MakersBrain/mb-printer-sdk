@@ -295,7 +295,11 @@ thread_local! {
 /// `Uint8Array` (a subclass's instance included), without copying them; `None`
 /// for anything else, a proxy included. Only the intrinsic getters run, which
 /// throw or answer `undefined` for a value that is not a typed array, so no
-/// code of the value's runs.
+/// code of the value's runs. A view of no bytes is copied by the constructor
+/// instead, which throws, so that this is `None`, for a view whose buffer was
+/// transferred (detached) or shrunk under it (out of bounds): the intrinsic
+/// `length` reads 0 for those too, and they must be refused, never written as
+/// no bytes.
 fn own_view(value: &JsValue) -> Option<js_sys::Uint8Array> {
     TYPED_ARRAY.with(|intrinsics| {
         let intrinsics = intrinsics.as_ref()?;
@@ -307,7 +311,9 @@ fn own_view(value: &JsValue) -> Option<js_sys::Uint8Array> {
         }
         let length = call(&intrinsics.length)?.as_f64()?;
         if length == 0.0 {
-            return Some(js_sys::Uint8Array::new_with_length(0));
+            return js_sys::Reflect::construct(&intrinsics.constructor, &js_sys::Array::of1(value))
+                .ok()
+                .map(JsCast::unchecked_into);
         }
         let arguments = js_sys::Array::of3(
             &call(&intrinsics.buffer)?,
@@ -338,6 +344,17 @@ fn uint8_array_bytes(value: &JsValue, length: u32) -> Option<Vec<u8>> {
         .unchecked_into(),
     };
     (copy.length() == length).then(|| copy.to_vec())
+}
+
+/// The bytes of a write of a plan object whose length read as `length`
+/// (story E2-45b): only a `Uint8Array` itself, a subclass's instance
+/// included, copied once into WebAssembly from a plain view over them
+/// (`own_view`). Unlike `uint8_array_bytes`, a value that only passed
+/// `uint8_array_length`, such as a proxy, is refused: no code of the value's
+/// runs while a plan is read. `None` too when the bytes have another length.
+fn own_bytes(value: &JsValue, length: u32) -> Option<Vec<u8>> {
+    let view = own_view(value)?;
+    (view.length() == length).then(|| view.to_vec())
 }
 
 /// `request.invalid_argument` for `text`.
@@ -396,40 +413,51 @@ fn entries(object: &JsValue) -> Result<Vec<(String, JsValue)>, ()> {
 }
 
 /// A JavaScript number as the JSON value serde reads from the text
-/// `JSON.stringify` writes for it: a whole number below 10^21 as an integer
-/// when it fits one, `null` for one that is not finite, and any other as a
-/// floating-point number.
-fn number_value(number: f64) -> serde_json::Value {
-    const TWO_POW_64: f64 = 18_446_744_073_709_551_616.0;
-    const TWO_POW_63: f64 = 9_223_372_036_854_775_808.0;
+/// `JSON.stringify` writes for it, without that text below 2^53: `null` for
+/// one that is not finite, a whole number as an integer (`-0` as 0) and any
+/// other as a floating-point number. From 2^53 on, `JSON.stringify` writes
+/// the shortest digits that read back as the same number (2^60 as
+/// 1152921504606847000), which serde reads as a different integer, so those
+/// go through that text.
+fn number_value(value: &JsValue, number: f64) -> Result<serde_json::Value, ()> {
+    const TWO_POW_53: f64 = 9_007_199_254_740_992.0;
     if !number.is_finite() {
-        return serde_json::Value::Null;
+        return Ok(serde_json::Value::Null);
+    }
+    if number.abs() >= TWO_POW_53 {
+        let text = json_text(value)?.ok_or(())?;
+        return serde_json::from_str(&text).map_err(|_| ());
     }
     if number.fract() == 0.0 {
-        if (0.0..TWO_POW_64).contains(&number) {
-            return (number as u64).into();
-        }
-        if (-TWO_POW_63..0.0).contains(&number) {
-            return (number as i64).into();
-        }
+        return Ok(if number >= 0.0 {
+            (number as u64).into()
+        } else {
+            (number as i64).into()
+        });
     }
-    serde_json::Number::from_f64(number).map_or(serde_json::Value::Null, Into::into)
+    Ok(serde_json::Number::from_f64(number).map_or(serde_json::Value::Null, Into::into))
 }
 
 /// A JavaScript value as the JSON value of the text `JSON.stringify` writes
-/// for it, without that text for a string, boolean, number or `null`; `None`
+/// for it, without that text for a string, boolean, number below 2^53 or
+/// `null`; `None`
 /// for a value JSON leaves out, such as `undefined`. Any other value (an
 /// array, an object) is written by `JSON.stringify`, which catches what a
 /// getter, proxy trap or `toJSON` throws, and parsed.
 fn json_value(value: &JsValue) -> Result<Option<serde_json::Value>, ()> {
-    if let Some(text) = value.as_string() {
-        return Ok(Some(text.into()));
+    if let Some(text) = value.dyn_ref::<js_sys::JsString>() {
+        // A lone surrogate, which serde refuses in JSON text, would read as
+        // U+FFFD here.
+        if !text.is_valid_utf16() {
+            return Err(());
+        }
+        return Ok(Some(String::from(text).into()));
     }
     if let Some(flag) = value.as_bool() {
         return Ok(Some(flag.into()));
     }
     if let Some(number) = value.as_f64() {
-        return Ok(Some(number_value(number)));
+        return number_value(value, number).map(Some);
     }
     if value.is_null() {
         return Ok(Some(serde_json::Value::Null));
@@ -446,8 +474,10 @@ fn json_value(value: &JsValue) -> Result<Option<serde_json::Value>, ()> {
 /// One action of a plan object, read by serde from its members, each as
 /// `json_value` reads it, so that it is checked as an action of plan JSON is;
 /// a member JSON leaves out is left out. The `Uint8Array` of `bytes` is
-/// copied once into WebAssembly and becomes the write's bytes, standing in
-/// the members as an empty array.
+/// copied once into WebAssembly (`own_bytes`) and becomes the write's bytes,
+/// standing in the members as an empty array; `bytes` given as an array of
+/// numbers is read by serde from its JSON text straight into the bytes, as
+/// plan JSON is, without a JSON value for each number.
 fn read_action(action: &JsValue) -> Result<Action, ()> {
     if !action.is_object() {
         return Err(());
@@ -458,7 +488,12 @@ fn read_action(action: &JsValue) -> Result<Action, ()> {
         if name == "bytes"
             && let Some(length) = uint8_array_length(&value)
         {
-            bytes = Some(uint8_array_bytes(&value, length).ok_or(())?);
+            bytes = Some(own_bytes(&value, length).ok_or(())?);
+            fields.insert(name, serde_json::Value::Array(Vec::new()));
+        } else if name == "bytes" && array_length(&value, ErrorCode::ExecuteInvalidPlan, "").is_ok()
+        {
+            let text = json_text(&value)?.ok_or(())?;
+            bytes = Some(serde_json::from_str(&text).map_err(|_| ())?);
             fields.insert(name, serde_json::Value::Array(Vec::new()));
         } else if let Some(value) = json_value(&value)? {
             fields.insert(name, value);
@@ -506,7 +541,9 @@ fn read_plan(plan: &JsValue) -> Result<Plan, JsValue> {
         if name == "actions" {
             let count =
                 array_length(&value, ErrorCode::ExecuteInvalidPlan, "").map_err(|_| invalid())?;
-            actions.reserve(count as usize);
+            // The length is the object's own, read before any action is
+            // checked: a sparse array of 2^32 - 1 holes would reserve more
+            // than the module's memory. Each action read grows the vector.
             for index in 0..count {
                 actions.push(read_action(&element(&value, index)).map_err(|_| invalid())?);
             }

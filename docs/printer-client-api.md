@@ -135,9 +135,16 @@ equivalence tests call, still returns JSON text.
 bindings read straight into the module's plan without JSON text (story
 E2-45b). Each action is read member by member with `Reflect` and checked by
 the same serde rules as an action of plan JSON (`mb_printer_core::protocol::Action`:
-its tag, its members and no other, their types), and the `Uint8Array` of each
-write's `bytes` is copied once into WebAssembly. A write's bytes may also be
-an array of numbers, as `JSON.parse` of plan JSON gives them. So
+its tag, its members and no other, their types). A string, boolean, number
+below 2^53 or `null` is read without text; a number from 2^53 on, and any
+other value, as serde reads the text `JSON.stringify` writes for it, so a
+member reads as it does in plan JSON (a lone surrogate is refused, as serde
+refuses it). The `Uint8Array` of each write's `bytes` is copied once into
+WebAssembly, from a plain view over its buffer that the intrinsic
+`%TypedArray%.prototype` getters give, so no code of the value's runs while
+a plan is read. A write's bytes may also be an array of numbers, as
+`JSON.parse` of plan JSON gives them, which serde reads from its JSON text.
+So
 `executePlan(plan(...), transport)` executes the same bytes as `executePlan`
 of its JSON, without writing out and parsing the JSON (6 MB for a batch of
 255 labels): the first task of `executePlan` on such a batch, from the call
@@ -146,9 +153,11 @@ throttling (the E2-42 harness, median of 7 runs). A `statusPlan` object has no
 `source_commit`, which a plan to execute names; the bindings give an object
 without one the module's (`mb_printer_core::protocol::SOURCE_COMMIT`), so it
 executes too. Any other value, or an object the bindings cannot read (a
-member whose getter or proxy trap throws, a write's bytes behind a proxy or
-in another typed array, an unknown member), is refused with
-`execute.invalid_plan`, as before. The `accepted` list of
+member whose getter or proxy trap throws, a write's bytes behind a proxy, in
+another typed array, or in a buffer that was transferred or shrank under its
+view, an unknown member), is refused with `execute.invalid_plan`. Before
+story E2-45b, bytes behind a proxy that answered every trap were copied
+through the proxy and executed; they are now refused. The `accepted` list of
 `fixtures/printer-errors.json` checks this in Node and Chromium, and
 `wasm-node-equivalence.cjs` executes every plan of
 `fixtures/protocol/page-plans.json` and the reference plan of each model in

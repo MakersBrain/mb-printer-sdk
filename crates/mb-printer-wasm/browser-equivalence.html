@@ -100,6 +100,12 @@ try {
     let refused;
     try { await wasm.executePlan(objectPlan(new Proxy(Uint8Array.of(1), {getPrototypeOf() { throw new Error("e2-45b"); }})), recording(), {}); } catch (error) { refused = error; }
     if (refused?.code !== "execute.invalid_plan") throw new Error("plan object of proxied bytes");
+    // A write whose buffer was transferred is refused, never written as no bytes.
+    const moved = Uint8Array.of(1, 2, 3);
+    structuredClone(moved.buffer, {transfer: [moved.buffer]});
+    refused = undefined;
+    try { await wasm.executePlan(objectPlan(moved), recording(), {}); } catch (error) { refused = error; }
+    if (refused?.code !== "execute.invalid_plan") throw new Error("plan object of a transferred buffer");
   }
   const usbWrites = [];
   const usb = new adapters.WebUsbTransport({

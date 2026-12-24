@@ -277,6 +277,70 @@ const decode = value => {
     try { await wasm.executePlan(plan, recording(), {}); } catch (thrown) { error = thrown; }
     if (!isPlainObject(error) || !isDeepStrictEqual(error, invalidPlan)) throw new Error(`plan object refusal diverged: ${name}: ${JSON.stringify(error)}`);
   }
+  // Refused too: a write whose buffer was transferred (detached) or shrunk
+  // under its view, which must never be written as no bytes; bytes behind a
+  // proxy, however well it answers; a subclass whose length lies; a lone
+  // surrogate, which serde refuses in plan JSON; and actions whose length is
+  // that of a huge sparse array, which the module must not allocate for. A
+  // good plan still executes after them.
+  const transferred = bytes => { structuredClone(bytes.buffer, {transfer: [bytes.buffer]}); return bytes; };
+  const shrunk = () => { const buffer = new ArrayBuffer(8, {maxByteLength: 16}); const view = new Uint8Array(buffer, 4, 4); view.set([1, 2, 3, 4]); buffer.resize(2); return view; };
+  class LongBytes extends Uint8Array { get length() { return 2; } }
+  const answering = new Proxy(Uint8Array.of(1, 2, 3), {get(target, key) { const value = Reflect.get(target, key); return typeof value === "function" ? value.bind(target) : value; }});
+  const sparse = length => { const actions = []; actions.length = length; return actions; };
+  for (const [name, plan] of [
+    ["a command write of a transferred buffer", objectPlan([write(transferred(Uint8Array.of(1, 2, 3)))])],
+    ["a raster write of a transferred buffer", objectPlan([rasterWrite(transferred(Uint8Array.of(1, 2, 3, 4)))])],
+    ["a write of a view its resizable buffer shrank under", objectPlan([write(shrunk())])],
+    ["bytes behind a proxy that answers", objectPlan([write(answering)])],
+    ["a subclass whose length lies", objectPlan([write(LongBytes.of(1, 2, 3))])],
+    ["a lone surrogate in a write's name", objectPlan([write(Uint8Array.of(1), {name: "\ud800"})])],
+    ["a lone surrogate in the source commit", {protocol: "m-series", source_commit: "\udc00", actions: [write(Uint8Array.of(1))]}],
+    ["actions of 2**32 - 1 holes", objectPlan(sparse(2 ** 32 - 1))],
+    ["actions of 200,000,000 holes", objectPlan(sparse(200_000_000))],
+  ]) {
+    let error;
+    try { await wasm.executePlan(plan, recording(), {}); } catch (thrown) { error = thrown; }
+    if (!isPlainObject(error) || !isDeepStrictEqual(error, invalidPlan)) throw new Error(`plan object refusal diverged: ${name}: ${JSON.stringify(error)}`);
+  }
+  const afterRefusals = await execute(objectPlan([write(Uint8Array.of(1, 2, 3)), rasterWrite(Uint8Array.of(1, 2, 3, 4, 5, 6))]));
+  if (!isDeepStrictEqual(afterRefusals, reference)) throw new Error("a plan object after the refusals diverged");
+  // A subclass's own buffer and byteOffset getters never run: the module
+  // reads the view through the intrinsic getters, and writes its real bytes.
+  let overridesRan = 0;
+  class CountedBytes extends Uint8Array {
+    get buffer() { overridesRan += 1; return new ArrayBuffer(8); }
+    get byteOffset() { overridesRan += 1; return 1; }
+  }
+  const counted = await execute(objectPlan([write(CountedBytes.of(1, 2, 3)), rasterWrite(CountedBytes.of(1, 2, 3, 4, 5, 6))]));
+  if (overridesRan !== 0 || !isDeepStrictEqual(counted, reference)) throw new Error(`plan object read a subclass's own getters: ${overridesRan}`);
+  // A number is read as serde reads the text JSON.stringify writes for it:
+  // the object and its plan JSON resolve or reject alike, whatever the
+  // number, in a u64 member (a wait's timeout) and in a usize member (a
+  // raster's logical chunk), and the waits get the same timeouts.
+  const outcome = async plan => {
+    const transport = {...recording(), timeouts: [], async waitForResponse(timeoutMs) { this.timeouts.push(timeoutMs); return {kind: "timeout"}; }};
+    try { return {result: await wasm.executePlan(plan, transport, fast), writes: transport.writes, timeouts: transport.timeouts}; } catch (error) { return {error}; }
+  };
+  for (const number of [-0, 0, NaN, Infinity, -Infinity, -1, 0.5, 2 ** 32, 2 ** 53 - 1, 2 ** 53, 2 ** 53 + 2, 2 ** 60, 2 ** 64, 1e20, 1e21, Number.MAX_VALUE, 5e-324]) {
+    for (const [member, plan] of [
+      ["timeout_ms", objectPlan([{action: "wait-for-response", timeout_ms: number, fallback_delay_ms: 0, validation: "any-notification"}, write(Uint8Array.of(1))])],
+      ["logical_chunk", objectPlan([{action: "raster-write", bytes: Uint8Array.of(1, 2), logical_chunk: number, delay_after_each_physical_write_ms: 0}])],
+    ]) {
+      const [object, text] = [await outcome(plan), await outcome(planJson(plan))];
+      if (!isDeepStrictEqual(object, text)) throw new Error(`plan object number diverged from its JSON: ${member} ${number}: ${JSON.stringify(object)} != ${JSON.stringify(text)}`);
+    }
+  }
+  // Every action, collect-response included, executes as its plan JSON.
+  const everyAction = objectPlan([
+    {action: "job-boundary", kind: "start"}, {action: "subscribe-notifications"}, write(Uint8Array.of(1)),
+    {action: "raster-write", bytes: Uint8Array.of(1, 2, 3), logical_chunk: 2, delay_after_each_physical_write_ms: 0},
+    {action: "delay", milliseconds: 0}, {action: "wait-for-response", timeout_ms: 1, fallback_delay_ms: 0, validation: "any-notification"},
+    {action: "collect-response", timeout_ms: 1, idle_timeout_ms: 1, maximum_bytes: 4, validation: "brother-wifi-scan"},
+    {action: "job-boundary", kind: "end"},
+  ]);
+  const [everyObject, everyText] = [await outcome(everyAction), await outcome(planJson(everyAction))];
+  if (!everyObject.result || !isDeepStrictEqual(everyObject, everyText)) throw new Error(`plan object of every action diverged: ${JSON.stringify(everyObject)}`);
   // The status plans the module returns execute as they are.
   for (const model of ["m110", "ql-1100"]) {
     const result = await wasm.executePlan(wasm.statusPlan(model), decode({$transport: {payloadLimit: 512}}), {});
