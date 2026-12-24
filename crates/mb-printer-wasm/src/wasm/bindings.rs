@@ -269,6 +269,120 @@ fn uint8_array_bytes(value: &JsValue, length: u32) -> Option<Vec<u8>> {
     (copy.length() == length).then(|| copy.to_vec())
 }
 
+/// `request.invalid_argument` for `text`.
+fn invalid_argument(text: &'static str) -> JsValue {
+    wire_code(ErrorCode::RequestInvalidArgument, text)
+}
+
+/// A string argument, or `request.invalid_argument` for `text` when the
+/// value is not a string. wasm-bindgen does not check a `&str` argument in a
+/// release build, so the exports take each one as a `JsValue`.
+fn string_argument(value: &JsValue, text: &'static str) -> Result<String, JsValue> {
+    value.as_string().ok_or_else(|| invalid_argument(text))
+}
+
+/// A whole-number argument from `min` to `max`, or `request.invalid_argument`
+/// for `text`. A `u16`, `u32` or `usize` argument of wasm-bindgen would wrap
+/// any other value instead.
+fn whole_argument(value: &JsValue, min: f64, max: f64, text: &'static str) -> Result<f64, JsValue> {
+    whole(value, min, max).ok_or_else(|| invalid_argument(text))
+}
+
+/// A number argument, or `request.invalid_argument` for `text` when the
+/// value is not a number.
+fn number_argument(value: &JsValue, text: &'static str) -> Result<f64, JsValue> {
+    value.as_f64().ok_or_else(|| invalid_argument(text))
+}
+
+/// The bytes of a `Uint8Array` argument, or `request.invalid_argument` for
+/// `text`.
+fn bytes_argument(value: &JsValue, text: &'static str) -> Result<Vec<u8>, JsValue> {
+    uint8_array_length(value)
+        .and_then(|length| uint8_array_bytes(value, length))
+        .ok_or_else(|| invalid_argument(text))
+}
+
+/// The JSON value of a JavaScript value, read with `JSON.stringify`, which
+/// catches what a getter, proxy trap or `toJSON` throws; `None` for a value
+/// JSON leaves out, such as `undefined`.
+fn json_value(value: &JsValue) -> Result<Option<serde_json::Value>, ()> {
+    let Some(text) = js_sys::JSON::stringify(value).map_err(|_| ())?.as_string() else {
+        return Ok(None);
+    };
+    serde_json::from_str(&text).map(Some).map_err(|_| ())
+}
+
+/// The own string keys of an object, with the value of each, read with
+/// `Reflect`, so that no getter or proxy trap throws through WebAssembly.
+fn entries(object: &JsValue) -> Result<Vec<(String, JsValue)>, ()> {
+    let keys = js_sys::Reflect::own_keys(object).map_err(|_| ())?;
+    let mut read = Vec::new();
+    for key in keys.iter() {
+        let Some(name) = key.as_string() else {
+            continue;
+        };
+        let value = js_sys::Reflect::get(object, &key).map_err(|_| ())?;
+        read.push((name, value));
+    }
+    Ok(read)
+}
+
+/// The plan JSON of an `executePlan` argument: the text itself, or a plan
+/// object as `plan` and `statusPlan` return it, written as its plan JSON
+/// with each `Uint8Array` as an array of numbers, so that both execute the
+/// same bytes. Anything else is `execute.invalid_plan`.
+fn plan_text(plan: &JsValue) -> Result<String, JsValue> {
+    if let Some(text) = plan.as_string() {
+        return Ok(text);
+    }
+    let invalid = || {
+        wire_code(
+            ErrorCode::ExecuteInvalidPlan,
+            "plan must be plan JSON or a plan object",
+        )
+    };
+    if !plan.is_object() || array_length(plan, ErrorCode::ExecuteInvalidPlan, "").is_ok() {
+        return Err(invalid());
+    }
+    let mut object = serde_json::Map::new();
+    for (name, value) in entries(plan).map_err(|_| invalid())? {
+        if name != "actions" {
+            if let Some(value) = json_value(&value).map_err(|_| invalid())? {
+                object.insert(name, value);
+            }
+            continue;
+        }
+        let count =
+            array_length(&value, ErrorCode::ExecuteInvalidPlan, "").map_err(|_| invalid())?;
+        let mut actions = Vec::new();
+        for index in 0..count {
+            let action = element(&value, index);
+            if !action.is_object() {
+                return Err(invalid());
+            }
+            let mut written = serde_json::Map::new();
+            for (key, item) in entries(&action).map_err(|_| invalid())? {
+                let item = match uint8_array_length(&item) {
+                    Some(length) => Some(
+                        uint8_array_bytes(&item, length)
+                            .ok_or_else(invalid)?
+                            .into_iter()
+                            .map(serde_json::Value::from)
+                            .collect(),
+                    ),
+                    None => json_value(&item).map_err(|_| invalid())?,
+                };
+                if let Some(item) = item {
+                    written.insert(key, item);
+                }
+            }
+            actions.push(serde_json::Value::Object(written));
+        }
+        object.insert(name, serde_json::Value::Array(actions));
+    }
+    Ok(serde_json::Value::Object(object).to_string())
+}
+
 /// The `count` pages of a `plan` call, each checked and copied out of
 /// JavaScript. Every value is read with `Reflect.get`, so that no getter or
 /// proxy trap throws through WebAssembly.
@@ -404,6 +518,7 @@ fn read_frames(frames: &JsValue) -> Result<Vec<Vec<u8>>, PrinterError> {
     }
     Ok(read)
 }
+/// JSON of the bundled printers and what each supports.
 #[wasm_bindgen(js_name=printerCapabilities)]
 pub fn printer_capabilities() -> String {
     super::capabilities_json()
@@ -414,44 +529,107 @@ pub fn printer_capabilities() -> String {
 pub fn build_info() -> String {
     super::build_info_json()
 }
+/// The plan JSON of one packed raster for a model, the reference planner of
+/// the equivalence tests. Throws a `PrinterError` (see
+/// `fixtures/printer-errors.json`) when the module refuses the call.
 #[wasm_bindgen(js_name=protocolPlan)]
 pub fn protocol_plan(
-    model: &str,
-    width_bytes: u16,
-    height: u32,
-    bytes_json: &str,
+    #[wasm_bindgen(unchecked_param_type = "string")] model: JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] width_bytes: JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] height: JsValue,
+    #[wasm_bindgen(unchecked_param_type = "string")] bytes_json: JsValue,
 ) -> Result<String, JsValue> {
-    super::protocol_plan_json(model, width_bytes, height, bytes_json).map_err(|e| wire(&e))
+    let model = string_argument(&model, "model must be a string")?;
+    let width_bytes = whole_argument(
+        &width_bytes,
+        0.0,
+        f64::from(u16::MAX),
+        "width bytes must be a whole number from 0 to 65535",
+    )? as u16;
+    let height = whole_argument(
+        &height,
+        0.0,
+        f64::from(u32::MAX),
+        "height must be a whole number of rows",
+    )? as u32;
+    let bytes_json = string_argument(&bytes_json, "bytes must be JSON text")?;
+    super::protocol_plan_json(&model, width_bytes, height, &bytes_json).map_err(|e| wire(&e))
 }
+/// JSON of the media presets of a model. Throws a `PrinterError` when the
+/// module refuses the call.
 #[wasm_bindgen(js_name=mediaPresets)]
-pub fn media_presets(model: &str) -> Result<String, JsValue> {
-    super::media_presets_json(model).map_err(|e| wire(&e))
+pub fn media_presets(
+    #[wasm_bindgen(unchecked_param_type = "string")] model: JsValue,
+) -> Result<String, JsValue> {
+    let model = string_argument(&model, "model must be a string")?;
+    super::media_presets_json(&model).map_err(|e| wire(&e))
 }
+/// JSON of the media preset that a printer's reported roll matches, or
+/// `null`. Throws a `PrinterError` when the module refuses the call.
 #[wasm_bindgen(js_name=matchMedia)]
-pub fn match_media(model: &str, width_mm: f64, height_mm: f64) -> Result<String, JsValue> {
-    super::match_media_json(model, width_mm, height_mm).map_err(|e| wire(&e))
+pub fn match_media(
+    #[wasm_bindgen(unchecked_param_type = "string")] model: JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] width_mm: JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] height_mm: JsValue,
+) -> Result<String, JsValue> {
+    let model = string_argument(&model, "model must be a string")?;
+    let width_mm = number_argument(&width_mm, "width must be a number")?;
+    let height_mm = number_argument(&height_mm, "height must be a number")?;
+    super::match_media_json(&model, width_mm, height_mm).map_err(|e| wire(&e))
 }
-/// The status plan of a model, each write's bytes a `Uint8Array`.
+/// The status plan of a model, each write's bytes a `Uint8Array`. Throws a
+/// `PrinterError` when the module refuses the call.
 #[wasm_bindgen(js_name=statusPlan, unchecked_return_type = "StatusPlan")]
-pub fn status_plan(model: &str) -> Result<JsValue, JsValue> {
-    plan_object(super::status_plan_bytes(model).map_err(|e| wire(&e))?)
+pub fn status_plan(
+    #[wasm_bindgen(unchecked_param_type = "string")] model: JsValue,
+) -> Result<JsValue, JsValue> {
+    let model = string_argument(&model, "model must be a string")?;
+    plan_object(super::status_plan_bytes(&model).map_err(|e| wire(&e))?)
 }
+/// JSON of an IPP message. Throws a `PrinterError` when the module refuses
+/// the call.
 #[wasm_bindgen(js_name=decodeIpp)]
-pub fn decode_ipp(data: &[u8], maximum_message_bytes: usize) -> Result<String, JsValue> {
-    super::decode_ipp_json(data, maximum_message_bytes).map_err(|e| wire(&e))
+pub fn decode_ipp(
+    #[wasm_bindgen(unchecked_param_type = "Uint8Array")] data: JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] maximum_message_bytes: JsValue,
+) -> Result<String, JsValue> {
+    let data = bytes_argument(&data, "IPP data must be a Uint8Array")?;
+    let maximum = whole_argument(
+        &maximum_message_bytes,
+        0.0,
+        usize::MAX as f64,
+        "the IPP limit must be a whole number of bytes",
+    )? as usize;
+    super::decode_ipp_json(&data, maximum).map_err(|e| wire(&e))
 }
 
+/// The bytes of an IPP message given as JSON. Throws a `PrinterError` when
+/// the module refuses the call.
 #[wasm_bindgen(js_name=encodeIpp)]
-pub fn encode_ipp(input: &str, maximum_message_bytes: usize) -> Result<Vec<u8>, JsValue> {
-    super::encode_ipp_json(input, maximum_message_bytes).map_err(|e| wire(&e))
+pub fn encode_ipp(
+    #[wasm_bindgen(unchecked_param_type = "string")] input: JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] maximum_message_bytes: JsValue,
+) -> Result<Vec<u8>, JsValue> {
+    let input = string_argument(&input, "the IPP message must be JSON text")?;
+    let maximum = whole_argument(
+        &maximum_message_bytes,
+        0.0,
+        usize::MAX as f64,
+        "the IPP limit must be a whole number of bytes",
+    )? as usize;
+    super::encode_ipp_json(&input, maximum).map_err(|e| wire(&e))
 }
-/// The plan of the pages, each write's bytes a `Uint8Array`.
+/// The plan of the pages, each write's bytes a `Uint8Array`. Throws a
+/// `PrinterError` when the module refuses the call.
 #[wasm_bindgen(js_name=plan, unchecked_return_type = "ProtocolPlan")]
 pub fn plan(
-    model: &str,
+    #[wasm_bindgen(unchecked_param_type = "string")] model: JsValue,
     #[wasm_bindgen(unchecked_param_type = "MonoPage[]")] pages: JsValue,
-    options_json: &str,
+    #[wasm_bindgen(unchecked_param_type = "string")] options_json: JsValue,
 ) -> Result<JsValue, JsValue> {
+    let model = string_argument(&model, "model must be a string")?;
+    let options_json = string_argument(&options_json, "options must be JSON text")?;
+    let (model, options_json) = (model.as_str(), options_json.as_str());
     let error = |e: PrinterError| wire(&e);
     let count = array_length(
         &pages,
@@ -470,28 +648,35 @@ pub fn plan(
     };
     plan_object(plan.map_err(error)?)
 }
+/// JSON of the status a printer's frames report. Throws a `PrinterError`
+/// when the module refuses the call.
 #[wasm_bindgen(js_name=parseStatus)]
 pub fn parse_status(
-    model: &str,
+    #[wasm_bindgen(unchecked_param_type = "string")] model: JsValue,
     #[wasm_bindgen(unchecked_param_type = "Uint8Array[]")] frames: JsValue,
 ) -> Result<String, JsValue> {
+    let model = string_argument(&model, "model must be a string")?;
     let frames = read_frames(&frames).map_err(|e| wire(&e))?;
-    super::parse_status_json(model, &frames).map_err(|e| wire(&e))
+    super::parse_status_json(&model, &frames).map_err(|e| wire(&e))
 }
 
-/// Executes a serialized core plan through a structural browser transport.
-/// All execution policy remains in `mb-printer-executor`; JavaScript only
-/// supplies the platform I/O operations.
+/// Executes a plan through a structural browser transport: plan JSON, or a
+/// plan object as `plan` and `statusPlan` return it, which executes the same
+/// bytes. All execution policy remains in `mb-printer-executor`; JavaScript
+/// only supplies the platform I/O operations. Rejects with a `PrinterError`
+/// (`execute.invalid_plan`, `execute.invalid_timing`,
+/// `execute.invalid_transport`) when the request is refused; a failure while
+/// executing resolves to an `ExecutionResult` with an `errorCode`.
 #[wasm_bindgen(js_name = executePlan, unchecked_return_type = "ExecutionResult")]
 pub async fn execute_plan(
-    plan_json: &str,
+    #[wasm_bindgen(unchecked_param_type = "string | ProtocolPlan | StatusPlan")] plan: JsValue,
     transport: super::transport::BrowserTransport,
     #[wasm_bindgen(unchecked_param_type = "ReferenceTiming")] timing: JsValue,
     signal: Option<web_sys::AbortSignal>,
     #[wasm_bindgen(unchecked_optional_param_type = "(progress: ExecutionProgress) => void")]
     on_progress: Option<js_sys::Function>,
 ) -> Result<JsValue, JsValue> {
-    let plan: Plan = serde_json::from_str(plan_json)
+    let plan: Plan = serde_json::from_str(&plan_text(&plan)?)
         .map_err(|_| wire_code(ErrorCode::ExecuteInvalidPlan, "plan JSON is malformed"))?;
     let timing = parse_timing(&timing)?;
     let cancellation = signal

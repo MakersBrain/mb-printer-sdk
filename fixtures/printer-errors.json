@@ -1,6 +1,6 @@
 {
   "spdxLicense": "AGPL-3.0-or-later",
-  "description": "The error codes of the printer module, mb-printer-wasm and @makersbrain/printer-sdk (story E2-37): every code with its fixed English message in codes, and in cases a request to an export that fails with one of them, the wire error of section 8.2 of the architecture review plan that the export rejects with, and the text the export threw before story E2-37, which the plan and status records hold. A request's args are the export's arguments in its order, as JSON; {\"$bytes\": hex} and {\"$zeros\": n} are Uint8Arrays, {\"$string\": text, \"$times\": n} is the text n times over, {\"$repeat\": value, \"$times\": n} an array of n such values and {\"$transport\": {\"payloadLimit\": n}} a transport for executePlan that accepts every write. crates/mb-printer-wasm/tests/printer_errors.rs runs the native cases through the Rust functions and checks the codes, wasm-node-equivalence.cjs runs every case in Node and browser-equivalence.html in Chromium; run the Rust test with UPDATE_PRINTER_ERRORS=1 to rewrite the codes and the native cases.",
+  "description": "The error codes of the printer module, mb-printer-wasm and @makersbrain/printer-sdk (story E2-37): every code with its fixed English message in codes, and in cases a request to an export that fails with one of them, the wire error of section 8.2 of the architecture review plan that the export rejects with, and the text the export threw before story E2-37, which the plan and status records hold (for a fault the module did not detect before, the text it now keeps inside WebAssembly). In accepted, a request the export takes, given twice: args and sameAs must resolve to the same result and write the same bytes. A request's args are the export's arguments in its order, as JSON; {\"$bytes\": hex} and {\"$zeros\": n} are Uint8Arrays, {\"$string\": text, \"$times\": n} is the text n times over, {\"$repeat\": value, \"$times\": n} an array of n such values and {\"$transport\": {\"payloadLimit\": n}} a transport for executePlan that accepts and records every write, whose payloadLimit getter throws when n is \"$throws\". Every request holds the marker e2-37-marker where request data could reach a message, except the cases crates/mb-printer-wasm/tests/printer_errors.rs names in UNMARKED. printer_errors.rs runs the native cases through the Rust functions and checks the codes, wasm-node-equivalence.cjs runs every case in Node and browser-equivalence.html in Chromium; run the Rust test with UPDATE_PRINTER_ERRORS=1 to rewrite the codes and the native cases.",
   "codes": [
     {
       "code": "request.too_large",
@@ -12,7 +12,7 @@
     },
     {
       "code": "request.invalid_argument",
-      "message": "An argument of the call is not of the type the printer module reads."
+      "message": "An argument of the call is not one the printer module accepts."
     },
     {
       "code": "printer.unknown_model",
@@ -116,7 +116,7 @@
     },
     {
       "code": "execute.invalid_transport",
-      "message": "The printer connection reports invalid payload limits."
+      "message": "The printer connection is missing or reports invalid payload limits."
     }
   ],
   "cases": [
@@ -142,8 +142,8 @@
           }
         ],
         {
-          "$string": " ",
-          "$times": 16777217
+          "$string": "e2-37-marker",
+          "$times": 1398102
         }
       ],
       "native": true,
@@ -255,7 +255,7 @@
       "export": "plan",
       "args": [
         "m03",
-        null,
+        "e2-37-marker",
         "{}"
       ],
       "native": false,
@@ -263,7 +263,7 @@
       "error": {
         "version": 1,
         "code": "request.invalid_argument",
-        "message": "An argument of the call is not of the type the printer module reads."
+        "message": "An argument of the call is not one the printer module accepts."
       }
     },
     {
@@ -271,14 +271,14 @@
       "export": "parseStatus",
       "args": [
         "m110",
-        null
+        "e2-37-marker"
       ],
       "native": false,
       "text": "status frames must be an array",
       "error": {
         "version": 1,
         "code": "request.invalid_argument",
-        "message": "An argument of the call is not of the type the printer module reads."
+        "message": "An argument of the call is not one the printer module accepts."
       }
     },
     {
@@ -290,11 +290,7 @@
           {
             "$bytes": "1a0599"
           },
-          [
-            26,
-            5,
-            153
-          ]
+          "e2-37-marker"
         ]
       ],
       "native": false,
@@ -302,7 +298,7 @@
       "error": {
         "version": 1,
         "code": "request.invalid_argument",
-        "message": "An argument of the call is not of the type the printer module reads.",
+        "message": "An argument of the call is not one the printer module accepts.",
         "details": {
           "item": 1
         }
@@ -314,11 +310,7 @@
       "args": [
         "m110",
         [
-          [
-            26,
-            5,
-            153
-          ]
+          "e2-37-marker"
         ]
       ],
       "native": false,
@@ -326,7 +318,7 @@
       "error": {
         "version": 1,
         "code": "request.invalid_argument",
-        "message": "An argument of the call is not of the type the printer module reads.",
+        "message": "An argument of the call is not one the printer module accepts.",
         "details": {
           "item": 0
         }
@@ -346,7 +338,120 @@
       "error": {
         "version": 1,
         "code": "request.invalid_argument",
-        "message": "An argument of the call is not of the type the printer module reads."
+        "message": "An argument of the call is not one the printer module accepts."
+      }
+    },
+    {
+      "name": "a model that is not a string",
+      "export": "plan",
+      "args": [
+        62,
+        [
+          {
+            "dpi": 203,
+            "height": 80,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 800
+            },
+            "width": 80
+          }
+        ],
+        "{}"
+      ],
+      "native": false,
+      "text": "model must be a string",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_argument",
+        "message": "An argument of the call is not one the printer module accepts."
+      }
+    },
+    {
+      "name": "options that are not a string",
+      "export": "plan",
+      "args": [
+        "m03",
+        [
+          {
+            "dpi": 203,
+            "height": 80,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 800
+            },
+            "width": 80
+          }
+        ],
+        {
+          "e2-37-marker": 1
+        }
+      ],
+      "native": false,
+      "text": "options must be JSON text",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_argument",
+        "message": "An argument of the call is not one the printer module accepts."
+      }
+    },
+    {
+      "name": "an IPP message that is not a string",
+      "export": "encodeIpp",
+      "args": [
+        {
+          "e2-37-marker": 1
+        },
+        1024
+      ],
+      "native": false,
+      "text": "the IPP message must be JSON text",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_argument",
+        "message": "An argument of the call is not one the printer module accepts."
+      }
+    },
+    {
+      "name": "IPP data that is not a Uint8Array",
+      "export": "decodeIpp",
+      "args": [
+        "e2-37-marker",
+        1024
+      ],
+      "native": false,
+      "text": "IPP data must be a Uint8Array",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_argument",
+        "message": "An argument of the call is not one the printer module accepts."
+      }
+    },
+    {
+      "name": "an IPP limit that is not a whole number",
+      "export": "decodeIpp",
+      "args": [
+        {
+          "$bytes": "0200"
+        },
+        -1
+      ],
+      "native": false,
+      "text": "the IPP limit must be a whole number of bytes",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_argument",
+        "message": "An argument of the call is not one the printer module accepts."
       }
     },
     {
@@ -492,7 +597,7 @@
             },
             "width": 80
           },
-          null
+          "e2-37-marker"
         ],
         "{\"batch\":true}"
       ],
@@ -513,7 +618,7 @@
       "args": [
         "m03",
         [
-          null
+          "e2-37-marker"
         ],
         "{}"
       ],
@@ -537,7 +642,7 @@
           {
             "dpi": 203,
             "height": 80,
-            "kind": "grey",
+            "kind": "e2-37-marker",
             "media": {
               "continuous": false,
               "heightUm": 10000,
@@ -578,10 +683,7 @@
               "heightUm": 10000,
               "widthUm": 10000
             },
-            "pixels": [
-              0,
-              0
-            ],
+            "pixels": "e2-37-marker",
             "width": 80
           }
         ],
@@ -652,7 +754,7 @@
             "pixels": {
               "$zeros": 800
             },
-            "width": 1.5
+            "width": "e2-37-marker"
           }
         ],
         "{}"
@@ -820,7 +922,7 @@
             "height": 80,
             "kind": "mono",
             "media": {
-              "continuous": 1,
+              "continuous": "e2-37-marker",
               "heightUm": 10000,
               "widthUm": 10000
             },
@@ -1598,6 +1700,52 @@
       }
     },
     {
+      "name": "a plan that is a number",
+      "export": "executePlan",
+      "args": [
+        42,
+        {
+          "$transport": {
+            "payloadLimit": 64
+          }
+        },
+        {}
+      ],
+      "native": false,
+      "text": "plan must be plan JSON or a plan object",
+      "error": {
+        "version": 1,
+        "code": "execute.invalid_plan",
+        "message": "The plan is not one the printer module executes."
+      }
+    },
+    {
+      "name": "a plan object with an action that is not an object",
+      "export": "executePlan",
+      "args": [
+        {
+          "actions": [
+            "e2-37-marker"
+          ],
+          "protocol": "m-series",
+          "source_commit": "e2-37-marker"
+        },
+        {
+          "$transport": {
+            "payloadLimit": 64
+          }
+        },
+        {}
+      ],
+      "native": false,
+      "text": "plan must be plan JSON or a plan object",
+      "error": {
+        "version": 1,
+        "code": "execute.invalid_plan",
+        "message": "The plan is not one the printer module executes."
+      }
+    },
+    {
       "name": "a negative timing override",
       "export": "executePlan",
       "args": [
@@ -1679,8 +1827,89 @@
       "error": {
         "version": 1,
         "code": "execute.invalid_transport",
-        "message": "The printer connection reports invalid payload limits."
+        "message": "The printer connection is missing or reports invalid payload limits."
       }
+    },
+    {
+      "name": "a null transport",
+      "export": "executePlan",
+      "args": [
+        "{\"protocol\":\"m-series\",\"source_commit\":\"e2-37-marker\",\"actions\":[{\"action\":\"command-write\",\"name\":\"e2-37-marker\",\"bytes\":[1,2,3],\"atomic\":true}]}",
+        null,
+        {}
+      ],
+      "native": false,
+      "text": "browser transport is not an object",
+      "error": {
+        "version": 1,
+        "code": "execute.invalid_transport",
+        "message": "The printer connection is missing or reports invalid payload limits."
+      }
+    },
+    {
+      "name": "a transport whose payload limit throws",
+      "export": "executePlan",
+      "args": [
+        "{\"protocol\":\"m-series\",\"source_commit\":\"e2-37-marker\",\"actions\":[{\"action\":\"command-write\",\"name\":\"e2-37-marker\",\"bytes\":[1,2,3],\"atomic\":true}]}",
+        {
+          "$transport": {
+            "payloadLimit": "$throws"
+          }
+        },
+        {}
+      ],
+      "native": false,
+      "text": "browser transport payloadLimit threw",
+      "error": {
+        "version": 1,
+        "code": "execute.invalid_transport",
+        "message": "The printer connection is missing or reports invalid payload limits."
+      }
+    }
+  ],
+  "accepted": [
+    {
+      "args": [
+        {
+          "actions": [
+            {
+              "action": "command-write",
+              "atomic": true,
+              "bytes": {
+                "$bytes": "010203"
+              },
+              "name": "e2-37-marker"
+            },
+            {
+              "action": "raster-write",
+              "bytes": {
+                "$bytes": "0405060708"
+              },
+              "delay_after_each_physical_write_ms": 0,
+              "logical_chunk": 2
+            }
+          ],
+          "protocol": "m-series",
+          "source_commit": "e2-37-marker"
+        },
+        {
+          "$transport": {
+            "payloadLimit": 64
+          }
+        },
+        {}
+      ],
+      "export": "executePlan",
+      "name": "a plan object executes the bytes of its plan JSON",
+      "sameAs": [
+        "{\"protocol\":\"m-series\",\"source_commit\":\"e2-37-marker\",\"actions\":[{\"action\":\"command-write\",\"name\":\"e2-37-marker\",\"bytes\":[1,2,3],\"atomic\":true},{\"action\":\"raster-write\",\"bytes\":[4,5,6,7,8],\"logical_chunk\":2,\"delay_after_each_physical_write_ms\":0}]}",
+        {
+          "$transport": {
+            "payloadLimit": 64
+          }
+        },
+        {}
+      ]
     }
   ]
 }

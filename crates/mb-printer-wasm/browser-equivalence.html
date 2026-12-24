@@ -59,13 +59,23 @@ try {
     if ("$zeros" in value) return new Uint8Array(value.$zeros);
     if ("$string" in value) return value.$string.repeat(value.$times);
     if ("$repeat" in value) return Array(value.$times).fill(decode(value.$repeat));
-    if ("$transport" in value) return {payloadLimit: value.$transport.payloadLimit, async subscribeNotifications() { return false; }, async write() {}, async waitForResponse() { return {kind: "timeout"}; }};
+    if ("$transport" in value) {
+      const transport = {writes: [], async subscribeNotifications() { return false; }, async write(bytes) { this.writes.push(Array.from(bytes)); }, async waitForResponse() { return {kind: "timeout"}; }};
+      const limit = value.$transport.payloadLimit;
+      return Object.defineProperty(transport, "payloadLimit", {get() { if (limit === "$throws") throw new Error("e2-37-marker"); return limit; }});
+    }
     return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, decode(item)]));
   };
   for (const test of printerErrors.cases) {
     let error;
     try { await wasm[test.export](...decode(test.args)); } catch (thrown) { error = thrown; }
     if (!sameError(error, test.error)) throw new Error(`printer error ${test.name}: ${JSON.stringify(error)}`);
+  }
+  // A plan object executes as its plan JSON: the same result, the same bytes.
+  for (const test of printerErrors.accepted) {
+    const [args, sameAs] = [decode(test.args), decode(test.sameAs)];
+    const [actual, expected] = [await wasm[test.export](...args), await wasm[test.export](...sameAs)];
+    if (actual.status !== "completed" || JSON.stringify(actual) !== JSON.stringify(expected) || args[1].writes.length === 0 || JSON.stringify(args[1].writes) !== JSON.stringify(sameAs[1].writes)) throw new Error(`accepted request ${test.name}`);
   }
   const usbWrites = [];
   const usb = new adapters.WebUsbTransport({

@@ -182,7 +182,7 @@ impl ErrorCode {
                 "The request is not JSON of the form the printer module reads."
             }
             Self::RequestInvalidArgument => {
-                "An argument of the call is not of the type the printer module reads."
+                "An argument of the call is not one the printer module accepts."
             }
             Self::PrinterUnknownModel => "The printer model is not one the printer module knows.",
             Self::PrinterStatusUnsupported => "This printer cannot report its status.",
@@ -232,7 +232,7 @@ impl ErrorCode {
             Self::ExecuteInvalidPlan => "The plan is not one the printer module executes.",
             Self::ExecuteInvalidTiming => "The timing override is not valid.",
             Self::ExecuteInvalidTransport => {
-                "The printer connection reports invalid payload limits."
+                "The printer connection is missing or reports invalid payload limits."
             }
         }
     }

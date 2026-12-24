@@ -174,7 +174,11 @@ const decode = value => {
   if ("$zeros" in value) return new Uint8Array(value.$zeros);
   if ("$string" in value) return value.$string.repeat(value.$times);
   if ("$repeat" in value) return Array(value.$times).fill(decode(value.$repeat));
-  if ("$transport" in value) return {payloadLimit: value.$transport.payloadLimit, async subscribeNotifications() { return false; }, async write() {}, async waitForResponse() { return {kind: "timeout"}; }};
+  if ("$transport" in value) {
+    const transport = {writes: [], async subscribeNotifications() { return false; }, async write(bytes) { this.writes.push(Array.from(bytes)); }, async waitForResponse() { return {kind: "timeout"}; }};
+    const limit = value.$transport.payloadLimit;
+    return Object.defineProperty(transport, "payloadLimit", {get() { if (limit === "$throws") throw new Error("e2-37-marker"); return limit; }});
+  }
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, decode(item)]));
 };
 (async () => {
@@ -189,5 +193,12 @@ const decode = value => {
     seen.add(error.code);
   }
   if (seen.size !== messages.size) throw new Error(`printer-errors.json codes without a case: ${[...messages.keys()].filter(code => !seen.has(code)).join(", ")}`);
+  // Each accepted request resolves alike from both its argument lists and
+  // writes the same bytes: a plan object executes as its plan JSON.
+  for (const test of printerErrors.accepted) {
+    const [args, sameAs] = [decode(test.args), decode(test.sameAs)];
+    const [result, expected] = [await wasm[test.export](...args), await wasm[test.export](...sameAs)];
+    if (result.status !== "completed" || !isDeepStrictEqual(result, expected) || args[1].writes.length === 0 || !isDeepStrictEqual(args[1].writes, sameAs[1].writes)) throw new Error(`printer-errors.json accepted request diverged: ${test.name}`);
+  }
   console.log("Node/WASM shared fixture equivalence passed (printer module)");
 })().catch(error => { console.error(error); process.exitCode = 1; });

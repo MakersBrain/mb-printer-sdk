@@ -13,7 +13,13 @@
 //! - `{"$string": "<text>", "$times": <n>}` is the text `n` times over;
 //! - `{"$repeat": <value>, "$times": <n>}` is an array of `n` such values;
 //! - `{"$transport": {"payloadLimit": <n>}}` is a transport for
-//!   `executePlan` that accepts every write.
+//!   `executePlan` that accepts and records every write, whose
+//!   `payloadLimit` getter throws when `<n>` is `"$throws"`.
+//!
+//! `accepted` lists requests the export takes, each given twice (`args` and
+//! `sameAs`), which must resolve to the same result and write the same
+//! bytes: a plan object and its plan JSON for `executePlan`. The JavaScript
+//! tests run them.
 //!
 //! This test runs the cases marked `native` through the Rust functions the
 //! exports wrap, and checks every case's error against the codes.
@@ -39,6 +45,50 @@ const UPDATE: &str = "UPDATE_PRINTER_ERRORS";
 /// The string the requests put where a request value could reach a
 /// message: model names, options fields, IPP fields and plan names.
 const MARKER: &str = "e2-37-marker";
+/// The cases whose requests cannot carry the marker: they hold only
+/// numbers, bytes, the names of bundled models and option values, none of
+/// which a message could quote as text.
+const UNMARKED: [&str; 39] = [
+    "status frames over the encoded input limit together",
+    "IPP limits below the header",
+    "a model that is not a string",
+    "an IPP limit that is not a whole number",
+    "the status plan of a printer without one",
+    "the status of a printer without a status plan",
+    "pixels of the wrong length",
+    "a height that is not a whole number",
+    "a dpi of 0",
+    "a media width of 0",
+    "a negative media height",
+    "a raster shorter than its size",
+    "a page too large for the head",
+    "a raster over the page pixels",
+    "pages over the total pixels of one call",
+    "a printer whose head width depends on the media",
+    "two pages that are not a batch",
+    "no page",
+    "a batch of no page",
+    "a batch of more pages than a job takes",
+    "a batch for a printer without native batches",
+    "a batch of two resolutions",
+    "a batch of more labels than the cutter counts",
+    "a continuous page for a printer without continuous media",
+    "a continuous page shorter than the printer feeds",
+    "continuous options for a die-cut page",
+    "an extra feed outside the printer's range",
+    "more copies than the cutter counts",
+    "a density outside the protocol's range",
+    "LZO compression",
+    "more copies than a job takes",
+    "more status frames than a reply holds",
+    "a Brother reply over the status bytes",
+    "a Brother reply that is not 32 bytes",
+    "a Brother reply of another header",
+    "no Brother reply",
+    "a truncated IPP message",
+    "an IPP message over its limit",
+    "a plan that is a number",
+];
 
 fn workspace() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -187,6 +237,7 @@ fn written(file: &Value) -> String {
         description: &'a Value,
         codes: Vec<Code<'a>>,
         cases: Vec<Case<'a>>,
+        accepted: &'a Value,
     }
     #[derive(Serialize)]
     struct Code<'a> {
@@ -259,6 +310,7 @@ fn written(file: &Value) -> String {
                 }
             })
             .collect(),
+        accepted: &file["accepted"],
     };
     serde_json::to_string_pretty(&ordered).unwrap() + "\n"
 }
@@ -345,6 +397,11 @@ fn printer_errors_match_the_exports() {
         check_wire(name, error, &messages);
         let code = error["code"].as_str().unwrap();
         seen.insert(code.to_owned());
+        assert_eq!(
+            case["args"].to_string().contains(MARKER),
+            !UNMARKED.contains(&name),
+            "{name}: the marker in the request"
+        );
         assert!(
             !error.to_string().contains(MARKER),
             "{name}: the error holds request data"
@@ -365,13 +422,15 @@ fn printer_errors_match_the_exports() {
         .filter(|code| !seen.contains(*code))
         .collect();
     assert!(missing.is_empty(), "codes without a case: {missing:?}");
+    for name in UNMARKED {
+        assert!(names.contains(name), "UNMARKED names no case {name:?}");
+    }
+    let accepted = file["accepted"].as_array().expect("accepted requests");
     assert!(
-        file["cases"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|case| case["args"].to_string().contains(MARKER)),
-        "no request holds the marker"
+        accepted.iter().all(|case| case["export"] == "executePlan"
+            && case["args"].is_array()
+            && case["sameAs"].is_array()),
+        "each accepted request gives an executePlan call twice"
     );
 }
 
