@@ -23,4 +23,7 @@ E2-02 document records. Story E2-22 deleted them here; the history before
 that commit stays in both repositories.
 
 The two SDKs never depend on each other: `mb-printer-sdk` keeps the printers,
-`mb-studio-sdk` the documents.
+`mb-studio-sdk` the documents. `scripts/check_crate_boundary.py`, run in CI,
+fails if any crate of this workspace depends on an `mb-studio-*` crate or on
+any crate of the mb-studio-sdk repository; mb-studio-sdk's own check lets its
+crates depend on `mb-printer-core` for their tests only.

@@ -46,19 +46,6 @@ jobs:
             !target/package
           key: rust-tests-${{ runner.os }}-${{ runner.arch }}-rust-${{ steps.toolchain.outputs.cachekey }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: rust-tests-${{ runner.os }}-${{ runner.arch }}-rust-${{ steps.toolchain.outputs.cachekey }}-
-      - name: Restore the type generator target cache
-        id: gentypes
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            tools/generate-types/target
-          key: generate-types-${{ runner.os }}-${{ runner.arch }}-rust-${{ steps.toolchain.outputs.cachekey }}-${{ hashFiles('tools/generate-types/Cargo.lock') }}
-          restore-keys: generate-types-${{ runner.os }}-${{ runner.arch }}-rust-${{ steps.toolchain.outputs.cachekey }}-
-      - name: Lint the Studio v6 type generator and check that the types match the schema
-        run: |
-          cargo fmt --manifest-path tools/generate-types/Cargo.toml --check
-          cargo clippy --manifest-path tools/generate-types/Cargo.toml --all-targets --locked -- -D warnings
-          cargo run --manifest-path tools/generate-types/Cargo.toml --locked -- --check
       - run: cargo test --workspace --all-features --locked
       # The workspace test executables are about 1.6 of the 2.6 GB in
       # target/debug, and every run relinks them anyway, so they stay out of
@@ -77,13 +64,6 @@ jobs:
             target/*
             !target/package
           key: ${{ steps.cargo.outputs.cache-primary-key }}
-      - name: Save the type generator target cache
-        if: github.ref == 'refs/heads/main' && steps.gentypes.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            tools/generate-types/target
-          key: ${{ steps.gentypes.outputs.cache-primary-key }}
   rust-checks-and-packages:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -110,64 +90,34 @@ jobs:
           key: rust-checks-and-packages-${{ runner.os }}-${{ runner.arch }}-rust-${{ steps.toolchain.outputs.cachekey }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: rust-checks-and-packages-${{ runner.os }}-${{ runner.arch }}-rust-${{ steps.toolchain.outputs.cachekey }}-
       - run: cargo fmt --all --check
-      - run: python3 scripts/generate_schema_projection.py --check
       - run: python3 scripts/check_research_boundary.py
-      # The Studio code lives on in mb-studio-sdk (story E2-13): until story
-      # E2-22 deletes it here, no change under the Studio tree lands here. Needs
-      # the full history (fetch-depth: 0) for the recorded source commit.
-      - name: Check that the Studio tree is as mb-studio-sdk was extracted
-        run: python3 scripts/check_studio_freeze.py
       - name: Run the script unit tests and check the release order
         run: |
           python3 -m unittest discover -s scripts -p 'test_*.py'
           python3 scripts/check_release_order.py
+      # The Studio code lives in mb-studio-sdk (story E2-22): no crate here
+      # may depend on one of its crates (plan 3.2).
+      - name: Check that no crate depends on a crate of mb-studio-sdk
+        run: python3 scripts/check_crate_boundary.py
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - run: RUSTDOCFLAGS="-D warnings" cargo doc --workspace --all-features --no-deps --locked
       - run: cargo check -p mb-printer-native --no-default-features --locked
       - run: cargo build -p mb-printer-wasm --target wasm32-unknown-unknown --release --locked
-      - name: Lint and test the printers-only build of mb-printer-wasm
-        # Without its default feature studio (story E2-12): the module that
-        # mb-studio ships from story E2-18 on.
-        run: |
-          cargo clippy -p mb-printer-wasm --no-default-features --all-targets --locked -- -D warnings
-          cargo test -p mb-printer-wasm --no-default-features --locked
-      - name: Lint the WebAssembly crates for wasm32, where their bindings build
-        run: |
-          cargo clippy -p mb-printer-wasm --target wasm32-unknown-unknown --locked -- -D warnings
-          cargo clippy -p mb-printer-wasm --target wasm32-unknown-unknown --no-default-features --locked -- -D warnings
-          cargo clippy -p mb-studio-wasm --target wasm32-unknown-unknown --locked -- -D warnings
-      - name: Lint the Studio render crate for wasm32 with each feature set
-        # No default features, model (the default), v5 and import-pdf: each
-        # is a build a consumer can ask for.
-        run: |
-          cargo clippy -p mb-studio-render --target wasm32-unknown-unknown --locked -- -D warnings
-          cargo clippy -p mb-studio-render --target wasm32-unknown-unknown --no-default-features --locked -- -D warnings
-          cargo clippy -p mb-studio-render --target wasm32-unknown-unknown --no-default-features --features v5 --locked -- -D warnings
-          cargo clippy -p mb-studio-render --target wasm32-unknown-unknown --no-default-features --features import-pdf --locked -- -D warnings
+      - name: Lint the WebAssembly crate for wasm32, where its bindings build
+        run: cargo clippy -p mb-printer-wasm --target wasm32-unknown-unknown --locked -- -D warnings
       - name: Build publishable crate archives in registry order
         run: |
           cargo package -p mb-printer-core --locked
-          # convert-v5 is a development tool that depends on mb-studio-render,
-          # which publish = false keeps out of the registry cargo package builds,
-          # so it cannot be packaged and is never released. For the same reason
-          # mb-printer-agent cannot be packaged without mb-printer-agent-proto;
-          # both have publish = false and are never released. mb-printer-wasm has
-          # publish = false until story E2-22 for the same reason: it depends on
-          # mb-studio-render for the v5 document code. So does mb-studio-wasm,
-          # the Studio module (story E2-12), which goes with mb-studio-render to
-          # mb-studio-sdk (story E2-13).
-          cargo package --workspace --exclude convert-v5 --exclude mb-printer-agent --exclude mb-printer-agent-proto --exclude mb-printer-wasm --exclude mb-studio-wasm --locked --no-verify
+          # mb-printer-agent cannot be packaged without mb-printer-agent-proto,
+          # which publish = false keeps out of the registry cargo package
+          # builds; both have publish = false and are never released.
+          # mb-printer-wasm has publish = false until it no longer depends on
+          # mb-studio-render (story E2-22).
+          cargo package --workspace --exclude mb-printer-agent --exclude mb-printer-agent-proto --exclude mb-printer-wasm --locked --no-verify
       - name: Test unpacked core crate archive
         run: cd target/package/mb-printer-core-$(cat VERSION) && cargo test --locked
-      - name: Test unpacked Studio render crate archive
-        # cargo package --no-verify writes only the .crate, so unpack it first.
-        # All features, so the v5 and import-pdf tests run from the archive
-        # too; the archive leaves out the tests that need mb-printer-core.
-        run: tar -xzf target/package/mb-studio-render-$(cat VERSION).crate -C target/package && cd target/package/mb-studio-render-$(cat VERSION) && cargo test --all-features --locked
       - name: Check that mb-printer-core mirrors the protocol fixtures
         run: diff -qr fixtures/protocol crates/mb-printer-core/fixtures/protocol
-      - name: Check that mb-studio-render mirrors the label and Studio schemas and fixtures
-        run: diff -qr schema crates/mb-studio-render/schema && diff -qr fixtures/v4 crates/mb-studio-render/fixtures/v4 && diff -qr fixtures/v5 crates/mb-studio-render/fixtures/v5 && diff -qr fixtures/template crates/mb-studio-render/fixtures/template && diff -qr fixtures/wasm crates/mb-studio-render/fixtures/wasm && diff -qr fixtures/v6 crates/mb-studio-render/fixtures/v6 && diff -qr fixtures/package crates/mb-studio-render/fixtures/package
       - run: diff -q fixtures/hardware/unsigned/ql-1110nwb-ipp-inspect-2026-08-31.json crates/mb-printer-core/tests/fixtures/ql-1110nwb-ipp-inspect-2026-08-31.json && diff -q fixtures/hardware/unsigned/hl-l2375dw-ipp-inspect-2026-08-31.json crates/mb-printer-core/tests/fixtures/hl-l2375dw-ipp-inspect-2026-08-31.json
       - run: python3 scripts/generate_dependency_inventory.py && git diff --exit-code -- THIRD_PARTY_LICENSES.md
       - run: sh scripts/check_release_version.sh
@@ -236,9 +186,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: |
-            crates/mb-printer-wasm/package-lock.json
-            crates/mb-studio-wasm/package-lock.json
+          cache-dependency-path: crates/mb-printer-wasm/package-lock.json
       - name: Check that the wasm-bindgen-cli the build installs is the locked wasm-bindgen
         run: python3 scripts/check_wasm_bindgen_version.py
       - name: Locate hosted-runner Chrome
@@ -253,7 +201,7 @@ jobs:
         working-directory: crates/mb-printer-wasm
       - run: npm run build
         working-directory: crates/mb-printer-wasm
-      - run: npm run test:schema && npm run test:wasm-node
+      - run: npm run test:hardware && npm run test:wasm-node
         working-directory: crates/mb-printer-wasm
       - run: npm run test:wasm-browser
         working-directory: crates/mb-printer-wasm
@@ -261,37 +209,6 @@ jobs:
           CHROMIUM_BIN: ${{ steps.chrome.outputs.chrome-path }}
       - run: npm audit --omit=dev && npm pack --dry-run
         working-directory: crates/mb-printer-wasm
-      # The Studio package (story E2-12). Its Node tests also plan every E2-02
-      # document record from its pages in the printer module built above.
-      - run: npm ci
-        working-directory: crates/mb-studio-wasm
-      - run: npm run build
-        working-directory: crates/mb-studio-wasm
-      - run: npm run test:schema && npm run test:wasm-node
-        working-directory: crates/mb-studio-wasm
-        env:
-          MB_PRINTER_SDK_NODE: ${{ github.workspace }}/crates/mb-printer-wasm/pkg/node/mb_printer_wasm.cjs
-      - run: npm run test:wasm-browser
-        working-directory: crates/mb-studio-wasm
-        env:
-          CHROMIUM_BIN: ${{ steps.chrome.outputs.chrome-path }}
-      - run: npm audit --omit=dev && npm pack --dry-run
-        working-directory: crates/mb-studio-wasm
-      # The printers-only module that mb-studio ships from story E2-18 on,
-      # built into the printer package's pkg/ and dist/ over the full one; the
-      # Studio package's pages plan in it too.
-      - run: npm run build:printers
-        working-directory: crates/mb-printer-wasm
-      - run: npm run test:wasm-node
-        working-directory: crates/mb-printer-wasm
-      - run: npm run test:wasm-browser
-        working-directory: crates/mb-printer-wasm
-        env:
-          CHROMIUM_BIN: ${{ steps.chrome.outputs.chrome-path }}
-      - run: npm run test:wasm-node
-        working-directory: crates/mb-studio-wasm
-        env:
-          MB_PRINTER_SDK_NODE: ${{ github.workspace }}/crates/mb-printer-wasm/pkg/node/mb_printer_wasm.cjs
       - name: Save the cargo and target cache
         if: github.ref == 'refs/heads/main' && steps.cargo.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

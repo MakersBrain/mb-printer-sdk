@@ -66,18 +66,14 @@ jobs:
       - name: Build publishable crate archives in registry order
         run: |
           cargo package -p mb-printer-core --locked
-          # convert-v5 is a development tool that depends on mb-studio-render,
-          # which publish = false keeps out of the registry cargo package builds,
-          # so it cannot be packaged and is never released. For the same reason
-          # mb-printer-agent cannot be packaged without mb-printer-agent-proto;
-          # both have publish = false and are never released. mb-printer-wasm has
-          # publish = false until story E2-22 for the same reason: it depends on
-          # mb-studio-render for the v5 document code. So does mb-studio-wasm,
-          # the Studio module (story E2-12), which goes with mb-studio-render to
-          # mb-studio-sdk (story E2-13).
-          cargo package --workspace --exclude convert-v5 --exclude mb-printer-agent --exclude mb-printer-agent-proto --exclude mb-printer-wasm --exclude mb-studio-wasm --locked --no-verify
+          # mb-printer-agent cannot be packaged without mb-printer-agent-proto,
+          # which publish = false keeps out of the registry cargo package
+          # builds; both have publish = false and are never released.
+          # mb-printer-wasm has publish = false until it no longer depends on
+          # mb-studio-render (story E2-22).
+          cargo package --workspace --exclude mb-printer-agent --exclude mb-printer-agent-proto --exclude mb-printer-wasm --locked --no-verify
       - run: cd target/package/mb-printer-core-$(cat VERSION) && cargo test --locked
-      - run: npm ci && npm run build && npm run test:schema && npm run test:wasm-node
+      - run: npm ci && npm run build && npm run test:hardware && npm run test:wasm-node
         working-directory: crates/mb-printer-wasm
       - run: npm run test:wasm-browser
         working-directory: crates/mb-printer-wasm
@@ -104,8 +100,8 @@ jobs:
       - name: Collect release artifacts and checksums
         run: |
           mkdir release-artifacts
-          # Only the crates that publish; mb-studio-render (publish = false) stays
-          # out, and so does mb-printer-wasm until story E2-22.
+          # Only the crates that publish; mb-printer-wasm stays out until story
+          # E2-22 lets it publish.
           for crate in mb-printer-core mb-printer-executor mb-printer-native; do
             cp target/package/"$crate"-[0-9]*.crate release-artifacts/
           done
