@@ -111,9 +111,7 @@ jobs:
           # mb-printer-agent cannot be packaged without mb-printer-agent-proto,
           # which publish = false keeps out of the registry cargo package
           # builds; both have publish = false and are never released.
-          # mb-printer-wasm has publish = false until it no longer depends on
-          # mb-studio-render (story E2-22).
-          cargo package --workspace --exclude mb-printer-agent --exclude mb-printer-agent-proto --exclude mb-printer-wasm --locked --no-verify
+          cargo package --workspace --exclude mb-printer-agent --exclude mb-printer-agent-proto --locked --no-verify
       - name: Test unpacked core crate archive
         run: cd target/package/mb-printer-core-$(cat VERSION) && cargo test --locked
       - name: Check that mb-printer-core mirrors the protocol fixtures

@@ -57,6 +57,12 @@ These changes make the 0.2.0 release (story E2-24 tags it).
   crate of mb-studio-sdk. The version is 0.2.0 for every crate, the npm
   package and `VERSION`.
 
+  `mb-printer-wasm` no longer depends on the unpublished `mb-studio-render`,
+  so the packaging exception of story E2-11 is undone: the crate has no
+  `publish = false`, CI and the release workflow package it, and a release
+  attaches its archive and publishes it after `mb-printer-native`, as
+  before E2-11.
+
 - The Studio functions have a WebAssembly module and npm package of their
   own, beside the printer package (story E2-12): the crate
   `mb-studio-wasm` (`publish = false`) and the package
