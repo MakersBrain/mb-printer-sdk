@@ -120,6 +120,17 @@ jobs:
       - run: RUSTDOCFLAGS="-D warnings" cargo doc --workspace --all-features --no-deps --locked
       - run: cargo check -p mb-printer-native --no-default-features --locked
       - run: cargo build -p mb-printer-wasm --target wasm32-unknown-unknown --release --locked
+      - name: Lint and test the printers-only build of mb-printer-wasm
+        # Without its default feature studio (story E2-12): the module that
+        # mb-studio ships from story E2-18 on.
+        run: |
+          cargo clippy -p mb-printer-wasm --no-default-features --all-targets --locked -- -D warnings
+          cargo test -p mb-printer-wasm --no-default-features --locked
+      - name: Lint the WebAssembly crates for wasm32, where their bindings build
+        run: |
+          cargo clippy -p mb-printer-wasm --target wasm32-unknown-unknown --locked -- -D warnings
+          cargo clippy -p mb-printer-wasm --target wasm32-unknown-unknown --no-default-features --locked -- -D warnings
+          cargo clippy -p mb-studio-wasm --target wasm32-unknown-unknown --locked -- -D warnings
       - name: Lint the Studio render crate for wasm32 with each feature set
         # No default features, model (the default), v5 and import-pdf: each
         # is a build a consumer can ask for.
