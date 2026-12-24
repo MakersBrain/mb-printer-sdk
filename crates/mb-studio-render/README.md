@@ -25,13 +25,24 @@ plan, which moves it to the `mb-studio-sdk` repository with its history. It is
 never published to crates.io (`publish = false`) and is outside the lockstep
 release of `VERSIONING.md`. Until phase 2 it carries the workspace version, and
 the GitHub release attaches its `.crate` archive as a build artifact, as it
-does for the other unpublished crates. It depends on no other crate of this workspace, and no crate of
-this workspace depends on it. Its tests alone use mb-printer-core, a
-dev-dependency that the `.crate` archive leaves out with the test that needs
-it: `tests/catalogue.rs` checks the printer models and media presets of the
-fixtures against mb-printer-core's catalogue
-(`schema/studio-output-profile.md`). The names are recorded in
-`docs/studio-sdk-names.md`.
+does for the other unpublished crates. It depends on no other crate of this
+workspace; `mb-printer-wasm` and `tools/convert-v5` depend on it for the v5
+code. Its tests alone use mb-printer-core, a dev-dependency that the `.crate`
+archive leaves out with the tests that need it: `tests/catalogue.rs` checks
+the printer models and media presets of the fixtures against
+mb-printer-core's catalogue (`schema/studio-output-profile.md`), and
+`tests/v5_core.rs` and `tests/v5_render.rs` hold printer tests until story
+E2-43 splits them. The names are recorded in `docs/studio-sdk-names.md`.
+
+The `v5` feature adds the `v5` module: the v5 document code the editor opens,
+renders, exports and prints today, which story E2-11 moved here from
+mb-printer-core with its tests (`tests/v5_*.rs`) and fixtures
+(`fixtures/v4`, `v5`, `template`, `wasm` and `materialize`, and the
+`schema/mb-label-*` files). It keeps its own copies of `raster.rs`, whose
+dithering ends the render, and of the document limits; a render reaches the
+printer side as a packed mono page. `import-pdf` adds `v5::pdf_import` and
+hayro. The v5 tests build only with their feature, so run them with
+`cargo test -p mb-studio-render --all-features`.
 
 It builds for native Rust and `wasm32-unknown-unknown`. `validate` checks
 the schema with an interpreter of its own, written for the keywords the v6

@@ -5,6 +5,29 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 
 ## Unreleased
 
+- The v5 document code moved from `mb-printer-core` to `mb-studio-render`
+  (story E2-11): `document`, `template`, `materialize`, `render`, `export`,
+  `resources`, `sheet`, `laposte`, `schema_types_generated` and
+  `pdf_import` are now `mb_studio_render::v5::*`, with `v5::Document` and
+  `v5::ValidationError`, behind the new feature `v5`, and `pdf_import`
+  behind `import-pdf` (`v5` plus hayro); `default` stays `["model"]`. The
+  module has its own copies of `raster` and `limits`: `v5::limits` holds
+  `WireLimits` and `ProcessingLimits` with the document fields only, without
+  `max_copies`, `max_plan_actions` and `max_plan_bytes`. The tests, the
+  v4, v5, template, wasm and materialize fixtures and the `mb-label-*`
+  schemas moved with the code. `mb-printer-core` loses those modules,
+  `ProcessingLimits`, `ProcessingLimits::plan_limits`,
+  `protocol::plan_with_limits` and `protocol::plan_batch_with_limits`
+  (use `plan_with` and `plan_batch_with` with `PlanLimits`), and
+  `render::render_for_printer` and `render_for_printer_with_limits`, whose
+  render, pack and `page::fit_to_head` `mb-printer-wasm` now composes in
+  `render_head_raster`. `mb-printer-wasm` takes its document code from
+  `mb-studio-render` with both features, so until story E2-22 it has
+  `publish = false` and the release workflow neither packages nor
+  publishes its crate; the npm package is unchanged. The CLI cannot follow
+  this commit before story E2-21. No export, plan, head raster, render or
+  error text changes.
+
 - The WebAssembly package renders a document to a page and plans from
   pages, so that the editor can print in two steps while one package holds
   both halves (story E2-09). `renderMonoPage(documentJson)` returns the page
