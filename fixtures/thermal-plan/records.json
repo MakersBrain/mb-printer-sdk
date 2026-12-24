@@ -1,6 +1,6 @@
 {
   "spdxLicense": "AGPL-3.0-or-later",
-  "description": "Document to head raster to protocol plan, as the editor prints today (story E2-02). Written by crates/mb-printer-wasm/tests/thermal_plan_records.rs; run it with UPDATE_THERMAL_PLANS=1 to rewrite.",
+  "description": "Document to head raster to protocol plan, as the editor prints today (story E2-02). Written by crates/mb-studio-render/tests/thermal_plan.rs; run it with UPDATE_THERMAL_PLANS=1 to rewrite.",
   "records": [
     {
       "name": "defaults v5/atelier-products p12",

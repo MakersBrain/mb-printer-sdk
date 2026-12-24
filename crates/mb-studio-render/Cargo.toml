@@ -13,12 +13,13 @@ readme = "README.md"
 # Not released with the printer SDK: phase 2 moves this crate to mb-studio-sdk,
 # which versions and publishes it on its own.
 publish = false
-# The catalogue test and the two v5 test files that still hold printer tests
-# (until story E2-43 splits them) need mb-printer-core, a dev-dependency that
-# the archive leaves out (see [dev-dependencies]), so the archive leaves those
-# tests out too.
+# The catalogue test, the end-to-end plan records and dithering tests (story
+# E2-12) and the two v5 test files that still hold printer tests (until story
+# E2-43 splits them) need mb-printer-core, a dev-dependency that the archive
+# leaves out (see [dev-dependencies]), so the archive leaves those tests out
+# too.
 # Rule: exclude every test that needs mb-printer-core; CI tests the archive.
-exclude = ["/tests/catalogue.rs", "/tests/support/", "/tests/v5_core.rs", "/tests/v5_render.rs"]
+exclude = ["/tests/catalogue.rs", "/tests/dither_copies.rs", "/tests/support/", "/tests/thermal_plan.rs", "/tests/v5_core.rs", "/tests/v5_render.rs"]
 
 [lints]
 workspace = true
@@ -100,10 +101,12 @@ wuff = { version = "=0.2.9", optional = true }
 jsonschema = { version = "0.33", default-features = false, optional = true }
 
 # mb-printer-core for tests/catalogue.rs, which checks the printer models and
-# media presets of the fixtures against its catalogue, and for the printer
-# tests that tests/v5_core.rs and tests/v5_render.rs hold until story E2-43
-# splits them (plan 3.2 allows a dev-dependency for tests; neither crate
-# depends on the other otherwise). It is a path without a version, which
+# media presets of the fixtures against its catalogue, for tests/thermal_plan.rs,
+# which plans the rendered pages of the E2-02 records, for
+# tests/dither_copies.rs, which holds the two copies of raster.rs to the same
+# dithering (story E2-12), and for the printer tests that tests/v5_core.rs and
+# tests/v5_render.rs hold until story E2-43 splits them (plan 3.2 allows a
+# dev-dependency for tests; neither crate depends on the other otherwise). It is a path without a version, which
 # `cargo package` drops from the archive's manifest and lock file, so the
 # archive never names mb-printer-core; `exclude` above leaves out the tests
 # that would need it.
@@ -182,4 +185,13 @@ required-features = ["v5"]
 
 [[test]]
 name = "v5_wasm_fixture"
+required-features = ["v5"]
+
+# The end-to-end tests of story E2-12, on the core dev-dependency.
+[[test]]
+name = "thermal_plan"
+required-features = ["v5"]
+
+[[test]]
+name = "dither_copies"
 required-features = ["v5"]

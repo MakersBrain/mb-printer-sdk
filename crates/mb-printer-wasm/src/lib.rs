@@ -982,7 +982,21 @@ pub fn render_head_raster(
     document: &Document,
     printer: &capabilities::PrinterDefinition,
 ) -> Result<protocol::Raster, String> {
-    let page = render_page(document, &processing_limits())?;
+    head_raster(&render_page(document, &processing_limits())?, printer)
+}
+
+/// Fits a page to `printer`'s head as its plan does: `page::fit_to_head`
+/// with the page's media and the printer-side limits, the Brother media
+/// fit, the rotation and the head placement. The printer side's records of
+/// page to plan (`fixtures/protocol/page-plans.json`) keep its result.
+///
+/// # Errors
+///
+/// The head fitting's, with the texts of the print exports.
+pub fn head_raster(
+    page: &page::Page,
+    printer: &capabilities::PrinterDefinition,
+) -> Result<protocol::Raster, String> {
     page::fit_to_head(&page.raster.unpack(), printer, &page.media, &plan_limits())
         .map_err(print_path_error)
 }

@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! What the editor prints today, from the document to the protocol plan
-//! bytes (story E2-02), recorded before any printing code moves.
+//! bytes (story E2-02), recorded before any printing code moved, and checked
+//! here end to end across the split (story E2-12).
 //!
-//! The editor prints through two WebAssembly exports,
-//! `renderProtocolPlanWithOptions` and `renderProtocolBatchPlanWithOptions`.
-//! This test calls the plain Rust functions behind them natively,
-//! `render_protocol_plan_with_options` and
-//! `render_protocol_batch_plan_with_options`, which is the code the browser
-//! runs, and `render_head_raster` for the head raster they plan from: the
-//! page after the Brother media fit, the rotation and the head placement,
-//! as the exports render, pack and fit it.
+//! After the split the editor prints in two steps: the Studio module renders
+//! each document to a page (`renderMonoPage`), and the printer module plans
+//! the pages (`plan`). This test takes the same path natively: it renders
+//! each document with this crate's v5 renderer and packs it, as the Studio
+//! module's `render_mono_page` does, then plans the pages with
+//! `mb_printer_core::page::plan_pages` through the core dev-dependency, with
+//! the limits and error texts of the printer module's `plan_json`. The head
+//! raster is the page after `page::fit_to_head`: the Brother media fit, the
+//! rotation and the head placement.
 //!
 //! `fixtures/thermal-plan/records.json` holds one record per case: its inputs
 //! by name (the documents, the model, the options text the editor would
@@ -28,26 +30,23 @@
 //! per-document checks of the batch call and of the Brother media fit (see
 //! `derived`).
 //!
-//! `fixtures/protocol/page-plans.json`, mirrored in
-//! `crates/mb-printer-core/fixtures/protocol/`, holds twelve of the cases
-//! (see `PAGE_CASES`) with each document's page raster itself: the dithered
-//! page before any printer fitting, packed eight dots to a byte, most
-//! significant bit first, as base64, with its dpi and its document's media.
-//! The printer side keeps it to check page to plan after the split, without
-//! the renderer.
-//!
-//! `wasm-node-equivalence.cjs` replays every record in the Node WebAssembly
-//! build and compares the plan hash or the error text.
+//! The records were made with the printer module's one-call exports,
+//! `renderProtocolPlanWithOptions` and `renderProtocolBatchPlanWithOptions`;
+//! story E2-09 proved that the two steps give every record the same plan
+//! text or error text. The printer side keeps its own records of page to
+//! plan, `fixtures/protocol/page-plans.json`, which
+//! `crates/mb-printer-wasm/tests/thermal_plan_records.rs` writes from the
+//! pages alone.
 //!
 //! Run with `UPDATE_THERMAL_PLANS=1` to rewrite the files after a change
 //! that is meant to change what prints; without it the test compares and
 //! names every case that differs.
-//!
-//! It renders, so it builds only with the default feature `studio`.
-#![cfg(feature = "studio")]
-use base64::Engine as _;
-use mb_printer_core::capabilities;
-use mb_studio_render::v5::{Document, limits::ProcessingLimits, render};
+use mb_printer_core::{capabilities, limits::PlanLimits, page, raster::PackedMonoRaster};
+use mb_studio_render::v5::{
+    Document,
+    limits::{ProcessingLimits, WireLimits},
+    render,
+};
 use serde::Serialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -75,26 +74,6 @@ const MODELS: [&str; 9] = [
 ];
 const BROTHER: [&str; 2] = ["ql-1100", "ql-1110nwb"];
 const CUT_MODES: [&str; 3] = ["after-each", "after-job", "none"];
-
-/// The cases `page-plans.json` keeps: one for each of the 8 protocols, a
-/// second Brother die-cut label (resampled to the DK printable strip and
-/// planned with the 62 x 29 mm inference), the Brother continuous roll, and
-/// the two mixed batches that plan: die-cut labels of two heights and
-/// continuous labels of two lengths.
-const PAGE_CASES: [&str; 12] = [
-    "defaults thermal-plan/tape-12mm p12",
-    "defaults v5/sdk-v5-text m02-pro",
-    "defaults v5/product-label m03",
-    "defaults v5/media-round m04s-53",
-    "defaults v5/atelier-products m110",
-    "defaults v5/media-rectangle pm241",
-    "defaults v5/example-label d-series",
-    "defaults v5/template ql-1110nwb",
-    "defaults thermal-plan/dk-near-62x29 ql-1110nwb",
-    "after-each-chained v5/media-continuous-fixed ql-1100",
-    "batch-copies-2 thermal-plan/dk-near-62x29+derived/dk-near-62x29-100mm ql-1110nwb",
-    "batch-copies-2-after-each v5/media-continuous-fixed+derived/media-continuous-fixed-60mm ql-1100",
-];
 
 fn workspace() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -586,19 +565,103 @@ fn continuous_options(copies: u64, cut_mode: &'static str, chain_copies: bool) -
     )
 }
 
-/// The document limits the WebAssembly exports render with
-/// (`processing_limits()` in `src/lib.rs`). They feed only the render of
-/// the recorded pages here.
-fn limits() -> ProcessingLimits {
-    ProcessingLimits::default()
-}
-
 fn sha256(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
 fn printer(model: &str) -> capabilities::PrinterDefinition {
     capabilities::by_id(model).unwrap_or_else(|| panic!("unknown model {model}"))
+}
+
+/// The largest plan JSON the printer module returns (`PLAN_OUTPUT_BYTES` in
+/// `mb-printer-wasm`), the document output cap.
+const PLAN_OUTPUT_BYTES: usize = 128 * 1024 * 1024;
+
+/// The printer-side limits of the printer module's exports: the defaults,
+/// with the plan's owned bytes capped at a quarter of the output cap, since
+/// JSON can write each byte as four.
+fn plan_limits() -> PlanLimits {
+    let mut limits = PlanLimits::default();
+    limits.max_plan_bytes = limits.max_plan_bytes.min(PLAN_OUTPUT_BYTES / 4);
+    limits
+}
+
+/// The text of a page error, as the printer module gives it: the head
+/// fitting's as the renderer gave it before the split, the others as they
+/// are.
+fn print_path_error(error: page::PageError) -> String {
+    match error {
+        page::PageError::InvalidPage | page::PageError::TooLarge => "canvas is too large".into(),
+        page::PageError::MediaDependentHeadWidth => {
+            format!("unsupported resource element: {error}")
+        }
+        error => error.to_string(),
+    }
+}
+
+/// A document rendered and dithered with its own setting, packed eight dots
+/// to a byte, most significant bit first, with its dpi and media: the page
+/// the Studio module's `render_mono_page` returns, as the printer side
+/// reads it.
+fn mono_page(document: &Document) -> Result<page::Page, String> {
+    let raster = render::render_with_limits(
+        document,
+        render::options_for_document(document),
+        &ProcessingLimits::default(),
+    )
+    .map_err(|error| error.to_string())?;
+    let raster = raster
+        .pack_msb()
+        .ok()
+        .and_then(|bytes| {
+            PackedMonoRaster::try_new(raster.width, raster.height, bytes, u64::MAX).ok()
+        })
+        .ok_or_else(|| print_path_error(page::PageError::InvalidPage))?;
+    Ok(page::Page {
+        raster,
+        dpi: document.media.dpi,
+        media: page::MediaSpec {
+            width_um: document.media.width,
+            height_um: document.media.height,
+            continuous: document.media.continuous,
+        },
+    })
+}
+
+/// The Studio module's `render_mono_page`: the encoded input limit, the
+/// JSON, the document's validation, then the page.
+fn render_page(text: &str) -> Result<page::Page, String> {
+    if text.len() > WireLimits::default().max_input_bytes {
+        return Err("request exceeds encoded input limit".into());
+    }
+    let document = Document::from_json(text).map_err(|error| error.to_string())?;
+    document
+        .validate_with_limits(&ProcessingLimits::default())
+        .map_err(|errors| {
+            errors
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join("; ")
+        })?;
+    mono_page(&document)
+}
+
+/// The printer module's `plan_json`: the encoded input limit of the options,
+/// the model, the options, then `page::plan_pages`, as plan JSON within the
+/// output cap.
+fn plan_pages(model: &str, pages: &[page::Page], options: &str) -> Result<String, String> {
+    if options.len() > WireLimits::default().max_input_bytes {
+        return Err("request exceeds encoded input limit".into());
+    }
+    let printer = capabilities::by_id(model).ok_or_else(|| format!("unknown model: {model}"))?;
+    let job = page::JobOptions::from_json(options).map_err(|error| error.to_string())?;
+    let plan = page::plan_pages(&printer, pages, &job, &plan_limits()).map_err(print_path_error)?;
+    let text = serde_json::to_string(&plan).map_err(|error| error.to_string())?;
+    if text.len() > PLAN_OUTPUT_BYTES {
+        return Err("encoded output exceeds processing limit".into());
+    }
+    Ok(text)
 }
 
 /// A result as the records keep it: the value, or the error text in its
@@ -646,53 +709,22 @@ struct Record {
     plan: Outcome<PlanText>,
 }
 
-/// The document's media, in micrometres, as the printer side's `MediaSpec`
-/// will carry it.
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct Media {
-    width_um: i64,
-    height_um: i64,
-    continuous: bool,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct Raster {
-    width: u32,
-    height: u32,
-    sha256: String,
-    packed_msb_base64: String,
-}
-
-/// One document's page: the dithered render before any printer fitting, its
-/// dpi and media, and the head raster the exports fit it to.
-#[derive(Serialize)]
-struct Page {
-    document: String,
-    dpi: u16,
-    media: Media,
-    raster: Raster,
-    head: Outcome<Head>,
-}
-
-#[derive(Serialize)]
-struct PageRecord {
-    name: String,
-    call: &'static str,
-    model: &'static str,
-    options: String,
-    pages: Vec<Page>,
-    plan: Outcome<PlanText>,
-}
-
-/// The raster a document's plan is made from, as the exports render it.
+/// The raster a document's plan is made from: its page fitted to the head.
 fn head(text: &str, model: &str) -> Outcome<Head> {
     let document = match Document::from_json(text) {
         Ok(document) => document,
         Err(error) => return Outcome::failed(error),
     };
-    match mb_printer_wasm::render_head_raster(&document, &printer(model)) {
+    let fitted = mono_page(&document).and_then(|page| {
+        page::fit_to_head(
+            &page.raster.unpack(),
+            &printer(model),
+            &page.media,
+            &plan_limits(),
+        )
+        .map_err(print_path_error)
+    });
+    match fitted {
         Ok(raster) => Outcome::Done(Head {
             width_bytes: raster.width_bytes,
             height: raster.height,
@@ -744,30 +776,28 @@ impl<'a> Run<'a> {
             .clone()
     }
 
+    /// The case printed in two steps: each document rendered to its page,
+    /// then the pages planned with the case's options, `"batch": true`
+    /// added for the batch call.
+    fn print(&self, case: &Case) -> Result<String, String> {
+        let pages = case
+            .documents
+            .iter()
+            .map(|id| render_page(self.text(id)))
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut options: Value = serde_json::from_str(&case.options).unwrap();
+        if case.batch {
+            options["batch"] = true.into();
+        }
+        plan_pages(case.model, &pages, &options.to_string())
+    }
+
     fn record(&mut self, case: &Case) -> Record {
         let mut heads: Vec<Outcome<Head>> = case
             .documents
             .iter()
             .map(|id| self.head(id, case.model))
             .collect();
-        let result = if case.batch {
-            let documents: Vec<Value> = case
-                .documents
-                .iter()
-                .map(|id| serde_json::from_str(self.text(id)).unwrap())
-                .collect();
-            mb_printer_wasm::render_protocol_batch_plan_with_options(
-                &serde_json::to_string(&documents).unwrap(),
-                case.model,
-                &case.options,
-            )
-        } else {
-            mb_printer_wasm::render_protocol_plan_with_options(
-                self.text(&case.documents[0]),
-                case.model,
-                &case.options,
-            )
-        };
         Record {
             name: case.name.clone(),
             call: if case.batch { "batch" } else { "single" },
@@ -776,58 +806,8 @@ impl<'a> Run<'a> {
             options: case.options.clone(),
             head: (!case.batch).then(|| heads.remove(0)),
             heads: case.batch.then_some(heads),
-            plan: plan(result),
+            plan: plan(self.print(case)),
         }
-    }
-}
-
-/// The page-to-plan record of a case: for each document the page raster
-/// before any printer fitting, its dpi and media, and its head raster, then
-/// the record's plan.
-fn page_record(run: &Run, case: &Case, record: &Record) -> PageRecord {
-    let heads: Vec<Outcome<Head>> = match (&record.head, &record.heads) {
-        (Some(head), None) => vec![head.clone()],
-        (None, Some(heads)) => heads.clone(),
-        _ => unreachable!("a record has a head or heads"),
-    };
-    let pages = case
-        .documents
-        .iter()
-        .zip(heads)
-        .map(|(id, head)| {
-            let document = Document::from_json(run.text(id)).unwrap();
-            let page = render::render_with_limits(
-                &document,
-                render::options_for_document(&document),
-                &limits(),
-            )
-            .unwrap_or_else(|error| panic!("{}: {error}", case.name));
-            let packed = page.pack_msb().unwrap();
-            Page {
-                document: id.clone(),
-                dpi: document.media.dpi,
-                media: Media {
-                    width_um: document.media.width,
-                    height_um: document.media.height,
-                    continuous: document.media.continuous,
-                },
-                raster: Raster {
-                    width: page.width,
-                    height: page.height,
-                    sha256: sha256(&packed),
-                    packed_msb_base64: base64::engine::general_purpose::STANDARD.encode(&packed),
-                },
-                head,
-            }
-        })
-        .collect();
-    PageRecord {
-        name: case.name.clone(),
-        call: record.call,
-        model: case.model,
-        options: case.options.clone(),
-        pages,
-        plan: record.plan.clone(),
     }
 }
 
@@ -844,7 +824,6 @@ struct MediaFacts {
 
 struct Recorded {
     records: Vec<Record>,
-    pages: Vec<PageRecord>,
     /// The derived documents, by file name, and their text.
     derived: Vec<(String, String)>,
     media: BTreeMap<String, MediaFacts>,
@@ -855,16 +834,6 @@ fn record_all() -> Recorded {
     let cases = cases(&sources);
     let mut run = Run::new(&sources);
     let records: Vec<Record> = cases.iter().map(|case| run.record(case)).collect();
-    let pages = PAGE_CASES
-        .iter()
-        .map(|name| {
-            let index = cases
-                .iter()
-                .position(|case| case.name == *name)
-                .unwrap_or_else(|| panic!("no case {name}"));
-            page_record(&run, &cases[index], &records[index])
-        })
-        .collect();
     let derived = sources
         .iter()
         .filter_map(|source| {
@@ -885,7 +854,6 @@ fn record_all() -> Recorded {
         .collect();
     Recorded {
         records,
-        pages,
         derived,
         media,
     }
@@ -896,27 +864,14 @@ fn record_all() -> Recorded {
 struct File<'a, T> {
     spdx_license: &'static str,
     description: &'static str,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    records: Option<&'a [T]>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    cases: Option<&'a [T]>,
+    records: &'a [T],
 }
 
 fn records_file(records: &[Record]) -> String {
     pretty(&File {
         spdx_license: "AGPL-3.0-or-later",
-        description: "Document to head raster to protocol plan, as the editor prints today (story E2-02). Written by crates/mb-printer-wasm/tests/thermal_plan_records.rs; run it with UPDATE_THERMAL_PLANS=1 to rewrite.",
-        records: Some(records),
-        cases: None,
-    })
-}
-
-fn pages_file(pages: &[PageRecord]) -> String {
-    pretty(&File {
-        spdx_license: "AGPL-3.0-or-later",
-        description: "Page raster to head raster to protocol plan: one case for each protocol, a second Brother die-cut label, the Brother continuous roll and two mixed Brother batches (story E2-02). A page is the dithered render before any printer fitting, packed eight dots to a byte, most significant bit first, with its dpi and its document's media in micrometres. Written by crates/mb-printer-wasm/tests/thermal_plan_records.rs, with fixtures/thermal-plan/records.json; run it with UPDATE_THERMAL_PLANS=1 to rewrite.",
-        records: None,
-        cases: Some(pages),
+        description: "Document to head raster to protocol plan, as the editor prints today (story E2-02). Written by crates/mb-studio-render/tests/thermal_plan.rs; run it with UPDATE_THERMAL_PLANS=1 to rewrite.",
+        records,
     })
 }
 
@@ -971,21 +926,12 @@ fn plan_records_match_what_the_editor_prints_today() {
         .iter()
         .map(|record| serde_json::to_value(record).unwrap())
         .collect();
-    let pages = pages_file(&recorded.pages);
-    check_coverage(&records, &recorded.media, &pages);
-    let files = [
-        (
-            "fixtures/thermal-plan/records.json",
-            "records",
-            records_file(&recorded.records),
-        ),
-        ("fixtures/protocol/page-plans.json", "cases", pages.clone()),
-        (
-            "crates/mb-printer-core/fixtures/protocol/page-plans.json",
-            "cases",
-            pages,
-        ),
-    ];
+    check_coverage(&records, &recorded.media);
+    let files = [(
+        "fixtures/thermal-plan/records.json",
+        "records",
+        records_file(&recorded.records),
+    )];
     let derived_folder = workspace().join(DERIVED);
     if std::env::var_os(UPDATE).is_some() {
         for (file, _, text) in &files {
@@ -1047,7 +993,7 @@ fn plan_records_match_what_the_editor_prints_today() {
 
 /// The coverage story E2-02 asks for, checked on every run and before a
 /// rewrite, so that a rewrite cannot drop it unnoticed.
-fn check_coverage(records: &[Value], media: &BTreeMap<String, MediaFacts>, pages: &str) {
+fn check_coverage(records: &[Value], media: &BTreeMap<String, MediaFacts>) {
     assert!(records.len() >= 250, "{} records", records.len());
     let mut names: Vec<&str> = records
         .iter()
@@ -1157,130 +1103,4 @@ fn check_coverage(records: &[Value], media: &BTreeMap<String, MediaFacts>, pages
         crop.iter()
             .all(|record| record["plan"].get("error").is_some())
     );
-    assert!(
-        pages.len() < 500_000,
-        "page-plans.json is {} bytes",
-        pages.len()
-    );
-}
-
-/// Story E2-09: the two exports the editor prints through next,
-/// `render_mono_page` for each document and then `plan_json` with the
-/// record's options, `"batch": true` added for the batch call, give every
-/// record of `fixtures/thermal-plan/records.json` its plan text or its error
-/// text, byte for byte. `wasm-node-equivalence.cjs` replays the same in the
-/// Node WebAssembly build.
-#[test]
-fn page_exports_reproduce_every_plan_record() {
-    let sources = sources();
-    let text = |id: &str| -> &str {
-        &sources
-            .iter()
-            .find(|source| source.id == id)
-            .unwrap_or_else(|| panic!("no document {id}"))
-            .text
-    };
-    let file: Value = serde_json::from_str(&read(
-        &workspace().join("fixtures/thermal-plan/records.json"),
-    ))
-    .unwrap();
-    let records = file["records"].as_array().unwrap();
-    assert!(records.len() >= 250, "{} records", records.len());
-    let mut problems = Vec::new();
-    for record in records {
-        let mut options: Value = serde_json::from_str(record["options"].as_str().unwrap()).unwrap();
-        if record["call"] == "batch" {
-            options["batch"] = true.into();
-        }
-        let result = record["documents"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|id| mb_printer_wasm::render_mono_page(text(id.as_str().unwrap())))
-            .collect::<Result<Vec<_>, _>>()
-            .and_then(|pages| {
-                mb_printer_wasm::plan_json(
-                    record["model"].as_str().unwrap(),
-                    &pages,
-                    &options.to_string(),
-                )
-            });
-        let actual = serde_json::to_value(plan(result)).unwrap();
-        if actual != record["plan"] {
-            problems.push(format!(
-                "{}\n  recorded: {}\n  pages:    {actual}",
-                record["name"], record["plan"]
-            ));
-        }
-    }
-    assert!(problems.is_empty(), "{}", problems.join("\n"));
-}
-
-/// Story E2-09: `render_mono_page` gives each page of
-/// `fixtures/protocol/page-plans.json` as recorded, and `plan_json` plans
-/// the recorded pages, without the renderer, to the recorded plan.
-#[test]
-fn page_exports_reproduce_every_page_plan() {
-    let sources = sources();
-    let file: Value = serde_json::from_str(&read(
-        &workspace().join("fixtures/protocol/page-plans.json"),
-    ))
-    .unwrap();
-    let cases = file["cases"].as_array().unwrap();
-    assert_eq!(cases.len(), PAGE_CASES.len());
-    for case in cases {
-        let name = case["name"].as_str().unwrap();
-        let mut pages = Vec::new();
-        for recorded in case["pages"].as_array().unwrap() {
-            let id = recorded["document"].as_str().unwrap();
-            let source = sources.iter().find(|source| source.id == id).unwrap();
-            let page = mb_printer_wasm::render_mono_page(&source.text).unwrap();
-            let bytes = base64::engine::general_purpose::STANDARD
-                .decode(recorded["raster"]["packedMsbBase64"].as_str().unwrap())
-                .unwrap();
-            assert_eq!(page.raster.bytes(), bytes, "{name}: {id}");
-            assert_eq!(
-                serde_json::json!({
-                    "dpi": page.dpi,
-                    "media": page.media,
-                    "width": page.raster.width(),
-                    "height": page.raster.height(),
-                    "sha256": sha256(page.raster.bytes()),
-                }),
-                serde_json::json!({
-                    "dpi": recorded["dpi"],
-                    "media": recorded["media"],
-                    "width": recorded["raster"]["width"],
-                    "height": recorded["raster"]["height"],
-                    "sha256": recorded["raster"]["sha256"],
-                }),
-                "{name}: {id}"
-            );
-            pages.push(mb_printer_core::page::Page {
-                raster: mb_printer_core::raster::PackedMonoRaster::try_new(
-                    page.raster.width(),
-                    page.raster.height(),
-                    bytes,
-                    u64::MAX,
-                )
-                .unwrap(),
-                dpi: serde_json::from_value(recorded["dpi"].clone()).unwrap(),
-                media: serde_json::from_value(recorded["media"].clone()).unwrap(),
-            });
-        }
-        let mut options: Value = serde_json::from_str(case["options"].as_str().unwrap()).unwrap();
-        if case["call"] == "batch" {
-            options["batch"] = true.into();
-        }
-        let actual = plan(mb_printer_wasm::plan_json(
-            case["model"].as_str().unwrap(),
-            &pages,
-            &options.to_string(),
-        ));
-        assert_eq!(
-            serde_json::to_value(actual).unwrap(),
-            case["plan"],
-            "{name}"
-        );
-    }
 }
