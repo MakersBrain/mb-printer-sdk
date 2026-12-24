@@ -14,17 +14,14 @@ it: it has `publish = false` too, and the release workflow neither packages
 nor publishes it. `@makersbrain/printer-sdk` is built from it as before and
 keeps the lockstep version.
 
-Breaking Rust APIs, JavaScript exports, v4 schema semantics, or protocol-plan
-contracts require a major version. Backward-compatible additions require a minor
+Breaking Rust APIs, JavaScript exports, or protocol-plan contracts require a
+major version. Backward-compatible additions require a minor
 version. Fixes that preserve public contracts use a patch version. Prereleases
 use standard SemVer suffixes and are published under a matching npm dist-tag.
 
-The Studio document v6 schema (`schema/studio-v6.schema.json`), the `.mbs`
-package contract (`schema/studio-package.md`) and their fixtures are contracts
-that no Studio release uses yet, so they may change in a minor version until
-epic E3 of the universal editor plan ships the editor that reads and writes
-them. `mb-studio-render`, which tests them, is not
-published and is outside the lockstep release.
+Before 1.0.0, Cargo and npm treat a new minor version as breaking, so a
+breaking change takes a minor version: 0.2.0 removes the Studio code
+(`CHANGELOG.md`), which mb-studio-sdk versions on a line of its own.
 
 Cargo crates publish in dependency order: core, executor, native, then WASM;
 `scripts/check_release_order.py` checks in CI that the release workflow follows

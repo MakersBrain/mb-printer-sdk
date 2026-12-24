@@ -25,8 +25,8 @@ workspace = true
 [lib]
 crate-type = ["cdylib", "rlib"]
 [dependencies]
-mb-printer-core = { version = "=0.1.0", path = "../mb-printer-core" }
-mb-printer-executor = { version = "=0.1.0", path = "../mb-printer-executor" }
+mb-printer-core = { version = "=0.2.0", path = "../mb-printer-core" }
+mb-printer-executor = { version = "=0.2.0", path = "../mb-printer-executor" }
 serde_json.workspace = true
 serde.workspace = true
 # tests/thermal_plan_records.rs hashes rasters and plans and stores the page

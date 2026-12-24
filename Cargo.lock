@@ -1327,7 +1327,7 @@ checksum = "47e1ffaa40ddd1f3ed91f717a33c8c0ee23fff369e3aa8772b9605cc1d22f4c3"
 
 [[package]]
 name = "mb-printer-agent"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "mb-printer-agent-proto",
  "mb-printer-core",
@@ -1341,7 +1341,7 @@ dependencies = [
 
 [[package]]
 name = "mb-printer-agent-proto"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "prost",
  "prost-build",
@@ -1354,7 +1354,7 @@ dependencies = [
 
 [[package]]
 name = "mb-printer-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64",
  "ipp",
@@ -1368,7 +1368,7 @@ dependencies = [
 
 [[package]]
 name = "mb-printer-executor"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "futures-executor",
  "futures-util",
@@ -1381,7 +1381,7 @@ dependencies = [
 
 [[package]]
 name = "mb-printer-native"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-snmp",
  "btleplug",
@@ -1405,7 +1405,7 @@ dependencies = [
 
 [[package]]
 name = "mb-printer-wasm"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64",
  "js-sys",

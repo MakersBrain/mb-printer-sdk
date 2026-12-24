@@ -19,7 +19,7 @@ include = ["/src/**", "/tests/**", "/Cargo.toml", "/README.md", "/LICENSE"]
 workspace = true
 
 [dependencies]
-mb-printer-core = { path = "../mb-printer-core", version = "0.1.0" }
+mb-printer-core = { path = "../mb-printer-core", version = "0.2.0" }
 thiserror.workspace = true
 tracing.workspace = true
 futures-util = "0.3"
