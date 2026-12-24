@@ -16,6 +16,19 @@ try {
   // The printer module (story E2-22) has the 11 printer exports alone.
   const exportCount = Object.keys(wasm).filter(name => name !== "default" && name !== "initSync" && typeof wasm[name] === "function").length;
   if (exportCount !== 11) throw new Error(`export count ${exportCount}`);
+  // Story E2-37: every export rejects with the wire error of section 8.2,
+  // and fixtures/printer-errors.json names the error each text the exports
+  // threw before now is, so the records keep their texts.
+  const printerErrors = await fetch("../../fixtures/printer-errors.json").then(response => response.json());
+  const errorOf = new Map(printerErrors.cases.map(test => [test.text, test.error]));
+  const isPlainObject = value => value !== null && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype;
+  // The wire errors are plain objects of numbers and strings in a fixed key
+  // order, so their JSON tells them apart.
+  const wireText = error => JSON.stringify(error, (key, value) => key === "details" ? Object.fromEntries(["item", "page", "action", "field"].filter(name => name in value).map(name => [name, value[name]])) : value);
+  const sameError = (actual, expected) => isPlainObject(actual) && wireText(actual) === wireText(expected);
+  // plan and statusPlan return each write's bytes as a Uint8Array; written as
+  // arrays of numbers, the plan is the plan JSON they returned before.
+  const planJson = plan => JSON.stringify(plan, (_key, value) => value instanceof Uint8Array ? Array.from(value) : value);
   // The recorded pages of fixtures/protocol/page-plans.json plan to the
   // recorded plans.
   const hex = async text => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))].map(byte => byte.toString(16).padStart(2, "0")).join("");
@@ -24,8 +37,8 @@ try {
     const pages = test.pages.map(page => ({kind: "mono", width: page.raster.width, height: page.raster.height, dpi: page.dpi, pixels: Uint8Array.from(atob(page.raster.packedMsbBase64), c => c.charCodeAt(0)), media: page.media}));
     const options = test.call === "batch" ? JSON.stringify({...JSON.parse(test.options), batch: true}) : test.options;
     let actual;
-    try { const text = wasm.plan(test.model, pages, options); actual = {length: new TextEncoder().encode(text).length, sha256: await hex(text)}; } catch (error) { actual = {error: String(error)}; }
-    if (actual.error !== test.plan.error || actual.length !== test.plan.length || actual.sha256 !== test.plan.sha256) throw new Error(`page plan ${test.name}`);
+    try { const text = planJson(wasm.plan(test.model, pages, options)); actual = {length: new TextEncoder().encode(text).length, sha256: await hex(text)}; } catch (error) { actual = {error}; }
+    if (test.plan.error !== undefined ? !sameError(actual.error, errorOf.get(test.plan.error)) : actual.length !== test.plan.length || actual.sha256 !== test.plan.sha256) throw new Error(`page plan ${test.name}`);
   }
   // parseStatus decodes each status reply of tests/fixtures/status-frames.json
   // to the text the native tests record.
@@ -33,8 +46,26 @@ try {
   for (const test of statusFixture.cases) {
     const frames = test.frames.map(frame => Uint8Array.from(frame.match(/../g) ?? [], byte => parseInt(byte, 16)));
     let actual;
-    try { actual = {status: wasm.parseStatus(test.model, frames)}; } catch (error) { actual = {error: String(error)}; }
-    if (JSON.stringify(actual) !== JSON.stringify(test.expected)) throw new Error(`parseStatus ${test.name}`);
+    try { actual = {status: wasm.parseStatus(test.model, frames)}; } catch (error) { actual = {error}; }
+    if (test.expected.error !== undefined ? !sameError(actual.error, errorOf.get(test.expected.error)) : actual.status !== test.expected.status) throw new Error(`parseStatus ${test.name}`);
+  }
+  if (!wasm.statusPlan("m110").actions.some(action => action.bytes instanceof Uint8Array)) throw new Error("statusPlan bytes");
+  // Every case of fixtures/printer-errors.json rejects with its wire error.
+  const bytes = text => Uint8Array.from(text.match(/../g) ?? [], byte => parseInt(byte, 16));
+  const decode = value => {
+    if (Array.isArray(value)) return value.map(decode);
+    if (value === null || typeof value !== "object") return value;
+    if ("$bytes" in value) return bytes(value.$bytes);
+    if ("$zeros" in value) return new Uint8Array(value.$zeros);
+    if ("$string" in value) return value.$string.repeat(value.$times);
+    if ("$repeat" in value) return Array(value.$times).fill(decode(value.$repeat));
+    if ("$transport" in value) return {payloadLimit: value.$transport.payloadLimit, async subscribeNotifications() { return false; }, async write() {}, async waitForResponse() { return {kind: "timeout"}; }};
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, decode(item)]));
+  };
+  for (const test of printerErrors.cases) {
+    let error;
+    try { await wasm[test.export](...decode(test.args)); } catch (thrown) { error = thrown; }
+    if (!sameError(error, test.error)) throw new Error(`printer error ${test.name}: ${JSON.stringify(error)}`);
   }
   const usbWrites = [];
   const usb = new adapters.WebUsbTransport({
