@@ -107,11 +107,14 @@ jobs:
         run: cargo clippy -p mb-printer-wasm --target wasm32-unknown-unknown --locked -- -D warnings
       - name: Build publishable crate archives in registry order
         run: |
-          cargo package -p mb-printer-core --locked
+          # Each archive is built, as cargo publish will build it: the core,
+          # the executor, mb-printer-native with its default features, which
+          # need no platform library, and mb-printer-wasm, which publishes
+          # since story E2-22.
           # mb-printer-agent cannot be packaged without mb-printer-agent-proto,
           # which publish = false keeps out of the registry cargo package
           # builds; both have publish = false and are never released.
-          cargo package --workspace --exclude mb-printer-agent --exclude mb-printer-agent-proto --locked --no-verify
+          cargo package --workspace --exclude mb-printer-agent --exclude mb-printer-agent-proto --locked
       - name: Test unpacked core crate archive
         run: cd target/package/mb-printer-core-$(cat VERSION) && cargo test --locked
       - name: Check that mb-printer-core mirrors the protocol fixtures

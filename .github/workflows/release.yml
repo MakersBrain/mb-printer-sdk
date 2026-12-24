@@ -65,11 +65,14 @@ jobs:
       - run: cargo fmt --all --check && cargo test --workspace --all-features --locked && cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - name: Build publishable crate archives in registry order
         run: |
-          cargo package -p mb-printer-core --locked
+          # Each archive is built, as cargo publish will build it: the core,
+          # the executor, mb-printer-native with its default features, which
+          # need no platform library, and mb-printer-wasm, which publishes
+          # since story E2-22.
           # mb-printer-agent cannot be packaged without mb-printer-agent-proto,
           # which publish = false keeps out of the registry cargo package
           # builds; both have publish = false and are never released.
-          cargo package --workspace --exclude mb-printer-agent --exclude mb-printer-agent-proto --locked --no-verify
+          cargo package --workspace --exclude mb-printer-agent --exclude mb-printer-agent-proto --locked
       - run: cd target/package/mb-printer-core-$(cat VERSION) && cargo test --locked
       - run: npm ci && npm run build && npm run test:hardware && npm run test:wasm-node
         working-directory: crates/mb-printer-wasm
