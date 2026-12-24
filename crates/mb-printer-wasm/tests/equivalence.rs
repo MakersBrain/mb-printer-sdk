@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+//! The exports against the crates they wrap. The tests of the Studio exports
+//! and of the exports that render and plan in one call build only with the
+//! default feature `studio` (story E2-12); story E2-22 removes them.
+#[cfg(feature = "studio")]
 use mb_studio_render::v5::{Document, render};
+#[cfg(feature = "studio")]
 use std::collections::BTreeMap;
+#[cfg(feature = "studio")]
 const DOC: &str = r#"{"version":4,"name":"eq","media":{"width":10000,"height":10000,"unit":"micrometre","dpi":203,"orientation":"portrait","printableBounds":{"x":0,"y":0,"width":10000,"height":10000},"shape":"rectangle"},"coordinateSystem":{"unit":"micrometre","origin":"top-left","rounding":"half-away-from-zero"},"elements":[{"type":"rectangle","id":"r","transform":{"x":1000,"y":1000,"width":8000,"height":8000},"zOrder":0,"strokeWidth":250,"fill":false}],"resources":[],"fields":[],"extensions":{}}"#;
+#[cfg(feature = "studio")]
 #[test]
 fn wasm_facade_and_native_core_are_identical() {
     let doc = Document::from_json(DOC).unwrap();
@@ -36,6 +43,7 @@ fn wasm_capabilities_expose_core_ble_profiles() {
     );
 }
 
+#[cfg(feature = "studio")]
 #[test]
 fn measurement_reports_versioned_physical_ink_bounds() {
     let encoded = mb_printer_wasm::measure_document_json(DOC).unwrap();
@@ -49,6 +57,7 @@ fn measurement_reports_versioned_physical_ink_bounds() {
     assert!(bounds["width"].as_i64().unwrap() >= 8_000);
     assert!(bounds["height"].as_i64().unwrap() >= 8_000);
 }
+#[cfg(feature = "studio")]
 #[test]
 fn wasm_facade_builds_a_rendered_protocol_plan() {
     let plan = mb_printer_wasm::render_protocol_plan(DOC, "m03").unwrap();
@@ -57,6 +66,7 @@ fn wasm_facade_builds_a_rendered_protocol_plan() {
     assert!(value["actions"].as_array().unwrap().len() > 5)
 }
 
+#[cfg(feature = "studio")]
 #[test]
 fn wasm_protocol_options_control_copies_density_and_reject_unknown_fields() {
     let encoded = mb_printer_wasm::render_protocol_plan_with_options(
@@ -88,6 +98,7 @@ fn wasm_protocol_options_control_copies_density_and_reject_unknown_fields() {
     );
 }
 
+#[cfg(feature = "studio")]
 #[test]
 fn continuous_job_options_are_capability_checked_and_control_brother_cutting() {
     let input = DOC
@@ -133,6 +144,7 @@ fn continuous_job_options_are_capability_checked_and_control_brother_cutting() {
     )));
 }
 
+#[cfg(feature = "studio")]
 #[test]
 fn continuous_documents_are_capability_checked_without_job_options() {
     let input = DOC
@@ -152,6 +164,7 @@ fn continuous_documents_are_capability_checked_without_job_options() {
     assert!(invalid_length.contains("length is outside the printer capability range"));
 }
 
+#[cfg(feature = "studio")]
 #[test]
 fn every_document_in_a_continuous_batch_is_length_checked() {
     let first = DOC
@@ -173,6 +186,7 @@ fn every_document_in_a_continuous_batch_is_length_checked() {
 
 /// What the print exports changed on purpose when they began to plan from
 /// pages (story E2-08): both read the options as `page::JobOptions` does.
+#[cfg(feature = "studio")]
 #[test]
 fn print_exports_read_options_as_job_options() {
     let batch = |options: &str| {
@@ -220,6 +234,7 @@ fn print_exports_read_options_as_job_options() {
     );
 }
 
+#[cfg(feature = "studio")]
 #[test]
 fn native_brother_batch_has_one_boundary_and_one_batch_cut_counter() {
     let first = DOC
@@ -270,6 +285,7 @@ fn native_brother_batch_has_one_boundary_and_one_batch_cut_counter() {
     );
 }
 
+#[cfg(feature = "studio")]
 #[test]
 fn wasm_facade_infers_brother_62x29_media_and_printable_rows() {
     let input = DOC
@@ -288,6 +304,7 @@ fn wasm_facade_infers_brother_62x29_media_and_printable_rows() {
     )));
 }
 
+#[cfg(feature = "studio")]
 #[test]
 fn sheet_facade_plans_and_exports_with_structured_errors() {
     let definition = r#"{"kind":"grid","id":"one","paperWidthUm":30000,"paperHeightUm":20000,"rows":1,"columns":1,"labelWidthUm":10000,"labelHeightUm":10000,"marginLeftUm":5000,"marginTopUm":5000,"gapXUm":0,"gapYUm":0,"fillOrder":"row-major"}"#;
@@ -325,6 +342,7 @@ fn sheet_facade_plans_and_exports_with_structured_errors() {
     assert_eq!(error.code, "request.invalid_json");
 }
 
+#[cfg(feature = "studio")]
 #[test]
 fn materialization_facade_matches_core_and_preserves_structured_errors() {
     let fixture: serde_json::Value = serde_json::from_str(include_str!(
@@ -391,6 +409,7 @@ fn materialization_facade_matches_core_and_preserves_structured_errors() {
     assert!(!error.message.contains("missing"));
 }
 
+#[cfg(feature = "studio")]
 #[test]
 fn materialization_facade_rejects_record_counts_above_the_wire_limit() {
     let fixture: serde_json::Value = serde_json::from_str(include_str!(
@@ -414,6 +433,7 @@ fn materialization_facade_rejects_record_counts_above_the_wire_limit() {
     assert_eq!(error.code, "request.too_many_documents");
 }
 
+#[cfg(feature = "studio")]
 #[test]
 fn wasm_facade_rejects_oversized_wire_batch_and_protocol_requests() {
     let oversized = " ".repeat(mb_printer_core::limits::WireLimits::default().max_input_bytes + 1);
@@ -588,6 +608,7 @@ fn parse_status_refuses_what_the_status_plan_refuses() {
 
 /// Story E2-09: the page exports plan this file's documents as the print
 /// exports do, one page or a batch, error texts included.
+#[cfg(feature = "studio")]
 #[test]
 fn page_exports_plan_as_the_print_exports() {
     let continuous = DOC
@@ -650,6 +671,7 @@ fn page_exports_plan_as_the_print_exports() {
     );
 }
 
+#[cfg(feature = "studio")]
 #[test]
 fn render_mono_page_is_the_dithered_render_packed_with_its_media() {
     let page = mb_printer_wasm::render_mono_page(DOC).unwrap();
@@ -675,6 +697,7 @@ fn render_mono_page_is_the_dithered_render_packed_with_its_media() {
 /// Story E2-11: the printer limits that `ProcessingLimits::plan_limits` took
 /// from a document limit keep that limit's value, now that the document
 /// limits live in mb-studio-render and the printer limits in mb-printer-core.
+#[cfg(feature = "studio")]
 #[test]
 fn plan_limits_take_each_field_from_its_processing_limit() {
     let processing = mb_studio_render::v5::limits::ProcessingLimits::default();

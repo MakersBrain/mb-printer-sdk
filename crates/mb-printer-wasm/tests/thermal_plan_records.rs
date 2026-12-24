@@ -42,6 +42,9 @@
 //! Run with `UPDATE_THERMAL_PLANS=1` to rewrite the files after a change
 //! that is meant to change what prints; without it the test compares and
 //! names every case that differs.
+//!
+//! It renders, so it builds only with the default feature `studio`.
+#![cfg(feature = "studio")]
 use base64::Engine as _;
 use mb_printer_core::capabilities;
 use mb_studio_render::v5::{Document, limits::ProcessingLimits, render};
