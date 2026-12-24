@@ -109,6 +109,37 @@ class StudioFreezeTest(unittest.TestCase):
         self.commit("revert")
         self.assertEqual(self.check(), (0, ""))
 
+    def test_fails_on_a_rename_out_of_the_studio_tree(self) -> None:
+        (self.root / "crates/mb-printer-core/src").mkdir(parents=True)
+        (self.root / "crates/mb-studio-render/src/lib.rs").rename(
+            self.root / "crates/mb-printer-core/src/studio.rs"
+        )
+        self.commit("rename out")
+        status, errors = self.check()
+        self.assertEqual(status, 1)
+        self.assertIn("crates/mb-studio-render/src/lib.rs", errors)
+        self.assertNotIn("crates/mb-printer-core/src/studio.rs", errors)
+
+    def test_fails_on_a_mode_change(self) -> None:
+        git(self.root, "update-index", "--chmod=+x", "schema/studio-v6.md")
+        git(self.root, "commit", "-q", "-m", "mode change")
+        status, errors = self.check()
+        self.assertEqual(status, 1)
+        self.assertIn("schema/studio-v6.md", errors)
+
+    def test_fails_on_a_deleted_studio_folder(self) -> None:
+        self.write("fixtures/v6/a.json", "{}\n")
+        self.write("fixtures/v6/nested/b.json", "{}\n")
+        source = self.commit("v6 fixtures at the source")
+        self.write(check_studio_freeze.RECORD, f"{source}\n")
+        self.commit("record that source")
+        git(self.root, "rm", "-q", "-r", "fixtures/v6")
+        git(self.root, "commit", "-q", "-m", "delete the folder")
+        status, errors = self.check()
+        self.assertEqual(status, 1)
+        self.assertIn("fixtures/v6/a.json", errors)
+        self.assertIn("fixtures/v6/nested/b.json", errors)
+
     def test_fails_without_the_source_commit(self) -> None:
         self.write(check_studio_freeze.RECORD, "0" * 40 + "\n")
         self.commit("unknown source")
@@ -116,9 +147,12 @@ class StudioFreezeTest(unittest.TestCase):
             self.check()
         self.assertIn("is not in this clone", str(raised.exception))
 
-    def test_record_names_a_commit(self) -> None:
-        record = Path(check_studio_freeze.ROOT / check_studio_freeze.RECORD)
-        self.assertEqual(len(check_studio_freeze.source_commit(record.parents[1])), 40)
+    def test_record_names_the_extraction_source_commit(self) -> None:
+        # The mb-printer-sdk main commit that mb-studio-sdk was filtered from.
+        self.assertEqual(
+            check_studio_freeze.source_commit(check_studio_freeze.ROOT),
+            "fb3c2e75cca1dab7671970ac9bef6485986e2df0",
+        )
 
 
 if __name__ == "__main__":
