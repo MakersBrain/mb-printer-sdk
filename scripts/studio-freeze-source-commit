@@ -1,4 +1,0 @@
-# The commit of mb-printer-sdk main that mb-studio-sdk was extracted from
-# with git filter-repo (story E2-13). scripts/check_studio_freeze.py fails
-# when the Studio tree differs from it. Story E2-22 deletes this file.
-fb3c2e75cca1dab7671970ac9bef6485986e2df0

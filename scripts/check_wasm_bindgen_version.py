@@ -6,9 +6,9 @@ Bindings made by one wasm-bindgen-cli only work with modules compiled against
 the same version of the wasm-bindgen crate, so a bump of one without the other
 (a Dependabot update of Cargo.lock, say) breaks the build (story E2-12). The
 check reads the version that scripts/build_wasm_packages.sh installs, the
-wasm-bindgen package of Cargo.lock, the exact pin of each WebAssembly crate,
+wasm-bindgen package of Cargo.lock, the exact pin of the WebAssembly crate,
 the generator that scripts/stamp_wasm_bindings.py records and the
-x-provenance of each npm package, and fails unless they all agree.
+x-provenance of the npm package, and fails unless they all agree.
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CRATES = ["crates/mb-printer-wasm", "crates/mb-studio-wasm"]
+CRATES = ["crates/mb-printer-wasm"]
 
 
 def found(pattern: str, path: str) -> list[str]:

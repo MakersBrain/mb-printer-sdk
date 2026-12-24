@@ -9,8 +9,8 @@
 //! micrometres, travels with the page as a [`MediaSpec`], because rows at a
 //! dpi cannot give the micrometres back exactly.
 //!
-//! This module reads no document code, which lives in mb-studio-render
-//! since story E2-11.
+//! This module reads no document code, which lives in mb-studio-render, in
+//! mb-studio-sdk, since stories E2-11 and E2-22.
 use crate::limits::PlanLimits;
 use crate::raster::{MonoRaster, PackedMonoRaster};
 use crate::{

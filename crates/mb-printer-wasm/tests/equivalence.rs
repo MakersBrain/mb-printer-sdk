@@ -1,23 +1,61 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! The exports against the crates they wrap. The tests of the Studio exports
-//! and of the exports that render and plan in one call build only with the
-//! default feature `studio` (story E2-12); story E2-22 removes them.
-#[cfg(feature = "studio")]
-use mb_studio_render::v5::{Document, render};
-#[cfg(feature = "studio")]
-use std::collections::BTreeMap;
-#[cfg(feature = "studio")]
-const DOC: &str = r#"{"version":4,"name":"eq","media":{"width":10000,"height":10000,"unit":"micrometre","dpi":203,"orientation":"portrait","printableBounds":{"x":0,"y":0,"width":10000,"height":10000},"shape":"rectangle"},"coordinateSystem":{"unit":"micrometre","origin":"top-left","rounding":"half-away-from-zero"},"elements":[{"type":"rectangle","id":"r","transform":{"x":1000,"y":1000,"width":8000,"height":8000},"zOrder":0,"strokeWidth":250,"fill":false}],"resources":[],"fields":[],"extensions":{}}"#;
-#[cfg(feature = "studio")]
-#[test]
-fn wasm_facade_and_native_core_are_identical() {
-    let doc = Document::from_json(DOC).unwrap();
-    let native = render::render(&doc, Default::default())
-        .unwrap()
-        .pack_msb()
-        .unwrap();
-    assert_eq!(mb_printer_wasm::render_packed(DOC).unwrap(), native);
-    assert!(mb_printer_wasm::validate_document_json(DOC).starts_with('['))
+//! The exports against the crates they wrap. The Studio exports and the
+//! exports that rendered and planned in one call left with story E2-22; the
+//! planning tests that went through them plan pages built here instead, the
+//! size and media a rendered document would have, so they need no renderer.
+use mb_printer_core::page;
+use mb_printer_core::protocol::{Action, Boundary, Plan};
+use mb_printer_core::raster::PackedMonoRaster;
+
+/// A page of `width_um` x `height_um` at `dpi` with that media, as the
+/// Studio module's `renderMonoPage` gives it for a document of that media:
+/// as many dots as the render has, a frame of printed dots around the edge.
+fn page(width_um: i64, height_um: i64, dpi: u16, continuous: bool) -> page::Page {
+    let dots = |um: i64| u32::try_from((um * i64::from(dpi) + 12_700) / 25_400).unwrap();
+    let (width, height) = (dots(width_um), dots(height_um));
+    let stride = width.div_ceil(8) as usize;
+    let mut bytes = vec![0u8; stride * height as usize];
+    for y in 0..height {
+        for x in 0..width {
+            if x == 0 || y == 0 || x + 1 == width || y + 1 == height {
+                bytes[y as usize * stride + x as usize / 8] |= 0x80 >> (x % 8);
+            }
+        }
+    }
+    page::Page {
+        raster: PackedMonoRaster::try_new(width, height, bytes, u64::MAX).unwrap(),
+        dpi,
+        media: page::MediaSpec {
+            width_um,
+            height_um,
+            continuous,
+        },
+    }
+}
+
+/// The page of the 10 x 10 mm label at 203 dpi that these tests planned as
+/// a document.
+fn label() -> page::Page {
+    page(10_000, 10_000, 203, false)
+}
+
+/// A continuous label of `length_um` on a 10 mm roll at `dpi`.
+fn continuous(length_um: i64, dpi: u16) -> page::Page {
+    page(10_000, length_um, dpi, true)
+}
+
+fn planned(model: &str, pages: &[page::Page], options: &str) -> Plan {
+    serde_json::from_str(&mb_printer_wasm::plan_json(model, pages, options).unwrap()).unwrap()
+}
+
+fn commands<'a>(plan: &'a Plan, command: &str) -> Vec<&'a [u8]> {
+    plan.actions
+        .iter()
+        .filter_map(|action| match action {
+            Action::CommandWrite { name, bytes, .. } if name == command => Some(bytes.as_slice()),
+            _ => None,
+        })
+        .collect()
 }
 
 #[test]
@@ -43,416 +81,164 @@ fn wasm_capabilities_expose_core_ble_profiles() {
     );
 }
 
-#[cfg(feature = "studio")]
 #[test]
-fn measurement_reports_versioned_physical_ink_bounds() {
-    let encoded = mb_printer_wasm::measure_document_json(DOC).unwrap();
-    let value: serde_json::Value = serde_json::from_str(&encoded).unwrap();
-    assert_eq!(value["layoutVersion"], "mb-printer-layout-v1");
-    assert_eq!(value["elements"][0]["instanceId"], "r");
-    assert_eq!(value["elements"][0]["sourceElementId"], "r");
-    let bounds = &value["contentBounds"];
-    assert!(bounds["x"].as_i64().unwrap() <= 1_000);
-    assert!(bounds["y"].as_i64().unwrap() <= 1_000);
-    assert!(bounds["width"].as_i64().unwrap() >= 8_000);
-    assert!(bounds["height"].as_i64().unwrap() >= 8_000);
-}
-#[cfg(feature = "studio")]
-#[test]
-fn wasm_facade_builds_a_rendered_protocol_plan() {
-    let plan = mb_printer_wasm::render_protocol_plan(DOC, "m03").unwrap();
+fn wasm_facade_builds_a_protocol_plan_of_a_page() {
+    let plan = mb_printer_wasm::plan_json("m03", &[label()], "{}").unwrap();
     let value: serde_json::Value = serde_json::from_str(&plan).unwrap();
     assert_eq!(value["protocol"], "m-series");
     assert!(value["actions"].as_array().unwrap().len() > 5)
 }
 
-#[cfg(feature = "studio")]
 #[test]
 fn wasm_protocol_options_control_copies_density_and_reject_unknown_fields() {
-    let encoded = mb_printer_wasm::render_protocol_plan_with_options(
-        DOC,
-        "m03",
-        r#"{"copies":2,"density":8}"#,
-    )
-    .unwrap();
-    let plan: mb_printer_core::protocol::Plan = serde_json::from_str(&encoded).unwrap();
-    assert_eq!(
-        plan.actions
-            .iter()
-            .filter(|action| matches!(action, mb_printer_core::protocol::Action::CommandWrite { name, .. } if name == "ESC @ init"))
-            .count(),
-        2
-    );
-    assert!(plan.actions.iter().any(|action| matches!(
-        action,
-        mb_printer_core::protocol::Action::CommandWrite { name, bytes, .. }
-            if name == "GS | density" && bytes == &[0x1d, 0x7c, 8]
-    )));
-    assert!(
-        mb_printer_wasm::render_protocol_plan_with_options(
-            DOC,
-            "m03",
-            r#"{"copies":1,"retry":true}"#,
-        )
-        .is_err()
-    );
+    let plan = planned("m03", &[label()], r#"{"copies":2,"density":8}"#);
+    assert_eq!(commands(&plan, "ESC @ init").len(), 2);
+    assert!(commands(&plan, "GS | density").contains(&&[0x1d, 0x7c, 8][..]));
+    assert!(mb_printer_wasm::plan_json("m03", &[label()], r#"{"copies":1,"retry":true}"#).is_err());
 }
 
-#[cfg(feature = "studio")]
 #[test]
 fn continuous_job_options_are_capability_checked_and_control_brother_cutting() {
-    let input = DOC
-        .replace("\"height\":10000", "\"height\":100000")
-        .replace(
-            "\"shape\":\"rectangle\"",
-            "\"shape\":\"rectangle\",\"continuous\":true",
-        );
-    let encoded = mb_printer_wasm::render_protocol_plan_with_options(
-        &input,
+    let roll = [continuous(100_000, 203)];
+    let plan = planned(
         "ql-1110nwb",
+        &roll,
         r#"{"copies":1,"continuous":{"cutMode":"none","extraFeedBeforeUm":0,"extraFeedAfterUm":0,"chainCopies":false}}"#,
-    )
-    .unwrap();
-    let plan: mb_printer_core::protocol::Plan = serde_json::from_str(&encoded).unwrap();
-    assert!(!plan.actions.iter().any(|action| matches!(
-        action,
-        mb_printer_core::protocol::Action::CommandWrite { name, .. } if name == "ESC i M autocut"
-    )));
-    let after_job = mb_printer_wasm::render_protocol_plan_with_options(
-        &input,
+    );
+    assert!(commands(&plan, "ESC i M autocut").is_empty());
+    let after_job = planned(
         "ql-1110nwb",
+        &roll,
         r#"{"copies":1,"continuous":{"cutMode":"after-job","extraFeedBeforeUm":0,"extraFeedAfterUm":0,"chainCopies":false}}"#,
-    )
-    .unwrap();
-    let after_job: mb_printer_core::protocol::Plan = serde_json::from_str(&after_job).unwrap();
-    assert!(after_job.actions.iter().any(|action| matches!(
-        action,
-        mb_printer_core::protocol::Action::CommandWrite { name, bytes, .. }
-            if name == "ESC i A cut every" && bytes == &[0x1b, 0x69, 0x41, 1]
-    )));
-    let chained = mb_printer_wasm::render_protocol_plan_with_options(
-        &input,
+    );
+    assert!(commands(&after_job, "ESC i A cut every").contains(&&[0x1b, 0x69, 0x41, 1][..]));
+    let chained = planned(
         "ql-1110nwb",
+        &roll,
         r#"{"copies":3,"continuous":{"cutMode":"after-each","extraFeedBeforeUm":0,"extraFeedAfterUm":0,"chainCopies":true}}"#,
-    )
-    .unwrap();
-    let chained: mb_printer_core::protocol::Plan = serde_json::from_str(&chained).unwrap();
-    assert!(chained.actions.iter().any(|action| matches!(
-        action,
-        mb_printer_core::protocol::Action::CommandWrite { name, bytes, .. }
-            if name == "ESC i A cut every" && bytes == &[0x1b, 0x69, 0x41, 3]
-    )));
+    );
+    assert!(commands(&chained, "ESC i A cut every").contains(&&[0x1b, 0x69, 0x41, 3][..]));
 }
 
-#[cfg(feature = "studio")]
 #[test]
-fn continuous_documents_are_capability_checked_without_job_options() {
-    let input = DOC
-        .replace("\"height\":10000", "\"height\":100000")
-        .replace(
-            "\"shape\":\"rectangle\"",
-            "\"shape\":\"rectangle\",\"continuous\":true",
-        );
-
-    assert!(mb_printer_wasm::render_protocol_plan(&input, "ql-1110nwb").is_ok());
-    let unsupported = mb_printer_wasm::render_protocol_plan(&input, "m03").unwrap_err();
+fn continuous_pages_are_capability_checked_without_job_options() {
+    let roll = [continuous(100_000, 203)];
+    assert!(mb_printer_wasm::plan_json("ql-1110nwb", &roll, "{}").is_ok());
+    let unsupported = mb_printer_wasm::plan_json("m03", &roll, "{}").unwrap_err();
     assert!(unsupported.contains("does not support qualified continuous-media jobs"));
-
-    let too_short = input.replace("\"height\":100000", "\"height\":10000");
-    let invalid_length =
-        mb_printer_wasm::render_protocol_plan(&too_short, "ql-1110nwb").unwrap_err();
+    let too_short = [continuous(10_000, 203)];
+    let invalid_length = mb_printer_wasm::plan_json("ql-1110nwb", &too_short, "{}").unwrap_err();
     assert!(invalid_length.contains("length is outside the printer capability range"));
 }
 
-#[cfg(feature = "studio")]
 #[test]
-fn every_document_in_a_continuous_batch_is_length_checked() {
-    let first = DOC
-        .replace("\"height\":10000", "\"height\":100000")
-        .replace("\"dpi\":203", "\"dpi\":300")
-        .replace(
-            "\"shape\":\"rectangle\"",
-            "\"shape\":\"rectangle\",\"continuous\":true",
-        );
-    let too_short = first.replace("\"height\":100000", "\"height\":10000");
-    let error = mb_printer_wasm::render_protocol_batch_plan_with_options(
-        &format!("[{first},{too_short}]"),
+fn every_page_in_a_continuous_batch_is_length_checked() {
+    let error = mb_printer_wasm::plan_json(
         "ql-1110nwb",
-        "{}",
+        &[continuous(100_000, 300), continuous(10_000, 300)],
+        r#"{"batch":true}"#,
     )
     .unwrap_err();
     assert!(error.contains("length is outside the printer capability range"));
 }
 
-/// What the print exports changed on purpose when they began to plan from
-/// pages (story E2-08): both read the options as `page::JobOptions` does.
-#[cfg(feature = "studio")]
+/// The options as `page::JobOptions` reads them (story E2-08), and the
+/// page counts of a job.
 #[test]
-fn print_exports_read_options_as_job_options() {
+fn plan_reads_options_as_job_options() {
+    let single = |options: &str| mb_printer_wasm::plan_json("ql-1110nwb", &[label()], options);
     let batch = |options: &str| {
-        mb_printer_wasm::render_protocol_batch_plan_with_options(
-            &format!("[{DOC}]"),
-            "ql-1110nwb",
-            options,
-        )
+        let mut value: serde_json::Value = serde_json::from_str(options).unwrap();
+        if let Some(object) = value.as_object_mut() {
+            object.insert("batch".into(), true.into());
+        }
+        mb_printer_wasm::plan_json("ql-1110nwb", &[label(), label()], &value.to_string())
     };
-    let single = |options: &str| {
-        mb_printer_wasm::render_protocol_plan_with_options(DOC, "ql-1110nwb", options)
-    };
-    // The batch call took `null` for the defaults and a copy count that is
-    // not a whole number for one copy; it now refuses both, as the single
-    // call does.
     assert_eq!(
-        batch("null").unwrap_err(),
+        single("null").unwrap_err(),
         "invalid type: null, expected struct Options"
+    );
+    assert!(
+        single(r#"{"copies":"2"}"#)
+            .unwrap_err()
+            .starts_with("invalid type: string")
     );
     assert_eq!(
         batch(r#"{"copies":"2"}"#).unwrap_err(),
         single(r#"{"copies":"2"}"#).unwrap_err()
     );
-    assert!(
-        batch(r#"{"copies":"2"}"#)
-            .unwrap_err()
-            .starts_with("invalid type: string")
-    );
-    // Options that are not an object no longer panic: `[]` plans with the
-    // defaults, as the single call already did.
-    assert_eq!(batch("[]").unwrap(), batch("{}").unwrap());
+    // Options that are not an object plan with the defaults.
     assert_eq!(single("[]").unwrap(), single("{}").unwrap());
-    // Both accept `batch` and ignore its value: the export decides.
-    for value in ["true", "false"] {
-        let options = format!(r#"{{"batch":{value}}}"#);
-        assert_eq!(batch(&options).unwrap(), batch("{}").unwrap());
-        assert_eq!(single(&options).unwrap(), single("{}").unwrap());
-    }
-    // A batch to a printer that is not a Brother is refused, with today's
-    // text, before any document is rendered.
+    assert_eq!(single(r#"{"batch":false}"#).unwrap(), single("{}").unwrap());
+    // A batch to a printer that is not a Brother is refused.
     assert_eq!(
-        mb_printer_wasm::render_protocol_batch_plan_with_options(&format!("[{DOC}]"), "m03", "{}")
-            .unwrap_err(),
+        mb_printer_wasm::plan_json("m03", &[label()], r#"{"batch":true}"#).unwrap_err(),
         "printer protocol does not support native variable-raster batches"
+    );
+    // A job that is not a batch plans one page; a batch plans at least one.
+    assert_eq!(
+        mb_printer_wasm::plan_json("m03", &[label(), label()], "{}").unwrap_err(),
+        "a job that is not a batch plans exactly one page"
+    );
+    assert_eq!(
+        mb_printer_wasm::plan_json("m03", &[], "{}").unwrap_err(),
+        "a job that is not a batch plans exactly one page"
+    );
+    assert_eq!(
+        mb_printer_wasm::plan_json("ql-1100", &[], r#"{"batch":true}"#).unwrap_err(),
+        "batch document count exceeds processing limit"
+    );
+    assert_eq!(
+        mb_printer_wasm::plan_json("nope", &[label()], "{}").unwrap_err(),
+        "unknown model: nope"
     );
 }
 
-#[cfg(feature = "studio")]
 #[test]
 fn native_brother_batch_has_one_boundary_and_one_batch_cut_counter() {
-    let first = DOC
-        .replace("\"height\":10000", "\"height\":100000")
-        .replace("\"dpi\":203", "\"dpi\":300")
-        .replace(
-            "\"shape\":\"rectangle\"",
-            "\"shape\":\"rectangle\",\"continuous\":true",
-        );
-    let second = first.replace("\"height\":100000", "\"height\":120000");
-    let encoded = mb_printer_wasm::render_protocol_batch_plan_with_options(
-        &format!("[{first},{second}]"),
+    let plan = planned(
         "ql-1110nwb",
-        r#"{"copies":2,"continuous":{"cutMode":"after-job","extraFeedBeforeUm":0,"extraFeedAfterUm":0,"chainCopies":true}}"#,
-    )
-    .unwrap();
-    let plan: mb_printer_core::protocol::Plan = serde_json::from_str(&encoded).unwrap();
+        &[continuous(100_000, 300), continuous(120_000, 300)],
+        r#"{"copies":2,"batch":true,"continuous":{"cutMode":"after-job","extraFeedBeforeUm":0,"extraFeedAfterUm":0,"chainCopies":true}}"#,
+    );
     assert_eq!(
         plan.actions
             .iter()
             .filter(|action| matches!(
                 action,
-                mb_printer_core::protocol::Action::JobBoundary {
-                    kind: mb_printer_core::protocol::Boundary::Start
+                Action::JobBoundary {
+                    kind: Boundary::Start
                 }
             ))
             .count(),
         1
     );
     assert_eq!(
-        plan.actions
-            .iter()
-            .filter(|action| matches!(action,
-                mb_printer_core::protocol::Action::CommandWrite { name, bytes, .. }
-                    if name == "ESC i A cut every" && bytes == &[0x1b, 0x69, 0x41, 4]
-            ))
-            .count(),
-        1
+        commands(&plan, "ESC i A cut every"),
+        [&[0x1b, 0x69, 0x41, 4][..]]
     );
-    assert_eq!(
-        plan.actions
-            .iter()
-            .filter(|action| matches!(action,
-                mb_printer_core::protocol::Action::CommandWrite { name, .. } if name == "print"
-            ))
-            .count(),
-        4
-    );
+    assert_eq!(commands(&plan, "print").len(), 4);
 }
 
-#[cfg(feature = "studio")]
 #[test]
 fn wasm_facade_infers_brother_62x29_media_and_printable_rows() {
-    let input = DOC
-        .replace("10000,\"height\":10000", "62000,\"height\":29000")
-        .replace("\"dpi\":203", "\"dpi\":300")
-        .replace(
-            "\"width\":10000,\"height\":10000},\"shape\"",
-            "\"width\":62000,\"height\":29000},\"shape\"",
-        );
-    let encoded = mb_printer_wasm::render_protocol_plan(&input, "ql-1110nwb").unwrap();
-    let plan: mb_printer_core::protocol::Plan = serde_json::from_str(&encoded).unwrap();
+    let plan = planned("ql-1110nwb", &[page(62_000, 29_000, 300, false)], "{}");
     assert!(plan.actions.iter().any(|action| matches!(
         action,
-        mb_printer_core::protocol::Action::CommandWrite { bytes, .. }
+        Action::CommandWrite { bytes, .. }
             if bytes == &[0x1b, 0x69, 0x7a, 0xce, 0x0b, 62, 29, 0x0f, 0x01, 0, 0, 0, 0]
     )));
 }
 
-#[cfg(feature = "studio")]
 #[test]
-fn sheet_facade_plans_and_exports_with_structured_errors() {
-    let definition = r#"{"kind":"grid","id":"one","paperWidthUm":30000,"paperHeightUm":20000,"rows":1,"columns":1,"labelWidthUm":10000,"labelHeightUm":10000,"marginLeftUm":5000,"marginTopUm":5000,"gapXUm":0,"gapYUm":0,"fillOrder":"row-major"}"#;
-    let options = r#"{"firstSlot":0,"dpi":100}"#;
-    let plan = mb_printer_wasm::plan_sheet_json(
-        r#"{"itemCount":1,"labelWidthUm":10000,"labelHeightUm":10000}"#,
-        definition,
-        options,
-    )
-    .unwrap();
-    let value: serde_json::Value = serde_json::from_str(&plan).unwrap();
-    assert_eq!(value["pageCount"], 1);
-    assert_eq!(value["layout"]["slots"][0]["xUm"], 5_000);
-
-    let pdf =
-        mb_printer_wasm::build_sheet_pdf_json(&format!("[{DOC}]"), definition, options).unwrap();
-    assert!(pdf.starts_with(b"%PDF-1.4"));
-
-    let error = mb_printer_wasm::plan_sheet_json(
-        r#"{"itemCount":1,"labelWidthUm":10000,"labelHeightUm":10000}"#,
-        definition,
-        r#"{"firstSlot":0,"dpi":0}"#,
-    )
-    .unwrap_err();
-    assert_eq!(error.code, "sheet.invalid_dpi");
-
-    let unknown_layout =
-        definition.replace("\"kind\":\"grid\"", "\"kind\":\"grid\",\"bogus\":true");
-    let error = mb_printer_wasm::plan_sheet_json(
-        r#"{"itemCount":1,"labelWidthUm":10000,"labelHeightUm":10000}"#,
-        &unknown_layout,
-        options,
-    )
-    .unwrap_err();
-    assert_eq!(error.code, "request.invalid_json");
-}
-
-#[cfg(feature = "studio")]
-#[test]
-fn materialization_facade_matches_core_and_preserves_structured_errors() {
-    let fixture: serde_json::Value = serde_json::from_str(include_str!(
-        "../../mb-studio-render/fixtures/materialize/parity.json"
-    ))
-    .unwrap();
-    let document_json = serde_json::to_string(&fixture["document"]).unwrap();
-    let record_json = serde_json::to_string(&fixture["records"][0]).unwrap();
-    let options_json = serde_json::to_string(&fixture["options"]).unwrap();
-    let document: Document = serde_json::from_str(&document_json).unwrap();
-    let record: BTreeMap<String, String> = serde_json::from_str(&record_json).unwrap();
-    let native = mb_studio_render::v5::materialize::materialize_record(
-        &document,
-        &record,
-        mb_studio_render::v5::materialize::MaterializeOptions {
-            locale: fixture["options"]["locale"].as_str().unwrap(),
-            current_date: fixture["options"]["currentDate"].as_str().unwrap(),
-        },
-    )
-    .unwrap();
-    let wasm: Document = serde_json::from_str(
-        &mb_printer_wasm::materialize_record_json(&document_json, &record_json, &options_json)
-            .unwrap(),
-    )
-    .unwrap();
-    assert_eq!(
-        serde_json::to_value(wasm).unwrap(),
-        serde_json::to_value(native).unwrap()
-    );
-
-    let zone_ids = fixture["zoneIds"].clone();
-    let input = serde_json::json!({ "recordCount": 3, "zoneIds": zone_ids });
-    let plan: serde_json::Value = serde_json::from_str(
-        &mb_printer_wasm::plan_zone_batch_json(&document_json, &input.to_string()).unwrap(),
-    )
-    .unwrap();
-    assert_eq!(plan, fixture["expected"]["plan"]);
-
-    let batch_options = serde_json::json!({
-        "zoneIds": fixture["zoneIds"],
-        "locale": fixture["options"]["locale"],
-        "currentDate": fixture["options"]["currentDate"]
-    });
-    let pages: Vec<Document> = serde_json::from_str(
-        &mb_printer_wasm::materialize_zone_batch_json(
-            &document_json,
-            &fixture["records"].to_string(),
-            &batch_options.to_string(),
-        )
-        .unwrap(),
-    )
-    .unwrap();
-    assert_eq!(pages.len(), 2);
-    pages.iter().for_each(|page| page.validate().unwrap());
-
-    let error = mb_printer_wasm::plan_zone_batch_json(
-        &document_json,
-        r#"{"recordCount":1,"zoneIds":["missing"]}"#,
-    )
-    .unwrap_err();
-    assert_eq!(error.version, 1);
-    assert_eq!(error.code, "batch.unknown_zone");
-    assert_eq!(error.details, serde_json::json!({ "index": 0 }));
-    assert!(!error.message.contains("missing"));
-}
-
-#[cfg(feature = "studio")]
-#[test]
-fn materialization_facade_rejects_record_counts_above_the_wire_limit() {
-    let fixture: serde_json::Value = serde_json::from_str(include_str!(
-        "../../mb-studio-render/fixtures/materialize/parity.json"
-    ))
-    .unwrap();
-    let document_json = fixture["document"].to_string();
-    let records = vec![BTreeMap::<String, String>::new(); 1_001];
-    let error = mb_printer_wasm::materialize_zone_batch_json(
-        &document_json,
-        &serde_json::to_string(&records).unwrap(),
-        r#"{"zoneIds":["left"]}"#,
-    )
-    .unwrap_err();
-    assert_eq!(error.code, "request.too_many_documents");
-    let error = mb_printer_wasm::plan_zone_batch_json(
-        &document_json,
-        r#"{"recordCount":1001,"zoneIds":["left"]}"#,
-    )
-    .unwrap_err();
-    assert_eq!(error.code, "request.too_many_documents");
-}
-
-#[cfg(feature = "studio")]
-#[test]
-fn wasm_facade_rejects_oversized_wire_batch_and_protocol_requests() {
+fn wasm_facade_rejects_oversized_options_and_copies() {
     let oversized = " ".repeat(mb_printer_core::limits::WireLimits::default().max_input_bytes + 1);
-    let validation: Vec<String> =
-        serde_json::from_str(&mb_printer_wasm::validate_document_json(&oversized)).unwrap();
-    assert!(validation[0].contains("encoded input limit"));
-
-    let documents = format!(
-        "[{}]",
-        std::iter::repeat_n(DOC, 101).collect::<Vec<_>>().join(",")
+    assert_eq!(
+        mb_printer_wasm::plan_json("m03", &[label()], &oversized).unwrap_err(),
+        "request exceeds encoded input limit"
     );
     assert!(
-        mb_printer_wasm::render_batch_pdf(&documents)
-            .unwrap_err()
-            .contains("document count")
-    );
-
-    assert!(
-        mb_printer_wasm::render_protocol_plan_with_options(DOC, "m03", r#"{"copies":1001}"#,)
+        mb_printer_wasm::plan_json("m03", &[label()], r#"{"copies":1001}"#)
             .unwrap_err()
             .contains("copies")
     );
@@ -506,11 +292,12 @@ fn wasm_build_info_reports_package_and_commit() {
     );
 }
 
-/// The status the editor composes today from `parseBrotherStatus` or
-/// `parsePhomemoStatus` and `matchMedia` (mb-studio
+/// The status the editor composed, until story E2-18, from
+/// `parseBrotherStatus` or `parsePhomemoStatus` and `matchMedia` (mb-studio
 /// `printer-sdk-adapter.ts`, `parseStatus`), without its `raw` frames: the
 /// protocol, the status and, for a Brother printer, the matched media when
-/// there is one.
+/// there is one. The two parsers are no longer exported (story E2-22); their
+/// Rust functions are.
 fn composed_status(model: &str, frames: &[Vec<u8>]) -> Result<serde_json::Value, String> {
     let printer = mb_printer_core::capabilities::by_id(model).unwrap();
     let mut status = serde_json::json!({ "protocol": printer.protocol });
@@ -553,8 +340,10 @@ fn hex(text: &str) -> Vec<u8> {
 }
 
 /// Story E2-09: `parseStatus` decodes every status reply of
-/// `tests/fixtures/status-frames.json` as the editor's composition does,
-/// error texts included.
+/// `tests/fixtures/status-frames.json` as the editor's composition did,
+/// error texts included, to the text the case records in `expected`, which
+/// `wasm-node-equivalence.cjs` and `browser-equivalence.html` check the
+/// WebAssembly module against.
 #[test]
 fn parse_status_matches_the_editor_composition() {
     let fixture: serde_json::Value =
@@ -570,8 +359,13 @@ fn parse_status_matches_the_editor_composition() {
             .iter()
             .map(|frame| hex(frame.as_str().unwrap()))
             .collect();
-        let actual = mb_printer_wasm::parse_status_json(model, &frames)
-            .map(|text| serde_json::from_str::<serde_json::Value>(&text).unwrap());
+        let text = mb_printer_wasm::parse_status_json(model, &frames);
+        let recorded = match &text {
+            Ok(status) => serde_json::json!({ "status": status }),
+            Err(error) => serde_json::json!({ "error": error }),
+        };
+        assert_eq!(recorded, case["expected"], "{}", case["name"]);
+        let actual = text.map(|text| serde_json::from_str::<serde_json::Value>(&text).unwrap());
         let expected = composed_status(model, &frames);
         assert_eq!(actual, expected, "{}", case["name"]);
         media += usize::from(actual.is_ok_and(|status| status.get("media").is_some()));
@@ -604,105 +398,4 @@ fn parse_status_refuses_what_the_status_plan_refuses() {
         status("m110", &vec![vec![0x1a]; limits.max_status_frames + 1]),
         "status frames exceed processing limit"
     );
-}
-
-/// Story E2-09: the page exports plan this file's documents as the print
-/// exports do, one page or a batch, error texts included.
-#[cfg(feature = "studio")]
-#[test]
-fn page_exports_plan_as_the_print_exports() {
-    let continuous = DOC
-        .replace("\"height\":10000", "\"height\":100000")
-        .replace(
-            "\"shape\":\"rectangle\"",
-            "\"shape\":\"rectangle\",\"continuous\":true",
-        );
-    let page = |document: &str| mb_printer_wasm::render_mono_page(document).unwrap();
-    for (model, options) in [
-        ("m03", r#"{"copies":2,"density":8}"#),
-        ("ql-1110nwb", "{}"),
-        ("pm241", r#"{"copies":1,"retry":true}"#),
-        ("d-series", "{}"),
-        ("nope", "{}"),
-    ] {
-        assert_eq!(
-            mb_printer_wasm::plan_json(model, &[page(DOC)], options),
-            mb_printer_wasm::render_protocol_plan_with_options(DOC, model, options),
-            "{model} {options}"
-        );
-    }
-    let batch = |documents: &[&str], model: &str| {
-        (
-            mb_printer_wasm::plan_json(
-                model,
-                &documents
-                    .iter()
-                    .map(|document| page(document))
-                    .collect::<Vec<_>>(),
-                r#"{"copies":2,"batch":true}"#,
-            ),
-            mb_printer_wasm::render_protocol_batch_plan_with_options(
-                &format!("[{}]", documents.join(",")),
-                model,
-                r#"{"copies":2}"#,
-            ),
-        )
-    };
-    for (documents, model) in [
-        (&[DOC, DOC][..], "ql-1110nwb"),
-        (&[DOC, continuous.as_str()][..], "ql-1110nwb"),
-        (&[DOC][..], "m03"),
-    ] {
-        let (pages, documents) = batch(documents, model);
-        assert_eq!(pages, documents, "{model}");
-    }
-    // A job that is not a batch plans one page.
-    assert_eq!(
-        mb_printer_wasm::plan_json("m03", &[page(DOC), page(DOC)], "{}").unwrap_err(),
-        "a job that is not a batch plans exactly one page"
-    );
-    assert_eq!(
-        mb_printer_wasm::plan_json("m03", &[], "{}").unwrap_err(),
-        "a job that is not a batch plans exactly one page"
-    );
-    assert_eq!(
-        mb_printer_wasm::plan_json("ql-1100", &[], r#"{"batch":true}"#).unwrap_err(),
-        "batch document count exceeds processing limit"
-    );
-}
-
-#[cfg(feature = "studio")]
-#[test]
-fn render_mono_page_is_the_dithered_render_packed_with_its_media() {
-    let page = mb_printer_wasm::render_mono_page(DOC).unwrap();
-    assert_eq!(
-        page.raster.bytes(),
-        mb_printer_wasm::render_packed(DOC).unwrap()
-    );
-    assert_eq!(page.dpi, 203);
-    assert_eq!(
-        page.media,
-        mb_printer_core::page::MediaSpec {
-            width_um: 10_000,
-            height_um: 10_000,
-            continuous: false,
-        }
-    );
-    assert_eq!(
-        mb_printer_wasm::render_mono_page("{").unwrap_err(),
-        mb_printer_wasm::render_packed("{").unwrap_err()
-    );
-}
-
-/// Story E2-11: the printer limits that `ProcessingLimits::plan_limits` took
-/// from a document limit keep that limit's value, now that the document
-/// limits live in mb-studio-render and the printer limits in mb-printer-core.
-#[cfg(feature = "studio")]
-#[test]
-fn plan_limits_take_each_field_from_its_processing_limit() {
-    let processing = mb_studio_render::v5::limits::ProcessingLimits::default();
-    let plan = mb_printer_core::limits::PlanLimits::default();
-    assert_eq!(plan.max_page_pixels, processing.max_canvas_pixels);
-    assert_eq!(plan.max_total_pixels, processing.max_total_pixels);
-    assert_eq!(plan.max_status_bytes, processing.max_resource_bytes);
 }

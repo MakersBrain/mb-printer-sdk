@@ -1,14 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 [workspace]
-members = ["crates/mb-printer-agent", "crates/mb-printer-agent-proto", "crates/mb-printer-core", "crates/mb-printer-executor", "crates/mb-printer-native", "crates/mb-printer-wasm", "crates/mb-studio-render", "crates/mb-studio-wasm", "tools/convert-v5"]
-# tools/generate-types is a workspace of its own, with its own Cargo.lock: its
-# typify dependency tree would otherwise join this lockfile and turn on
-# serde_json features, such as float_roundtrip, for every crate here.
-exclude = ["tools/generate-types"]
+members = ["crates/mb-printer-agent", "crates/mb-printer-agent-proto", "crates/mb-printer-core", "crates/mb-printer-executor", "crates/mb-printer-native", "crates/mb-printer-wasm"]
 resolver = "2"
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "AGPL-3.0-or-later"
 authors = ["Makers' Brain contributors"]

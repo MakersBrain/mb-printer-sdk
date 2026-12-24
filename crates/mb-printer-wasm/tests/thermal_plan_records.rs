@@ -17,22 +17,21 @@
 //! true` for a batch), each replaced by the error text when the code refuses
 //! it.
 //!
-//! The document records are mb-studio-render's (story E2-12,
-//! `crates/mb-studio-render/tests/thermal_plan.rs`), which plans the pages it
-//! renders through mb-printer-core. Here the pages are read from the file,
-//! so the test needs no renderer: built without the default feature `studio`
-//! it checks the head rasters and the plans of the recorded pages. With
-//! `studio`, until story E2-22, it also checks that `render_mono_page` gives
-//! the recorded pages and that the page exports give every document record
-//! its plan.
+//! The document records are mb-studio-sdk's
+//! (`fixtures/thermal-plan/records.json`, checked by
+//! `crates/mb-studio-render/tests/thermal_plan.rs` there), which renders the
+//! pages and plans them through mb-printer-core. Here the pages are read
+//! from the file, so the test needs no renderer: it checks the head rasters
+//! and the plans of the recorded pages. The description it writes into the
+//! file still names the records beside it, as story E2-02 wrote it, so that
+//! the file stays as recorded.
 //!
 //! `wasm-node-equivalence.cjs` replays the same in the Node WebAssembly
 //! build.
 //!
-//! Run with `UPDATE_THERMAL_PLANS=1` to rewrite the files after a change
-//! that is meant to change what prints; with `studio` that renders the
-//! pages again. Without it the test compares and names every case that
-//! differs.
+//! Run with `UPDATE_THERMAL_PLANS=1` to rewrite the files from the recorded
+//! pages after a change that is meant to change what prints. Without it the
+//! test compares and names every case that differs.
 use base64::Engine as _;
 use mb_printer_core::{capabilities, page, raster::PackedMonoRaster};
 use serde::{Deserialize, Serialize};
@@ -153,17 +152,6 @@ struct File {
 }
 
 impl Raster {
-    /// Used only to rewrite the file, from pages the full module renders.
-    #[cfg(feature = "studio")]
-    fn of(width: u32, height: u32, bytes: &[u8]) -> Self {
-        Self {
-            width,
-            height,
-            sha256: sha256(bytes),
-            packed_msb_base64: base64::engine::general_purpose::STANDARD.encode(bytes),
-        }
-    }
-
     fn bytes(&self) -> Vec<u8> {
         base64::engine::general_purpose::STANDARD
             .decode(&self.packed_msb_base64)
@@ -241,66 +229,6 @@ fn pretty(value: &impl Serialize) -> String {
     serde_json::to_string_pretty(value).unwrap() + "\n"
 }
 
-/// The text of a document of the records, by its id, as
-/// `crates/mb-studio-render/tests/thermal_plan.rs` reads or writes it.
-#[cfg(feature = "studio")]
-fn document(id: &str) -> String {
-    let (set, name) = id.split_once('/').unwrap();
-    match set {
-        "v5" => read(&workspace().join(format!(
-            "tools/convert-v5/fixtures/v5/{name}.thermal-input.json"
-        ))),
-        "thermal-plan" => read(&workspace().join(format!("fixtures/thermal-plan/{name}.json"))),
-        "derived" => read(&workspace().join(format!("fixtures/thermal-plan/derived/{name}.json"))),
-        "golden" => {
-            let goldens: Value = serde_json::from_str(&read(
-                &workspace().join("fixtures/wasm/render-goldens.json"),
-            ))
-            .unwrap();
-            let case = goldens["cases"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .find(|case| case["name"] == name)
-                .unwrap_or_else(|| panic!("no render golden {name}"));
-            serde_json::to_string(&case["document"]).unwrap()
-        }
-        _ => panic!("unknown document {id}"),
-    }
-}
-
-/// The case with each page rendered again from its document, as
-/// `render_mono_page` renders it today.
-#[cfg(feature = "studio")]
-fn rerender(case: &PageRecord) -> PageRecord {
-    let pages = case
-        .pages
-        .iter()
-        .map(|recorded| {
-            let page = mb_printer_wasm::render_mono_page(&document(&recorded.document))
-                .unwrap_or_else(|error| panic!("{}: {}: {error}", case.name, recorded.document));
-            Page {
-                dpi: page.dpi,
-                media: Media {
-                    width_um: page.media.width_um,
-                    height_um: page.media.height_um,
-                    continuous: page.media.continuous,
-                },
-                raster: Raster::of(
-                    page.raster.width(),
-                    page.raster.height(),
-                    page.raster.bytes(),
-                ),
-                ..recorded.clone()
-            }
-        })
-        .collect();
-    PageRecord {
-        pages,
-        ..case.clone()
-    }
-}
-
 /// Compares the written file with today's output, case by case, so that a
 /// change names every case it touches.
 fn compare(file: &str, text: &str, problems: &mut Vec<String>) {
@@ -347,22 +275,13 @@ fn compare(file: &str, text: &str, problems: &mut Vec<String>) {
 /// Each recorded page fits to the recorded head raster and the pages of each
 /// case plan to the recorded plan, or fail with the recorded text; both
 /// copies of the file are the same. With `UPDATE_THERMAL_PLANS=1` the test
-/// writes both copies instead, with the pages rendered again when the
-/// renderer is built in.
+/// writes both copies instead.
 #[test]
 fn page_plans_match_what_the_printer_side_plans_today() {
     let file: File = serde_json::from_str(&read(&workspace().join(FILES[0]))).unwrap();
     assert_eq!(file.cases.len(), CASES);
     let update = std::env::var_os(UPDATE).is_some();
-    #[cfg(feature = "studio")]
-    let source: Vec<PageRecord> = if update {
-        file.cases.iter().map(rerender).collect()
-    } else {
-        file.cases.clone()
-    };
-    #[cfg(not(feature = "studio"))]
-    let source = file.cases.clone();
-    let cases: Vec<PageRecord> = source.iter().map(replan).collect();
+    let cases: Vec<PageRecord> = file.cases.iter().map(replan).collect();
     let mut protocols: Vec<String> = cases
         .iter()
         .map(|case| {
@@ -410,81 +329,4 @@ fn page_plans_match_what_the_printer_side_plans_today() {
         "{}\nRun with {UPDATE}=1 to rewrite the records if the change is intended.",
         problems.join("\n")
     );
-}
-
-/// Story E2-09: the two exports the editor prints through next,
-/// `render_mono_page` for each document and then `plan_json` with the
-/// record's options, `"batch": true` added for the batch call, give every
-/// record of `fixtures/thermal-plan/records.json` its plan text or its error
-/// text, byte for byte. `wasm-node-equivalence.cjs` replays the same in the
-/// Node WebAssembly build.
-#[cfg(feature = "studio")]
-#[test]
-fn page_exports_reproduce_every_plan_record() {
-    let file: Value = serde_json::from_str(&read(
-        &workspace().join("fixtures/thermal-plan/records.json"),
-    ))
-    .unwrap();
-    let records = file["records"].as_array().unwrap();
-    assert!(records.len() >= 250, "{} records", records.len());
-    let mut texts = BTreeMap::new();
-    let mut problems = Vec::new();
-    for record in records {
-        let result = record["documents"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|id| {
-                let id = id.as_str().unwrap();
-                let text = texts.entry(id.to_owned()).or_insert_with(|| document(id));
-                mb_printer_wasm::render_mono_page(text)
-            })
-            .collect::<Result<Vec<_>, _>>()
-            .and_then(|pages| {
-                mb_printer_wasm::plan_json(
-                    record["model"].as_str().unwrap(),
-                    &pages,
-                    &plan_options(
-                        record["call"].as_str().unwrap(),
-                        record["options"].as_str().unwrap(),
-                    ),
-                )
-            })
-            .map(|text| PlanText {
-                length: text.len(),
-                sha256: sha256(text.as_bytes()),
-            });
-        let actual = serde_json::to_value(Outcome::of(result)).unwrap();
-        if actual != record["plan"] {
-            problems.push(format!(
-                "{}\n  recorded: {}\n  pages:    {actual}",
-                record["name"], record["plan"]
-            ));
-        }
-    }
-    assert!(problems.is_empty(), "{}", problems.join("\n"));
-}
-
-/// Story E2-09: `render_mono_page` gives each page of
-/// `fixtures/protocol/page-plans.json` as recorded, and `plan_json` plans
-/// the recorded pages, without the renderer, to the recorded plan.
-#[cfg(feature = "studio")]
-#[test]
-fn page_exports_reproduce_every_page_plan() {
-    let file: File = serde_json::from_str(&read(&workspace().join(FILES[0]))).unwrap();
-    assert_eq!(file.cases.len(), CASES);
-    for case in &file.cases {
-        assert_eq!(rerender(case), *case, "{}", case.name);
-        let pages: Vec<page::Page> = case.pages.iter().map(Page::page).collect();
-        let actual = mb_printer_wasm::plan_json(
-            &case.model,
-            &pages,
-            &plan_options(&case.call, &case.options),
-        )
-        .map(|text| PlanText {
-            length: text.len(),
-            sha256: sha256(text.as_bytes()),
-        });
-        assert_eq!(Outcome::of(actual), case.plan, "{}", case.name);
-    }
 }

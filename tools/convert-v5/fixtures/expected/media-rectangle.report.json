@@ -1,9 +1,0 @@
-{
-  "notices": [
-    {
-      "code": "view.dropped",
-      "message": "showCutLine, whether the editor shows the cut line, is view state, which v6 does not keep; it is dropped.",
-      "page": 0
-    }
-  ]
-}

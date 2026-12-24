@@ -33,8 +33,8 @@ wifi = ["ipp"]
 dns-sd = ["wifi", "dep:mdns-sd"]
 native-input = []
 [dependencies]
-mb-printer-core = { version = "=0.1.0", path = "../mb-printer-core" }
-mb-printer-executor = { version = "=0.1.0", path = "../mb-printer-executor" }
+mb-printer-core = { version = "=0.2.0", path = "../mb-printer-core" }
+mb-printer-executor = { version = "=0.2.0", path = "../mb-printer-executor" }
 thiserror.workspace = true
 sha2.workspace = true
 tracing.workspace = true

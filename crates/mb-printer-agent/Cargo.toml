@@ -18,9 +18,9 @@ include = ["/src/**", "/tests/**", "/Cargo.toml"]
 workspace = true
 
 [dependencies]
-mb-printer-agent-proto = { version = "=0.1.0", path = "../mb-printer-agent-proto" }
-mb-printer-core = { version = "=0.1.0", path = "../mb-printer-core" }
-mb-printer-native = { version = "=0.1.0", path = "../mb-printer-native", features = ["ipp"] }
+mb-printer-agent-proto = { version = "=0.2.0", path = "../mb-printer-agent-proto" }
+mb-printer-core = { version = "=0.2.0", path = "../mb-printer-core" }
+mb-printer-native = { version = "=0.2.0", path = "../mb-printer-native", features = ["ipp"] }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

@@ -5,6 +5,64 @@ All notable changes follow Keep a Changelog; versions follow Semantic Versioning
 
 ## Unreleased
 
+These changes make the 0.2.0 release (story E2-24 tags it).
+
+- The SDK holds printers only (story E2-22). The Studio code moved to
+  [mb-studio-sdk](https://github.com/MakersBrain/mb-studio-sdk), extracted
+  with its history from `main` at
+  `fb3c2e75cca1dab7671970ac9bef6485986e2df0` (story E2-13), and is deleted
+  here. What moved:
+  - the crate `mb-studio-render`: the v6 Studio document model and
+    validation (`model`), and the v5 document code behind `v5` and
+    `import-pdf` (documents, templates, materialization, rendering,
+    PNG and PDF export, label sheets, resources, La Poste extraction and
+    PDF import), with its tests;
+  - the crate `mb-studio-wasm` and its npm package
+    `@makersbrain/studio-sdk`;
+  - the tools `convert-v5` and `generate-types`;
+  - the schemas `schema/studio-v6.schema.json`, `studio-v6.md`,
+    `studio-package.md`, `studio-output-profile.md`,
+    `mb-label-v4.schema.json`, `mb-label-v5.schema.json` and
+    `mb-label-v5.projection.json`, and `scripts/generate_schema_projection.py`;
+  - the fixtures `fixtures/v4`, `v5`, `v6`, `package`, `template`, `wasm`
+    (the WebAssembly goldens) and `thermal-plan` (the E2-02 document
+    records);
+  - the `Engine` half of `docs/engine-api.md`. The `PrinterClient` half is
+    now `docs/printer-client-api.md`.
+
+  `mb-printer-wasm` and `@makersbrain/printer-sdk` export the 11 printer
+  functions only: `printerCapabilities`, `buildInfo`, `protocolPlan`,
+  `mediaPresets`, `matchMedia`, `statusPlan`, `decodeIpp`, `encodeIpp`,
+  `plan`, `parseStatus` and `executePlan`. Removed: the `studio` feature;
+  the 16 Studio exports (`validateDocument`, `evaluateTemplate`,
+  `evaluateTemplateContext`, `materializeRecord`, `planZoneBatch`,
+  `materializeZoneBatch`, `extractLaPoste`, `renderPacked`, `renderPng`,
+  `measureDocument`, `renderPdf`, `renderBatchPdf`, `planSheet`,
+  `buildSheetPdf`, `normalizePdf` and `extractLaPostePdf`; all but
+  `extractLaPoste` are in `@makersbrain/studio-sdk` under the same names)
+  and `renderMonoPage`, also there; `renderProtocolPlan`,
+  `renderProtocolPlanWithOptions` and `renderProtocolBatchPlanWithOptions`
+  (render with `renderMonoPage`, then `plan`); `parseBrotherStatus` and
+  `parsePhomemoStatus` (use `parseStatus`); the Rust functions behind the
+  removed exports, `render_head_raster` among them; the package exports
+  `./schema`, `./schema.json`, `./schema-v4.json` and `./schema-v5.json`
+  and the label schemas in `dist/`. The npm script `test:schema` is now
+  `test:hardware`; `build:printers` stays as another name for `build`, and
+  `MB_WASM_FEATURES` is gone. `plan` and `parseStatus` give the same plans,
+  statuses and error texts as before; `fixtures/protocol/page-plans.json`
+  and the other protocol fixtures are unchanged.
+
+  CI drops the Studio steps and the freeze of the Studio tree, and
+  `scripts/check_crate_boundary.py` fails if any crate here depends on a
+  crate of mb-studio-sdk. The version is 0.2.0 for every crate, the npm
+  package and `VERSION`.
+
+  `mb-printer-wasm` no longer depends on the unpublished `mb-studio-render`,
+  so the packaging exception of story E2-11 is undone: the crate has no
+  `publish = false`, CI and the release workflow package it, and a release
+  attaches its archive and publishes it after `mb-printer-native`, as
+  before E2-11.
+
 - The Studio functions have a WebAssembly module and npm package of their
   own, beside the printer package (story E2-12): the crate
   `mb-studio-wasm` (`publish = false`) and the package

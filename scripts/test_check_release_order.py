@@ -30,7 +30,8 @@ def package(name: str, deps: list[tuple[str, str | None, str]] = (), publish: bo
 
 
 # The shape of this workspace: core, executor on core, native and WASM on
-# both, two unpublished agent crates and an unpublished Studio crate.
+# both, two unpublished agent crates, and an unpublished crate that needs
+# core only for its tests, as mb-studio-render did until story E2-22.
 PACKAGES = [
     package("mb-printer-core"),
     package("mb-printer-executor", [("mb-printer-core", None, "^0.1.0")]),
