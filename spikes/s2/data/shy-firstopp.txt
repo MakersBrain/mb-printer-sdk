@@ -1,0 +1,50 @@
+# Residual of linebender/parley#999 in narrow boxes: the first break opportunity of a line is kept even when
+# its hyphen does not fit. Experiment (2026-12-27): #999 with the change below, built through cargo --config
+# patch of the parley git source with a local worktree (not committed), then
+# s2-outputs shy --widths 8,80,0.25 parley-shy. Without the change (data/shy-check-wide.txt): 10,876 of 447,264
+# lines ending at a soft hyphen pass the box (DejaVu), all at box widths of 17 mm or less, all on lines whose only
+# break opportunity is that soft hyphen. With it: 100 of 435,744, all in the start-and-double frame (two soft
+# hyphens in a row) at 8 mm; the 28-42 mm check and s2-outputs diff on all four sets are unchanged.
+
+diff --git a/parley/src/layout/line_break.rs b/parley/src/layout/line_break.rs
+index 428deb6..7945bfa 100644
+--- a/parley/src/layout/line_break.rs
++++ b/parley/src/layout/line_break.rs
+@@ -1397,7 +1397,10 @@ impl<'a, B: Brush> BreakLines<'a, B> {
+                             // fragment. Otherwise, an opportunity whose rendered soft hyphen would
+                             // overflow isn't marked.
+                             let fits = match &mut soft_hyphen_reshaper {
+-                                Some(reshaper) if self.state.prev_boundary.is_some() => {
++                                Some(reshaper)
++                                    if self.state.prev_boundary.is_some()
++                                        || style.overflow_wrap != OverflowWrap::Normal =>
++                                {
+                                     soft_hyphen_break_fits(
+                                         &self.layout.data.text,
+                                         &self.layout.data.shaped_text,
+
+# Result, DejaVu Sans:
+## parley-shy, DejaVu Sans (38148 layouts)
+lines ending at a soft hyphen                            435744
+  (info) of which the break splits an f-ligature         20168 of 435744
+  last glyph is the expected hyphen                      435744 of 435744 pass
+  hyphen in the soft hyphen's style                      435744 of 435744 pass
+  hyphen's cluster is the soft hyphen                    435744 of 435744 pass
+  advance box inside the box                             100 of 435744 FAIL (worst 1485.645)
+  hyphen's outline inside the box                        88 of 435744 FAIL (worst 1280.566)
+  reported line width inside the box                     100 of 435744 FAIL (worst 1485.645)
+  left: starts at 0                                      108936 of 108936 pass
+  right: ends at the box edge                            25 of 108936 FAIL (worst 1485.645)
+  centre: equal gaps                                     25 of 108936 FAIL (worst 742.822)
+  justify (line with a space): ends at the box edge      58675 of 58675 pass (worst 0.031)
+  (info) justify, line without a space: ends short       50261 of 50261
+  hyphen follows its word (within 0.1 em)                435744 of 435744 pass (worst 0.008)
+break at a space after a soft hyphen: no hyphen          2844 of 2844 pass
+other soft hyphens: draw nothing                         1390676 of 1390676 pass
+other soft hyphens: take no width                        1388364 of 1388364 pass (worst 0.016)
+  (info) other soft hyphens inside a shaped cluster      116284 of 1506960
+other lines: advance box inside the box                  470792 of 470792 pass (worst 0.023)
+no glyph 0 on any line                                   909380 of 909380 pass
+unwrapped, same glyphs with and without soft hyphens     33 of 33 pass
+one-line paragraphs identical to parley 0.14.0 (raw)     132 of 132 pass
+
