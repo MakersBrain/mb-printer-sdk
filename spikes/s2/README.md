@@ -39,14 +39,17 @@ wrapper's own hyphen; `parley` stays 0.14.0 with the wrapper's hyphen, `parley-r
 no hyphen at all (the baseline). `s2-outputs shy` is the soft-hyphen check: every frame with a soft
 hyphen (`soft-hyphens` from the stress set and `data/frames-shy.json`) at 28 to 42 mm in four
 alignments and three font sets; output in `data/shy-check.txt`. `s2-outputs diff <a> <b>
-<frames.json>` compares two engines glyph by glyph.
+<frames.json>` compares two engines glyph by glyph (`data/shy-diff.txt`). `parley-827` is
+linebender/parley#827 for comparison. Sizes in `data/shy-wasm-size.txt`, native timings in
+`data/shy-native-bench.txt`, the 4x bench in `data/shybench-*.json` and its summary, and a one-line
+change that removes #999's narrow-box overrun in `data/shy-firstopp.txt`.
 
 ```sh
 nix shell nixpkgs#python3Packages.fonttools -c ./fonts/subset-nohyphen.sh   # faces without U+2010 / U+002D
 (cd web && nix develop --no-write-lock-file "$S/web" -c node shy-corpus.mjs ../data)
 nix develop --no-write-lock-file "$S/default" -c cargo reapi -- build --release -p s2-outputs
-./target/release/s2-outputs shy parley parley-shy > data/shy-check.txt
-./target/release/s2-outputs shy --widths 8,80,0.25 parley-shy               # wider sweep
+./target/release/s2-outputs shy parley parley-shy parley-827 > data/shy-check.txt
+./target/release/s2-outputs shy --widths 8,80,0.25 parley-shy parley-827 > data/shy-check-wide.txt
 for s in fixtures stress 200 keystroke; do ./target/release/s2-outputs diff parley-raw parley-shy data/frames-$s.json; done
 S2_WASM_NAMES="baseline parley parley-shy" nix develop --no-write-lock-file "$S/default" -c ./build-wasm.sh
 S2_PORT=47331 S2_TAG=shybench-1 S2_ENGINES=parley:svgpiece,parley-shy:svgpiece nix develop --no-write-lock-file "$S/web" -c node run.mjs bench 4
