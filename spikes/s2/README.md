@@ -23,3 +23,12 @@ nix develop --no-write-lock-file "$S/web" -c node run.mjs lines
 nix develop --no-write-lock-file "$S/web" -c node compare-lines.mjs
 S2_ENGINES=parley:svgpiece,parley:svgframe,parley:canvas,html nix develop --no-write-lock-file "$S/web" -c node run.mjs bench 1 4 6
 ```
+
+Phone gate (2026-12-27): `web/run-phone.mjs` runs the same bench in a real Chrome over CDP, and `phone-run.sh`
+drives it on an Android phone through adb (wireless debugging), five runs at 1x, 2x and 4x CPU throttling, with the
+viewport set to the desktop runs' 1600 x 1200 at scale 1. Results: `data/phone-pixel9pro-<run>.json`,
+`data/phone-runs.txt` (the battery level and temperature around each run) and `data/phone-summary.txt`.
+
+```sh
+ADB_DEVICE=<host:port> nix develop --no-write-lock-file "$S/android" -c ./phone-run.sh
+```
