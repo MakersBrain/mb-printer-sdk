@@ -1,0 +1,359 @@
+# Soft-hyphen check: 33 frames (1683 soft hyphens), box widths 28 to 42 mm by 0.5 mm, 4 alignments, 3 font sets; tolerance 0.5 um
+
+# parley: the record's grid (soft-hyphens frame, 28..42 mm by 1 mm), lines ending at a soft hyphen that pass the box:
+  left     10 of 39 by advance, 9 by outline
+  right    39 of 39 by advance, 39 by outline
+  centre   16 of 39 by advance, 15 by outline
+  justify  10 of 39 by advance, 9 by outline
+
+## parley, DejaVu Sans (3828 layouts)
+lines ending at a soft hyphen                            41288
+  (info) of which the break splits an f-ligature         2024 of 41288
+  last glyph is the expected hyphen                      41288 of 41288 pass
+  hyphen in the soft hyphen's style                      41288 of 41288 pass
+  hyphen's cluster is the soft hyphen                    41288 of 41288 pass
+  advance box inside the box                             19258 of 41288 FAIL (worst 2525.879)
+      e.g. soft-hyphens 28.0 mm left: "Inter~natio~nali~" (advance ends 1488 um past the box)
+      e.g. soft-hyphens 28.0 mm left: "tion et Silben~" (advance ends 1373 um past the box)
+      e.g. soft-hyphens 28.0 mm right: "Inter~natio~nali~" (advance ends 1516 um past the box)
+      e.g. soft-hyphens 28.0 mm right: "commu~ni~ca~" (advance ends 1516 um past the box)
+  hyphen's outline inside the box                        18128 of 41288 FAIL (worst 2184.082)
+      e.g. soft-hyphens 28.0 mm left: "Inter~natio~nali~" (outline ends 1283 um past the box)
+      e.g. soft-hyphens 28.0 mm left: "tion et Silben~" (outline ends 1168 um past the box)
+      e.g. soft-hyphens 28.0 mm right: "Inter~natio~nali~" (outline ends 1310 um past the box)
+      e.g. soft-hyphens 28.0 mm right: "commu~ni~ca~" (outline ends 1310 um past the box)
+  reported line width inside the box                     19258 of 41288 FAIL (worst 2525.879)
+      e.g. soft-hyphens 28.0 mm left: "Inter~natio~nali~" (x + width 1488 um past the box)
+      e.g. soft-hyphens 28.0 mm left: "tion et Silben~" (x + width 1373 um past the box)
+      e.g. soft-hyphens 28.0 mm right: "Inter~natio~nali~" (x + width 1516 um past the box)
+      e.g. soft-hyphens 28.0 mm right: "commu~ni~ca~" (x + width 1516 um past the box)
+  left: starts at 0                                      10322 of 10322 pass
+  right: ends at the box edge                            10322 of 10322 FAIL (worst 2525.879)
+      e.g. soft-hyphens 28.0 mm right: "Inter~natio~nali~" (off by 1516 um)
+      e.g. soft-hyphens 28.0 mm right: "commu~ni~ca~" (off by 1516 um)
+      e.g. soft-hyphens 28.0 mm right: "tion et Silben~" (off by 1516 um)
+      e.g. soft-hyphens 28.5 mm right: "Inter~natio~nali~" (off by 1516 um)
+  centre: equal gaps                                     10322 of 10322 FAIL (worst 1262.939)
+      e.g. soft-hyphens 28.0 mm centre: "Inter~natio~nali~" (off by 758 um)
+      e.g. soft-hyphens 28.0 mm centre: "commu~ni~ca~" (off by 758 um)
+      e.g. soft-hyphens 28.0 mm centre: "tion et Silben~" (off by 758 um)
+      e.g. soft-hyphens 28.5 mm centre: "Inter~natio~nali~" (off by 758 um)
+  justify (line with a space): ends at the box edge      9604 of 9606 FAIL (worst 20630.566)
+      e.g. soft-hyphens 28.0 mm justify: "tion et Silben~" (off by 1373 um)
+      e.g. soft-hyphens 28.5 mm justify: "tion et Silben~" (off by 873 um)
+      e.g. soft-hyphens 29.0 mm justify: "tion et Silben~" (off by 373 um)
+      e.g. soft-hyphens 29.5 mm justify: "tion et Silben~" (off by -127 um)
+  (info) justify, line without a space: ends short       716 of 716
+  hyphen follows its word (within 0.1 em)                9033 of 41288 FAIL (worst 22373.730)
+      e.g. soft-hyphens 28.5 mm justify: "tion et Silben~" (gap -642 um)
+      e.g. soft-hyphens 29.0 mm justify: "tion et Silben~" (gap -1142 um)
+      e.g. soft-hyphens 29.5 mm justify: "tion et Silben~" (gap -1642 um)
+      e.g. soft-hyphens 30.0 mm justify: "tion et Silben~" (gap -2142 um)
+break at a space after a soft hyphen: no hyphen          240 of 240 FAIL
+      e.g. before-space 28.0 mm left: "Ein~ trag com~ "
+      e.g. before-space 28.0 mm left: "mu~ni~ca~tion~ "
+      e.g. before-space 28.0 mm left: "tion~al~ work~ "
+      e.g. before-space 28.0 mm left: "shop~ re~ser~ "
+other soft hyphens: draw nothing                         232 of 142128 FAIL
+      e.g. para-end 28.0 mm left: "des ate~liers~" (glyph 1336 at 53)
+      e.g. para-end 28.0 mm left: "mu~ni~ca~tion~" (glyph 1336 at 94)
+      e.g. para-end 28.0 mm right: "des ate~liers~" (glyph 1336 at 53)
+      e.g. para-end 28.0 mm right: "mu~ni~ca~tion~" (glyph 1336 at 94)
+other soft hyphens: take no width                        141896 of 141896 pass (worst 0.004)
+  (info) other soft hyphens inside a shaped cluster      11804 of 153700
+other lines: advance box inside the box                  70 of 33620 FAIL (worst 1515.527)
+      e.g. para-end 28.0 mm right: "des ate~liers~" (advance ends 1516 um past the box)
+      e.g. para-end 28.0 mm right: "mu~ni~ca~tion~" (advance ends 1516 um past the box)
+      e.g. para-end 28.5 mm right: "ate~liers~" (advance ends 1516 um past the box)
+      e.g. para-end 28.5 mm right: "mu~ni~ca~tion~" (advance ends 1516 um past the box)
+no glyph 0 on any line                                   75148 of 75148 pass
+unwrapped, same glyphs with and without soft hyphens     33 of 33 pass
+one-line paragraphs identical to parley 0.14.0 (raw)     -
+
+## parley, DejaVu Sans without U+2010 (3828 layouts)
+lines ending at a soft hyphen                            41288
+  (info) of which the break splits an f-ligature         2024 of 41288
+  last glyph is the expected hyphen                      41288 of 41288 FAIL
+      e.g. soft-hyphens 28.0 mm left: "Inter~natio~nali~" (last glyph Some(0), want 14)
+      e.g. soft-hyphens 28.0 mm left: "commu~ni~ca~" (last glyph Some(0), want 14)
+      e.g. soft-hyphens 28.0 mm left: "tion et Silben~" (last glyph Some(0), want 14)
+      e.g. soft-hyphens 28.0 mm right: "Inter~natio~nali~" (last glyph Some(0), want 14)
+  hyphen in the soft hyphen's style                      -
+  hyphen's cluster is the soft hyphen                    -
+  advance box inside the box                             41288 of 41288 pass (worst 0.008)
+  hyphen's outline inside the box                        -
+  reported line width inside the box                     24507 of 41288 FAIL (worst 4200.684)
+      e.g. soft-hyphens 28.0 mm left: "Inter~natio~nali~" (x + width 2493 um past the box)
+      e.g. soft-hyphens 28.0 mm left: "tion et Silben~" (x + width 2378 um past the box)
+      e.g. soft-hyphens 28.0 mm right: "Inter~natio~nali~" (x + width 2520 um past the box)
+      e.g. soft-hyphens 28.0 mm right: "commu~ni~ca~" (x + width 2520 um past the box)
+  left: starts at 0                                      10322 of 10322 pass
+  right: ends at the box edge                            10322 of 10322 pass (worst 0.008)
+  centre: equal gaps                                     10322 of 10322 pass (worst 0.005)
+  justify (line with a space): ends at the box edge      9606 of 9606 pass (worst 0.012)
+  (info) justify, line without a space: ends short       716 of 716
+  hyphen follows its word (within 0.1 em)                -
+break at a space after a soft hyphen: no hyphen          240 of 240 pass
+other soft hyphens: draw nothing                         142128 of 142128 pass
+other soft hyphens: take no width                        141896 of 141896 pass (worst 0.004)
+  (info) other soft hyphens inside a shaped cluster      11804 of 153700
+other lines: advance box inside the box                  33620 of 33620 pass (worst 0.008)
+no glyph 0 on any line                                   41760 of 75148 FAIL
+      e.g. soft-hyphens 28.0 mm left: "Inter~natio~nali~"
+      e.g. soft-hyphens 28.0 mm left: "commu~ni~ca~"
+      e.g. soft-hyphens 28.0 mm left: "tion et Silben~"
+      e.g. soft-hyphens 28.0 mm right: "Inter~natio~nali~"
+unwrapped, same glyphs with and without soft hyphens     33 of 33 pass
+one-line paragraphs identical to parley 0.14.0 (raw)     -
+
+## parley, DejaVu Sans without U+2010 and U+002D (3828 layouts)
+lines ending at a soft hyphen                            41288
+  (info) of which the break splits an f-ligature         2024 of 41288
+  last glyph is the expected hyphen                      41288 of 41288 FAIL
+      e.g. soft-hyphens 28.0 mm left: "Inter~natio~nali~" (a glyph drawn for the soft hyphen)
+      e.g. soft-hyphens 28.0 mm left: "commu~ni~ca~" (a glyph drawn for the soft hyphen)
+      e.g. soft-hyphens 28.0 mm left: "tion et Silben~" (a glyph drawn for the soft hyphen)
+      e.g. soft-hyphens 28.0 mm right: "Inter~natio~nali~" (a glyph drawn for the soft hyphen)
+  hyphen in the soft hyphen's style                      -
+  hyphen's cluster is the soft hyphen                    -
+  advance box inside the box                             41288 of 41288 pass (worst 0.008)
+  hyphen's outline inside the box                        -
+  reported line width inside the box                     24507 of 41288 FAIL (worst 4200.684)
+      e.g. soft-hyphens 28.0 mm left: "Inter~natio~nali~" (x + width 2493 um past the box)
+      e.g. soft-hyphens 28.0 mm left: "tion et Silben~" (x + width 2378 um past the box)
+      e.g. soft-hyphens 28.0 mm right: "Inter~natio~nali~" (x + width 2520 um past the box)
+      e.g. soft-hyphens 28.0 mm right: "commu~ni~ca~" (x + width 2520 um past the box)
+  left: starts at 0                                      10322 of 10322 pass
+  right: ends at the box edge                            10322 of 10322 pass (worst 0.008)
+  centre: equal gaps                                     10322 of 10322 pass (worst 0.005)
+  justify (line with a space): ends at the box edge      9606 of 9606 pass (worst 0.012)
+  (info) justify, line without a space: ends short       716 of 716
+  hyphen follows its word (within 0.1 em)                -
+break at a space after a soft hyphen: no hyphen          240 of 240 pass
+other soft hyphens: draw nothing                         142128 of 142128 pass
+other soft hyphens: take no width                        141896 of 141896 pass (worst 0.004)
+  (info) other soft hyphens inside a shaped cluster      11804 of 153700
+other lines: advance box inside the box                  33620 of 33620 pass (worst 0.008)
+no glyph 0 on any line                                   41760 of 75148 FAIL
+      e.g. soft-hyphens 28.0 mm left: "Inter~natio~nali~"
+      e.g. soft-hyphens 28.0 mm left: "commu~ni~ca~"
+      e.g. soft-hyphens 28.0 mm left: "tion et Silben~"
+      e.g. soft-hyphens 28.0 mm right: "Inter~natio~nali~"
+unwrapped, same glyphs with and without soft hyphens     33 of 33 pass
+one-line paragraphs identical to parley 0.14.0 (raw)     -
+
+# parley-shy: the record's grid (soft-hyphens frame, 28..42 mm by 1 mm), lines ending at a soft hyphen that pass the box:
+  left     0 of 36 by advance, 0 by outline
+  right    0 of 36 by advance, 0 by outline
+  centre   0 of 36 by advance, 0 by outline
+  justify  0 of 36 by advance, 0 by outline
+
+## parley-shy, DejaVu Sans (3828 layouts)
+lines ending at a soft hyphen                            37844
+  (info) of which the break splits an f-ligature         1820 of 37844
+  last glyph is the expected hyphen                      37844 of 37844 pass
+  hyphen in the soft hyphen's style                      37844 of 37844 pass
+  hyphen's cluster is the soft hyphen                    37844 of 37844 pass
+  advance box inside the box                             37844 of 37844 pass (worst 0.012)
+  hyphen's outline inside the box                        37844 of 37844 pass
+  reported line width inside the box                     37844 of 37844 pass
+  left: starts at 0                                      9461 of 9461 pass
+  right: ends at the box edge                            9461 of 9461 pass (worst 0.012)
+  centre: equal gaps                                     9461 of 9461 pass (worst 0.006)
+  justify (line with a space): ends at the box edge      8626 of 8626 pass (worst 0.012)
+  (info) justify, line without a space: ends short       835 of 835
+  hyphen follows its word (within 0.1 em)                37844 of 37844 pass (worst 0.008)
+break at a space after a soft hyphen: no hyphen          292 of 292 pass
+other soft hyphens: draw nothing                         145124 of 145124 pass
+other soft hyphens: take no width                        144892 of 144892 pass (worst 0.008)
+  (info) other soft hyphens inside a shaped cluster      11968 of 157092
+other lines: advance box inside the box                  38952 of 38952 pass (worst 0.008)
+no glyph 0 on any line                                   77088 of 77088 pass
+unwrapped, same glyphs with and without soft hyphens     33 of 33 pass
+one-line paragraphs identical to parley 0.14.0 (raw)     132 of 132 pass
+
+## parley-shy, DejaVu Sans without U+2010 (3828 layouts)
+lines ending at a soft hyphen                            37984
+  (info) of which the break splits an f-ligature         1916 of 37984
+  last glyph is the expected hyphen                      37984 of 37984 pass
+  hyphen in the soft hyphen's style                      37984 of 37984 pass
+  hyphen's cluster is the soft hyphen                    37984 of 37984 pass
+  advance box inside the box                             37984 of 37984 pass (worst 0.012)
+  hyphen's outline inside the box                        37984 of 37984 pass
+  reported line width inside the box                     37984 of 37984 pass
+  left: starts at 0                                      9496 of 9496 pass
+  right: ends at the box edge                            9496 of 9496 pass (worst 0.012)
+  centre: equal gaps                                     9496 of 9496 pass (worst 0.006)
+  justify (line with a space): ends at the box edge      8664 of 8664 pass (worst 0.012)
+  (info) justify, line without a space: ends short       832 of 832
+  hyphen follows its word (within 0.1 em)                37984 of 37984 pass (worst 447.754)
+break at a space after a soft hyphen: no hyphen          292 of 292 pass
+other soft hyphens: draw nothing                         145084 of 145084 pass
+other soft hyphens: take no width                        144852 of 144852 pass (worst 0.008)
+  (info) other soft hyphens inside a shaped cluster      11868 of 156952
+other lines: advance box inside the box                  38768 of 38768 pass (worst 0.008)
+no glyph 0 on any line                                   77044 of 77044 pass
+unwrapped, same glyphs with and without soft hyphens     33 of 33 pass
+one-line paragraphs identical to parley 0.14.0 (raw)     132 of 132 pass
+
+## parley-shy, DejaVu Sans without U+2010 and U+002D (3828 layouts)
+lines ending at a soft hyphen                            41288
+  (info) of which the break splits an f-ligature         2024 of 41288
+  last glyph is the expected hyphen                      41288 of 41288 pass
+  hyphen in the soft hyphen's style                      -
+  hyphen's cluster is the soft hyphen                    -
+  advance box inside the box                             41288 of 41288 pass (worst 0.008)
+  hyphen's outline inside the box                        -
+  reported line width inside the box                     41288 of 41288 pass
+  left: starts at 0                                      10322 of 10322 pass
+  right: ends at the box edge                            10322 of 10322 pass (worst 0.008)
+  centre: equal gaps                                     10322 of 10322 pass (worst 0.005)
+  justify (line with a space): ends at the box edge      9606 of 9606 pass (worst 0.012)
+  (info) justify, line without a space: ends short       716 of 716
+  hyphen follows its word (within 0.1 em)                -
+break at a space after a soft hyphen: no hyphen          240 of 240 pass
+other soft hyphens: draw nothing                         141896 of 141896 pass
+other soft hyphens: take no width                        141664 of 141664 pass (worst 0.004)
+  (info) other soft hyphens inside a shaped cluster      11804 of 153700
+other lines: advance box inside the box                  33620 of 33620 pass (worst 0.008)
+no glyph 0 on any line                                   75148 of 75148 pass
+unwrapped, same glyphs with and without soft hyphens     33 of 33 pass
+one-line paragraphs identical to parley 0.14.0 (raw)     132 of 132 pass
+
+# parley-827: the record's grid (soft-hyphens frame, 28..42 mm by 1 mm), lines ending at a soft hyphen that pass the box:
+  left     0 of 36 by advance, 0 by outline
+  right    0 of 36 by advance, 0 by outline
+  centre   0 of 36 by advance, 0 by outline
+  justify  0 of 36 by advance, 0 by outline
+
+## parley-827, DejaVu Sans (3828 layouts)
+lines ending at a soft hyphen                            36180
+  (info) of which the break splits an f-ligature         68 of 36180
+  last glyph is the expected hyphen                      36180 of 36180 pass
+  hyphen in the soft hyphen's style                      36180 of 36180 pass
+  hyphen's cluster is the soft hyphen                    36180 of 36180 pass
+  advance box inside the box                             36180 of 36180 pass (worst 0.008)
+  hyphen's outline inside the box                        36180 of 36180 pass
+  reported line width inside the box                     36180 of 36180 pass
+  left: starts at 0                                      9045 of 9045 pass
+  right: ends at the box edge                            9045 of 9045 pass (worst 0.008)
+  centre: equal gaps                                     9045 of 9045 pass (worst 0.004)
+  justify (line with a space): ends at the box edge      8203 of 8203 pass (worst 0.008)
+  (info) justify, line without a space: ends short       842 of 842
+  hyphen follows its word (within 0.1 em)                332 of 36180 FAIL (worst 800.000)
+      e.g. letter-spacing 28.0 mm left: "IN~TER~NA~" (gap 489 um)
+      e.g. letter-spacing 28.0 mm left: "COM~MU~" (gap 800 um)
+      e.g. letter-spacing 28.0 mm left: "EX~PO~SI~" (gap 800 um)
+      e.g. letter-spacing 28.0 mm right: "IN~TER~NA~" (gap 489 um)
+break at a space after a soft hyphen: no hyphen          292 of 292 pass
+other soft hyphens: draw nothing                         145068 of 145068 pass
+other soft hyphens: take no width                        2772 of 144836 FAIL (worst 800.000)
+      e.g. en-4 28.0 mm left: "in~ter~na~tion~al " (advance 300 um at 393)
+      e.g. en-4 28.0 mm left: "re~mark~able " (advance 300 um at 399)
+      e.g. en-4 28.0 mm left: "re~mark~able " (advance 300 um at 404)
+      e.g. en-4 28.0 mm left: "hand~made " (advance 300 um at 414)
+  (info) other soft hyphens inside a shaped cluster      13688 of 158756
+other lines: advance box inside the box                  41044 of 41044 pass (worst 0.008)
+no glyph 0 on any line                                   77516 of 77516 pass
+unwrapped, same glyphs with and without soft hyphens     4 of 33 FAIL (worst 8800.000)
+      e.g. en-4: 400 vs 400 drawn glyphs, worst 5400.0 um
+      e.g. en-7: 366 vs 366 drawn glyphs, worst 300.0 um
+      e.g. style-at-shy: 63 vs 63 drawn glyphs, worst 800.0 um
+      e.g. letter-spacing: 36 vs 36 drawn glyphs, worst 8800.0 um
+one-line paragraphs identical to parley 0.14.0 (raw)     16 of 132 FAIL
+      e.g. en-4 left: line (0, 536, 0.0, 965411.44) vs (0, 536, 0.0, 960011.44)
+      e.g. en-4 right: line (0, 536, 1034588.56, 965411.44) vs (0, 536, 1039988.56, 960011.44)
+      e.g. en-4 centre: line (0, 536, 517294.28, 965411.44) vs (0, 536, 519994.28, 960011.44)
+      e.g. en-4 justify: line (0, 536, 0.0, 965411.44) vs (0, 536, 0.0, 960011.44)
+
+## parley-827, DejaVu Sans without U+2010 (3828 layouts)
+lines ending at a soft hyphen                            36180
+  (info) of which the break splits an f-ligature         68 of 36180
+  last glyph is the expected hyphen                      36180 of 36180 pass
+  hyphen in the soft hyphen's style                      36180 of 36180 pass
+  hyphen's cluster is the soft hyphen                    36180 of 36180 pass
+  advance box inside the box                             36180 of 36180 pass (worst 0.008)
+  hyphen's outline inside the box                        36180 of 36180 pass
+  reported line width inside the box                     36180 of 36180 pass
+  left: starts at 0                                      9045 of 9045 pass
+  right: ends at the box edge                            9045 of 9045 pass (worst 0.008)
+  centre: equal gaps                                     9045 of 9045 pass (worst 0.004)
+  justify (line with a space): ends at the box edge      8203 of 8203 pass (worst 0.008)
+  (info) justify, line without a space: ends short       842 of 842
+  hyphen follows its word (within 0.1 em)                332 of 36180 FAIL (worst 800.000)
+      e.g. letter-spacing 28.0 mm left: "IN~TER~NA~" (gap 489 um)
+      e.g. letter-spacing 28.0 mm left: "COM~MU~" (gap 800 um)
+      e.g. letter-spacing 28.0 mm left: "EX~PO~SI~" (gap 800 um)
+      e.g. letter-spacing 28.0 mm right: "IN~TER~NA~" (gap 489 um)
+break at a space after a soft hyphen: no hyphen          292 of 292 pass
+other soft hyphens: draw nothing                         145068 of 145068 pass
+other soft hyphens: take no width                        2772 of 144836 FAIL (worst 800.000)
+      e.g. en-4 28.0 mm left: "in~ter~na~tion~al " (advance 300 um at 393)
+      e.g. en-4 28.0 mm left: "re~mark~able " (advance 300 um at 399)
+      e.g. en-4 28.0 mm left: "re~mark~able " (advance 300 um at 404)
+      e.g. en-4 28.0 mm left: "hand~made " (advance 300 um at 414)
+  (info) other soft hyphens inside a shaped cluster      13688 of 158756
+other lines: advance box inside the box                  41044 of 41044 pass (worst 0.008)
+no glyph 0 on any line                                   77516 of 77516 pass
+unwrapped, same glyphs with and without soft hyphens     4 of 33 FAIL (worst 8800.000)
+      e.g. en-4: 400 vs 400 drawn glyphs, worst 5400.0 um
+      e.g. en-7: 366 vs 366 drawn glyphs, worst 300.0 um
+      e.g. style-at-shy: 63 vs 63 drawn glyphs, worst 800.0 um
+      e.g. letter-spacing: 36 vs 36 drawn glyphs, worst 8800.0 um
+one-line paragraphs identical to parley 0.14.0 (raw)     16 of 132 FAIL
+      e.g. en-4 left: line (0, 536, 0.0, 965411.44) vs (0, 536, 0.0, 960011.44)
+      e.g. en-4 right: line (0, 536, 1034588.56, 965411.44) vs (0, 536, 1039988.56, 960011.44)
+      e.g. en-4 centre: line (0, 536, 517294.28, 965411.44) vs (0, 536, 519994.28, 960011.44)
+      e.g. en-4 justify: line (0, 536, 0.0, 965411.44) vs (0, 536, 0.0, 960011.44)
+
+## parley-827, DejaVu Sans without U+2010 and U+002D (3828 layouts)
+lines ending at a soft hyphen                            39496
+  (info) of which the break splits an f-ligature         88 of 39496
+  last glyph is the expected hyphen                      39496 of 39496 pass
+  hyphen in the soft hyphen's style                      -
+  hyphen's cluster is the soft hyphen                    -
+  advance box inside the box                             1341 of 39496 FAIL (worst 123.047)
+      e.g. fr-0 28.0 mm right: "des la tour~" (advance ends 65 um past the box)
+      e.g. fr-0 28.0 mm justify: "des la tour~" (advance ends 65 um past the box)
+      e.g. fr-0 28.5 mm right: "ra~mique mar~" (advance ends 81 um past the box)
+      e.g. fr-0 28.5 mm right: "nal bouf~fée ex~" (advance ends 65 um past the box)
+  hyphen's outline inside the box                        -
+  reported line width inside the box                     39496 of 39496 pass
+  left: starts at 0                                      9874 of 9874 pass
+  right: ends at the box edge                            911 of 9874 FAIL (worst 800.000)
+      e.g. fr-0 28.0 mm right: "des la tour~" (off by 65 um)
+      e.g. fr-0 28.5 mm right: "ra~mique mar~" (off by 81 um)
+      e.g. fr-0 28.5 mm right: "nal bouf~fée ex~" (off by 65 um)
+      e.g. fr-0 29.0 mm right: "les tour~nage ex~" (off by 65 um)
+  centre: equal gaps                                     911 of 9874 FAIL (worst 400.000)
+      e.g. fr-0 28.0 mm centre: "des la tour~" (off by 32 um)
+      e.g. fr-0 28.5 mm centre: "ra~mique mar~" (off by 41 um)
+      e.g. fr-0 28.5 mm centre: "nal bouf~fée ex~" (off by 32 um)
+      e.g. fr-0 29.0 mm centre: "les tour~nage ex~" (off by 32 um)
+  justify (line with a space): ends at the box edge      821 of 9148 FAIL (worst 800.000)
+      e.g. fr-0 28.0 mm justify: "des la tour~" (off by 65 um)
+      e.g. fr-0 28.5 mm justify: "ra~mique mar~" (off by 81 um)
+      e.g. fr-0 28.5 mm justify: "nal bouf~fée ex~" (off by 65 um)
+      e.g. fr-0 29.0 mm justify: "les tour~nage ex~" (off by 65 um)
+  (info) justify, line without a space: ends short       726 of 726
+  hyphen follows its word (within 0.1 em)                -
+break at a space after a soft hyphen: no hyphen          240 of 240 pass
+other soft hyphens: draw nothing                         141804 of 141804 pass
+other soft hyphens: take no width                        2748 of 141572 FAIL (worst 800.000)
+      e.g. en-4 28.0 mm left: "ter~na~tion~al " (advance 300 um at 393)
+      e.g. en-4 28.0 mm left: "re~mark~able " (advance 300 um at 399)
+      e.g. en-4 28.0 mm left: "re~mark~able " (advance 300 um at 404)
+      e.g. en-4 28.0 mm left: "hand~made " (advance 300 um at 414)
+  (info) other soft hyphens inside a shaped cluster      13688 of 155492
+other lines: advance box inside the box                  35872 of 35872 pass (worst 0.008)
+no glyph 0 on any line                                   75608 of 75608 pass
+unwrapped, same glyphs with and without soft hyphens     4 of 33 FAIL (worst 8800.000)
+      e.g. en-4: 400 vs 400 drawn glyphs, worst 5400.0 um
+      e.g. en-7: 366 vs 366 drawn glyphs, worst 300.0 um
+      e.g. style-at-shy: 63 vs 63 drawn glyphs, worst 800.0 um
+      e.g. letter-spacing: 36 vs 36 drawn glyphs, worst 8800.0 um
+one-line paragraphs identical to parley 0.14.0 (raw)     16 of 132 FAIL
+      e.g. en-4 left: line (0, 536, 0.0, 965411.44) vs (0, 536, 0.0, 960011.44)
+      e.g. en-4 right: line (0, 536, 1034588.56, 965411.44) vs (0, 536, 1039988.56, 960011.44)
+      e.g. en-4 centre: line (0, 536, 517294.28, 965411.44) vs (0, 536, 519994.28, 960011.44)
+      e.g. en-4 justify: line (0, 536, 0.0, 965411.44) vs (0, 536, 0.0, 960011.44)

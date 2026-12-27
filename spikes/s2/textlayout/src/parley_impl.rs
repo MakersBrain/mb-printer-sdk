@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Candidate 1: parley (linebender). One `Layout` per paragraph, because parley aligns a whole
-//! layout and v6 sets alignment per paragraph. Units are micrometres; quantisation is off.
+// Candidate 1: parley (linebender). One `Layout` per paragraph, because parley aligns a whole
+// layout and v6 sets alignment per paragraph. Units are micrometres; quantisation is off.
+//
+// Included by `lib.rs` once per parley source (`parley_impl`, `parley_raw_impl`, `parley_shy_impl`,
+// `parley_827_impl`): the including
+// module brings `parley` (the crate), `NAME`, `WRAPPER_HYPHEN` and `after_break` (aligns after
+// breaking for a parley older than 0.14, a no-op otherwise) into scope.
 
 use crate::{Align, CharIndex, Element, Engine, FAMILY, Glyph, Laid, Line};
 use parley::fontique::{Blob, Collection, CollectionOptions, SourceCache};
@@ -64,7 +69,7 @@ impl Default for ParleyEngine {
 
 impl Engine for ParleyEngine {
     fn name(&self) -> &'static str {
-        "parley"
+        NAME
     }
     fn add_font(&mut self, bytes: Vec<u8>) -> u32 {
         let added = self.fcx.collection.register_fonts(Blob::new(Arc::new(bytes)), None);
@@ -127,6 +132,7 @@ impl Engine for ParleyEngine {
                 // Unwrapped text aligns in the box, not in its own widest line.
                 layout.break_all_lines(None);
             }
+            after_break(&mut layout, alignment);
             for line in layout.lines() {
                 let m = line.metrics();
                 let range = line.text_range();
@@ -197,8 +203,9 @@ impl Engine for ParleyEngine {
                 // at the box edge; and a face without U+2010 gets glyph 0. The real fix belongs
                 // in parley's line breaker, which must measure the hyphen when it breaks.
                 let mut width = m.advance - m.hanging_advance;
-                let line_text = &ptext[range.clone()];
-                if wrap && line_text.trim_end_matches(' ').ends_with('\u{00AD}') {
+                // (parley before 0.14 can report 0..1 for an empty paragraph.)
+                let line_text = &ptext[range.start.min(ptext.len())..range.end.min(ptext.len())];
+                if WRAPPER_HYPHEN && wrap && line_text.trim_end_matches(' ').ends_with('\u{00AD}') {
                     if let Some(last) = laid.glyphs[first_glyph as usize..].last().copied() {
                         let run = &runs[last.run as usize];
                         let (id, adv) = self.hyphen(run.font, run.size);

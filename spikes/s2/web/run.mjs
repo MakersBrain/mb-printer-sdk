@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Drives headless Chromium (the web profile's) for spike S2.
-//   node run.mjs lines              Chromium's own breaks for the fixtures and the stress set
+//   node run.mjs lines [set...]     Chromium's own breaks for the fixtures and the stress set
 //   node run.mjs drift              piece drift when the browser shapes engine lines itself
 //   node run.mjs bench <rate...>    timings for every engine at each CPU throttling rate
 // Writes JSON to ../data/. Port: S2_PORT or 47322.
@@ -35,7 +35,7 @@ try {
   if (mode === 'lines') {
     const { p, context } = await page();
     await p.evaluate(() => window.s2c.setup());
-    for (const set of ['fixtures', 'stress', '200']) {
+    for (const set of rest.length ? rest : ['fixtures', 'stress', '200']) {
       for (const flex of [false, true]) {
         const lines = await p.evaluate(([f, x]) => window.s2c.browserLines(f, x), [`frames-${set}.json`, flex]);
         writeFileSync(`../data/lines-chrome${flex ? '-flexruns' : ''}-${set}.json`, JSON.stringify(lines));

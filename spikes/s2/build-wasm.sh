@@ -6,13 +6,14 @@
 #   speed:   opt-level 3,   fat LTO, wasm-opt -O3 -> wasm/<name>-o3.wasm
 # The crate is rlib + cdylib so the native tools can link it; cargo then drops -C lto for the
 # library, so the wasm is built with `cargo rustc --crate-type cdylib`, which keeps LTO.
+# S2_WASM_NAMES limits the builds (default: baseline rb parley parley-shy cosmic).
 # Run inside: nix develop "path:$HOME/projects-caddy/nix-dev-shells/default"
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p wasm
 flags="--enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals"
 for profile in release speed; do
-  for name in baseline rb parley cosmic; do
+  for name in ${S2_WASM_NAMES:-baseline rb parley parley-shy cosmic}; do
     [ "$profile" = speed ] && [ "$name" = baseline ] && continue
     features=""
     [ "$name" != baseline ] && features="--features $name"

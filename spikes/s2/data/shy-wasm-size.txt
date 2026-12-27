@@ -1,0 +1,6 @@
+# S2_WASM_NAMES="baseline parley parley-shy" ./build-wasm.sh (2026-12-27): parley = 0.14.0 with the wrapper's hyphen, parley-shy = linebender/parley#999 at 8c1b36c. Bytes; gzip -9.
+release baseline  build    3.7 s  raw    83979  wasm-opt    73022  gzip   32411  (load 6.78 5.69 6.73)
+release parley    build    9.1 s  raw  1287143  wasm-opt  1143604  gzip  483662  (load 9.37 16.01 14.44)
+release parley-shy build    7.5 s  raw  1284719  wasm-opt  1141994  gzip  483686  (load 11.17 16.16 14.50)
+speed   parley    build   10.7 s  raw  1740534  wasm-opt  1557893  gzip  607345  (load 10.54 15.86 14.42)
+speed   parley-shy build   10.6 s  raw  1737028  wasm-opt  1554946  gzip  606848  (load 12.10 15.91 14.46)

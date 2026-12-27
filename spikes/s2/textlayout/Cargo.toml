@@ -11,14 +11,25 @@ crate-type = ["cdylib", "rlib"]
 
 [features]
 default = []
-parley = ["dep:parley"]
+parley = ["dep:parley_014"]
+# parley 0.14.0 without the wrapper's hyphen: the baseline the soft-hyphen check compares with.
+parley-raw = ["dep:parley_014"]
+# parley with linebender/parley#999 ("Render soft hyphen as hyphen at line break opportunity"):
+# the breaker counts the hyphen's width and parley draws it. Same wrapper code, no wrapper hyphen.
+parley-shy = ["dep:parley_shy"]
+# parley with linebender/parley#827 (the alternative, CONFLICTING with main): one commit on a parley
+# main of 149 commits before v0.14.0 (workspace version 0.11.0).
+parley-827 = ["dep:parley_827"]
 cosmic = ["dep:cosmic-text"]
 rb = ["dep:rustybuzz", "dep:unicode-linebreak", "dep:unicode-segmentation"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-parley = { version = "0.14", default-features = false, features = ["std"], optional = true }
+parley_014 = { package = "parley", version = "0.14", default-features = false, features = ["std"], optional = true }
+# Head of linebender/parley#999 (approved, unreleased), on parley main 29 commits after v0.14.0.
+parley_shy = { package = "parley", git = "https://github.com/linebender/parley", rev = "8c1b36c66821771aae027b117de45d94ca5ec04c", default-features = false, features = ["std"], optional = true }
+parley_827 = { package = "parley", git = "https://github.com/linebender/parley", rev = "133754c3aaadcb3ee675d0167cd44fdb04667546", default-features = false, features = ["std"], optional = true }
 cosmic-text = { version = "0.19", default-features = false, features = ["std"], optional = true }
 rustybuzz = { version = "=0.20.1", optional = true }
 unicode-linebreak = { version = "0.1.5", optional = true }

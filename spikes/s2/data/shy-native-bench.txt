@@ -1,0 +1,15 @@
+# s2-outputs bench <engine> <frames> <passes> (native, release profile, opt-level z), 2026-12-27; three rounds, engines interleaved
+parley-raw 32 frames: median 5.120 ms, p95 6.145 ms, min 5.016 ms
+parley 32 frames: median 5.065 ms, p95 5.792 ms, min 4.985 ms
+parley-shy 32 frames: median 6.407 ms, p95 7.099 ms, min 6.304 ms
+parley-raw 32 frames: median 5.104 ms, p95 5.838 ms, min 5.018 ms
+parley 32 frames: median 5.095 ms, p95 6.081 ms, min 4.985 ms
+parley-shy 32 frames: median 6.422 ms, p95 7.937 ms, min 6.311 ms
+parley-raw 32 frames: median 5.081 ms, p95 5.795 ms, min 4.959 ms
+parley 32 frames: median 5.102 ms, p95 6.394 ms, min 4.996 ms
+parley-shy 32 frames: median 6.410 ms, p95 7.338 ms, min 6.298 ms
+parley-raw 200 frames: median 13.766 ms, p95 16.671 ms, min 13.530 ms
+parley-shy 200 frames: median 13.401 ms, p95 14.332 ms, min 13.189 ms
+parley-raw 200 frames: median 13.912 ms, p95 14.684 ms, min 13.632 ms
+parley-shy 200 frames: median 13.536 ms, p95 14.221 ms, min 13.437 ms
+# load 10.05 15.11 14.23

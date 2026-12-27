@@ -7,11 +7,17 @@
 //!   positions with krilla (embedded subset, real text).
 //! - `thermal <engine> <frames.json> <dpi> <out.png>`: a 1-bit raster from the same positions.
 //! - `sdk5 <frames.json> <dpi>`: line breaks as today's SDK (v5 runs layout) makes them at `dpi`.
+//! - `shy [--widths first,last,step] [engine...]`: the soft-hyphen check (see `shy.rs`); run
+//!   from `spikes/s2`.
+//! - `diff <engine a> <engine b> <frames.json>`: per frame, whether lines and glyphs are
+//!   identical, the breaks equal but glyphs moved, or the breaks differ.
 //!
 //! Frames may carry `x`, `y` (micrometres on the page) and `page`; `pageWidth` and `pageHeight`
 //! on the first frame size every page.
 
 use s2_textlayout::{Element, Engine, Laid, new_engine, pieces};
+
+mod shy;
 use serde_json::Value;
 use std::time::Instant;
 
@@ -89,8 +95,58 @@ fn main() {
             let out: Vec<Value> = elements.iter().map(|el| serde_json::json!(sdk5::lines(el, dpi))).collect();
             println!("{}", serde_json::to_string(&out).unwrap());
         }
+        Some("shy") => {
+            // Optional `--widths first,last,step` in millimetres (default 28,42,0.5).
+            let mut rest = &args[2..];
+            let mut widths = (28_000.0, 42_000.0, 500.0);
+            if rest.first().is_some_and(|a| a == "--widths") {
+                let v: Vec<f32> = rest[1].split(',').map(|x| x.parse::<f32>().unwrap() * 1000.0).collect();
+                widths = (v[0], v[1], v[2]);
+                rest = &rest[2..];
+            }
+            let engines: Vec<String> = if rest.is_empty() { vec!["parley".into(), "parley-shy".into()] } else { rest.to_vec() };
+            shy::run(&engines, "data", &FONTS, widths);
+        }
+        Some("diff") => diff(&args[2], &args[3], &args[4]),
         _ => eprintln!("usage: see the module comment"),
     }
+}
+
+/// Compares two engines frame by frame: identical (lines and glyphs within 0.001 um), the same
+/// breaks with glyphs moved (worst move), or different breaks.
+fn diff(a: &str, b: &str, path: &str) {
+    let (mut ea, mut eb) = (engine(a), engine(b));
+    let (elements, values) = load(path);
+    let (mut same, mut moved, mut broke) = (0, 0, 0);
+    let mut worst = 0.0f32;
+    for (el, v) in elements.iter().zip(&values) {
+        let (x, y) = (ea.lay_out(el), eb.lay_out(el));
+        let name = v.get("name").and_then(Value::as_str).unwrap_or("?");
+        let breaks = |l: &Laid| l.lines.iter().map(|l| (l.start, l.end)).collect::<Vec<_>>();
+        if breaks(&x) != breaks(&y) {
+            broke += 1;
+            println!("  breaks differ: {name}");
+            continue;
+        }
+        let mut dev = 0.0f32;
+        let mut ids = x.glyphs.len() == y.glyphs.len();
+        for (p, q) in x.glyphs.iter().zip(&y.glyphs) {
+            ids &= p.id == q.id && p.cluster == q.cluster;
+            dev = dev.max((p.x - q.x).abs()).max((p.y - q.y).abs());
+        }
+        for (p, q) in x.lines.iter().zip(&y.lines) {
+            dev = dev.max((p.x - q.x).abs()).max((p.width - q.width).abs()).max((p.baseline - q.baseline).abs());
+        }
+        dev = dev.max((x.height - y.height).abs()).max((x.scale - y.scale).abs() * 1000.0);
+        if ids && dev <= 1e-3 {
+            same += 1;
+        } else {
+            moved += 1;
+            worst = worst.max(dev);
+            println!("  moved: {name} (glyph ids and clusters {}, worst {dev:.3} um)", if ids { "equal" } else { "differ" });
+        }
+    }
+    println!("{a} vs {b}, {path}: {} frames, {same} identical, {moved} same breaks but moved (worst {worst:.3} um), {broke} different breaks", elements.len());
 }
 
 /// Byte offset of a character index.

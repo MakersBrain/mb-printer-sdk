@@ -9,8 +9,53 @@ use serde::Deserialize;
 
 #[cfg(feature = "cosmic")]
 pub mod cosmic_impl;
+/// parley 0.14.0 from crates.io; the wrapper draws a hyphen at a soft-hyphen break itself
+/// (the spike's workaround, with the defects the record lists).
 #[cfg(feature = "parley")]
-pub mod parley_impl;
+pub mod parley_impl {
+    use parley_014 as parley;
+    const NAME: &str = "parley";
+    const WRAPPER_HYPHEN: bool = true;
+    fn after_break<B: parley::Brush>(_: &mut parley::Layout<B>, _: parley::Alignment) {}
+    include!("parley_impl.rs");
+}
+/// parley 0.14.0 as it is: no hyphen at a soft-hyphen break (the baseline for comparisons).
+#[cfg(feature = "parley-raw")]
+pub mod parley_raw_impl {
+    use parley_014 as parley;
+    const NAME: &str = "parley-raw";
+    const WRAPPER_HYPHEN: bool = false;
+    fn after_break<B: parley::Brush>(_: &mut parley::Layout<B>, _: parley::Alignment) {}
+    include!("parley_impl.rs");
+}
+/// parley at the head of linebender/parley#827, the alternative fix, on a pre-0.14.0 parley that
+/// aligns after breaking (`Layout::align`) where 0.14.0 sets the alignment before (`set_alignment`).
+#[cfg(feature = "parley-827")]
+pub mod parley_827_impl {
+    use parley_827 as parley;
+    const NAME: &str = "parley-827";
+    const WRAPPER_HYPHEN: bool = false;
+    trait SetAlignment {
+        fn set_alignment(&mut self, alignment: parley::Alignment, options: parley::AlignmentOptions);
+    }
+    impl<B: parley::Brush> SetAlignment for parley::Layout<B> {
+        fn set_alignment(&mut self, _: parley::Alignment, _: parley::AlignmentOptions) {}
+    }
+    fn after_break<B: parley::Brush>(layout: &mut parley::Layout<B>, alignment: parley::Alignment) {
+        layout.align(alignment, parley::AlignmentOptions::default());
+    }
+    include!("parley_impl.rs");
+}
+/// parley at the head of linebender/parley#999: parley's breaker counts and draws the hyphen, so
+/// the same wrapper code runs without its own hyphen.
+#[cfg(feature = "parley-shy")]
+pub mod parley_shy_impl {
+    use parley_shy as parley;
+    const NAME: &str = "parley-shy";
+    const WRAPPER_HYPHEN: bool = false;
+    fn after_break<B: parley::Brush>(_: &mut parley::Layout<B>, _: parley::Alignment) {}
+    include!("parley_impl.rs");
+}
 #[cfg(feature = "rb")]
 pub mod rb_impl;
 
@@ -301,6 +346,12 @@ pub fn new_engine(name: &str) -> Option<Box<dyn Engine>> {
         "rb" => Some(Box::new(rb_impl::RbEngine::default())),
         #[cfg(feature = "parley")]
         "parley" => Some(Box::new(parley_impl::ParleyEngine::new())),
+        #[cfg(feature = "parley-raw")]
+        "parley-raw" => Some(Box::new(parley_raw_impl::ParleyEngine::new())),
+        #[cfg(feature = "parley-827")]
+        "parley-827" => Some(Box::new(parley_827_impl::ParleyEngine::new())),
+        #[cfg(feature = "parley-shy")]
+        "parley-shy" => Some(Box::new(parley_shy_impl::ParleyEngine::new())),
         #[cfg(feature = "cosmic")]
         "cosmic" => Some(Box::new(cosmic_impl::CosmicEngine::new())),
         _ => None,

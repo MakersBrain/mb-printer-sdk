@@ -1,0 +1,970 @@
+parley-raw vs parley-shy, data/frames-fixtures.json: 7 frames, 7 identical, 0 same breaks but moved (worst 0.000 um), 0 different breaks
+parley-raw vs parley-827, data/frames-fixtures.json: 7 frames, 7 identical, 0 same breaks but moved (worst 0.000 um), 0 different breaks
+  moved: soft-hyphens (glyph ids and clusters differ, worst 1515.527 um)
+parley-raw vs parley-shy, data/frames-stress.json: 13 frames, 12 identical, 1 same breaks but moved (worst 1515.527 um), 0 different breaks
+  moved: soft-hyphens (glyph ids and clusters differ, worst 32734.570 um)
+  breaks differ: empty-paragraphs
+parley-raw vs parley-827, data/frames-stress.json: 13 frames, 11 identical, 1 same breaks but moved (worst 32734.570 um), 1 different breaks
+parley-raw vs parley-shy, data/frames-200.json: 200 frames, 200 identical, 0 same breaks but moved (worst 0.000 um), 0 different breaks
+  moved: body-129 (glyph ids and clusters equal, worst 56.984 um)
+  moved: body-149 (glyph ids and clusters equal, worst 73.406 um)
+  moved: sub-185 (glyph ids and clusters equal, worst 69.691 um)
+parley-raw vs parley-827, data/frames-200.json: 200 frames, 197 identical, 3 same breaks but moved (worst 73.406 um), 0 different breaks
+parley-raw vs parley-shy, data/frames-keystroke.json: 30 frames, 30 identical, 0 same breaks but moved (worst 0.000 um), 0 different breaks
+parley-raw vs parley-827, data/frames-keystroke.json: 30 frames, 30 identical, 0 same breaks but moved (worst 0.000 um), 0 different breaks
+  moved: fr-0@28 (glyph ids and clusters differ, worst 1330.777 um)
+  breaks differ: fr-0@29
+  breaks differ: fr-0@30
+  moved: fr-0@31 (glyph ids and clusters differ, worst 1330.777 um)
+  moved: fr-0@32 (glyph ids and clusters differ, worst 1330.777 um)
+  breaks differ: fr-0@33
+  breaks differ: fr-0@34
+  breaks differ: fr-0@35
+  breaks differ: fr-0@36
+  breaks differ: fr-0@37
+  breaks differ: fr-0@38
+  breaks differ: fr-0@39
+  breaks differ: fr-0@40
+  moved: fr-0@41 (glyph ids and clusters differ, worst 1330.777 um)
+  moved: fr-0@42 (glyph ids and clusters differ, worst 1330.777 um)
+  breaks differ: fr-1@28
+  breaks differ: fr-1@29
+  breaks differ: fr-1@30
+  breaks differ: fr-1@31
+  breaks differ: fr-1@32
+  breaks differ: fr-1@33
+  breaks differ: fr-1@34
+  breaks differ: fr-1@35
+  breaks differ: fr-1@36
+  breaks differ: fr-1@37
+  breaks differ: fr-1@38
+  breaks differ: fr-1@39
+  breaks differ: fr-1@40
+  breaks differ: fr-1@41
+  breaks differ: fr-1@42
+  breaks differ: fr-2@28
+  breaks differ: fr-2@29
+  breaks differ: fr-2@30
+  breaks differ: fr-2@31
+  breaks differ: fr-2@32
+  breaks differ: fr-2@33
+  moved: fr-2@34 (glyph ids and clusters differ, worst 1876.367 um)
+  breaks differ: fr-2@35
+  breaks differ: fr-2@36
+  breaks differ: fr-2@37
+  breaks differ: fr-2@38
+  breaks differ: fr-2@39
+  moved: fr-2@40 (glyph ids and clusters differ, worst 1876.367 um)
+  moved: fr-2@41 (glyph ids and clusters differ, worst 1876.367 um)
+  breaks differ: fr-2@42
+  breaks differ: fr-3@28
+  breaks differ: fr-3@29
+  moved: fr-3@30 (glyph ids and clusters differ, worst 1287.477 um)
+  breaks differ: fr-3@31
+  breaks differ: fr-3@32
+  breaks differ: fr-3@33
+  breaks differ: fr-3@34
+  breaks differ: fr-3@35
+  breaks differ: fr-3@36
+  breaks differ: fr-3@37
+  breaks differ: fr-3@38
+  breaks differ: fr-3@39
+  breaks differ: fr-3@40
+  breaks differ: fr-3@41
+  breaks differ: fr-3@42
+  breaks differ: fr-4@28
+  moved: fr-4@29 (glyph ids and clusters differ, worst 1299.072 um)
+  breaks differ: fr-4@30
+  moved: fr-4@31 (glyph ids and clusters differ, worst 1129.430 um)
+  breaks differ: fr-4@32
+  breaks differ: fr-4@33
+  breaks differ: fr-4@34
+  breaks differ: fr-4@35
+  moved: fr-4@36 (glyph ids and clusters differ, worst 1299.070 um)
+  moved: fr-4@37 (glyph ids and clusters differ, worst 1299.070 um)
+  moved: fr-4@38 (glyph ids and clusters differ, worst 1129.430 um)
+  breaks differ: fr-4@39
+  breaks differ: fr-4@40
+  breaks differ: fr-4@41
+  breaks differ: fr-4@42
+  breaks differ: fr-5@28
+  breaks differ: fr-5@29
+  breaks differ: fr-5@30
+  breaks differ: fr-5@31
+  breaks differ: fr-5@32
+  moved: fr-5@33 (glyph ids and clusters differ, worst 1876.367 um)
+  breaks differ: fr-5@34
+  breaks differ: fr-5@35
+  breaks differ: fr-5@36
+  breaks differ: fr-5@37
+  moved: fr-5@38 (glyph ids and clusters differ, worst 1876.367 um)
+  breaks differ: fr-5@39
+  breaks differ: fr-5@40
+  breaks differ: fr-5@41
+  breaks differ: fr-5@42
+  breaks differ: fr-6@28
+  breaks differ: fr-6@29
+  breaks differ: fr-6@30
+  moved: fr-6@31 (glyph ids and clusters differ, worst 1334.025 um)
+  breaks differ: fr-6@32
+  breaks differ: fr-6@33
+  moved: fr-6@34 (glyph ids and clusters differ, worst 1334.025 um)
+  breaks differ: fr-6@35
+  breaks differ: fr-6@36
+  breaks differ: fr-6@37
+  breaks differ: fr-6@38
+  breaks differ: fr-6@39
+  moved: fr-6@40 (glyph ids and clusters differ, worst 1334.025 um)
+  moved: fr-6@41 (glyph ids and clusters differ, worst 1334.025 um)
+  breaks differ: fr-6@42
+  breaks differ: fr-7@28
+  breaks differ: fr-7@29
+  breaks differ: fr-7@30
+  breaks differ: fr-7@31
+  breaks differ: fr-7@32
+  breaks differ: fr-7@33
+  breaks differ: fr-7@34
+  breaks differ: fr-7@35
+  breaks differ: fr-7@36
+  breaks differ: fr-7@37
+  breaks differ: fr-7@38
+  breaks differ: fr-7@39
+  moved: fr-7@40 (glyph ids and clusters differ, worst 1585.035 um)
+  breaks differ: fr-7@41
+  breaks differ: fr-7@42
+  breaks differ: fr-8@28
+  breaks differ: fr-8@29
+  breaks differ: fr-8@30
+  breaks differ: fr-8@31
+  breaks differ: fr-8@32
+  breaks differ: fr-8@33
+  breaks differ: fr-8@34
+  breaks differ: fr-8@35
+  breaks differ: fr-8@36
+  breaks differ: fr-8@37
+  breaks differ: fr-8@38
+  breaks differ: fr-8@39
+  breaks differ: fr-8@40
+  breaks differ: fr-8@41
+  breaks differ: fr-8@42
+  breaks differ: fr-9@28
+  moved: fr-9@29 (glyph ids and clusters differ, worst 1372.273 um)
+  breaks differ: fr-9@30
+  breaks differ: fr-9@31
+  moved: fr-9@32 (glyph ids and clusters differ, worst 1372.273 um)
+  moved: fr-9@33 (glyph ids and clusters differ, worst 1372.273 um)
+  breaks differ: fr-9@34
+  breaks differ: fr-9@35
+  breaks differ: fr-9@36
+  breaks differ: fr-9@37
+  breaks differ: fr-9@38
+  breaks differ: fr-9@39
+  breaks differ: fr-9@40
+  breaks differ: fr-9@41
+  breaks differ: fr-9@42
+  breaks differ: fr-10@28
+  breaks differ: fr-10@29
+  breaks differ: fr-10@30
+  breaks differ: fr-10@31
+  breaks differ: fr-10@32
+  breaks differ: fr-10@33
+  breaks differ: fr-10@34
+  breaks differ: fr-10@35
+  breaks differ: fr-10@36
+  breaks differ: fr-10@37
+  breaks differ: fr-10@38
+  breaks differ: fr-10@39
+  breaks differ: fr-10@40
+  breaks differ: fr-10@41
+  breaks differ: fr-10@42
+  breaks differ: fr-11@28
+  breaks differ: fr-11@29
+  breaks differ: fr-11@30
+  breaks differ: fr-11@31
+  breaks differ: fr-11@32
+  breaks differ: fr-11@33
+  breaks differ: fr-11@34
+  breaks differ: fr-11@35
+  breaks differ: fr-11@36
+  breaks differ: fr-11@37
+  breaks differ: fr-11@38
+  breaks differ: fr-11@39
+  breaks differ: fr-11@40
+  breaks differ: fr-11@41
+  breaks differ: fr-11@42
+  breaks differ: en-0@28
+  breaks differ: en-0@29
+  breaks differ: en-0@30
+  breaks differ: en-0@31
+  breaks differ: en-0@32
+  breaks differ: en-0@33
+  breaks differ: en-0@34
+  breaks differ: en-0@35
+  breaks differ: en-0@36
+  breaks differ: en-0@37
+  breaks differ: en-0@38
+  breaks differ: en-0@39
+  breaks differ: en-0@40
+  breaks differ: en-0@41
+  breaks differ: en-0@42
+  breaks differ: en-1@28
+  breaks differ: en-1@29
+  breaks differ: en-1@30
+  breaks differ: en-1@31
+  breaks differ: en-1@32
+  breaks differ: en-1@33
+  breaks differ: en-1@34
+  breaks differ: en-1@35
+  breaks differ: en-1@36
+  breaks differ: en-1@37
+  moved: en-1@38 (glyph ids and clusters differ, worst 1659.742 um)
+  breaks differ: en-1@39
+  breaks differ: en-1@40
+  breaks differ: en-1@41
+  breaks differ: en-1@42
+  breaks differ: en-2@28
+  breaks differ: en-2@29
+  breaks differ: en-2@30
+  breaks differ: en-2@31
+  breaks differ: en-2@32
+  breaks differ: en-2@33
+  breaks differ: en-2@34
+  breaks differ: en-2@35
+  breaks differ: en-2@36
+  breaks differ: en-2@37
+  breaks differ: en-2@38
+  breaks differ: en-2@39
+  breaks differ: en-2@40
+  moved: en-2@41 (glyph ids and clusters differ, worst 1876.367 um)
+  breaks differ: en-2@42
+  breaks differ: en-3@28
+  breaks differ: en-3@29
+  breaks differ: en-3@30
+  breaks differ: en-3@31
+  breaks differ: en-3@32
+  breaks differ: en-3@33
+  breaks differ: en-3@34
+  breaks differ: en-3@35
+  breaks differ: en-3@36
+  breaks differ: en-3@37
+  breaks differ: en-3@38
+  breaks differ: en-3@39
+  breaks differ: en-3@40
+  breaks differ: en-3@41
+  breaks differ: en-3@42
+  breaks differ: en-4@28
+  breaks differ: en-4@29
+  breaks differ: en-4@30
+  breaks differ: en-4@31
+  breaks differ: en-4@32
+  breaks differ: en-4@33
+  breaks differ: en-4@34
+  breaks differ: en-4@35
+  breaks differ: en-4@36
+  breaks differ: en-4@37
+  breaks differ: en-4@38
+  breaks differ: en-4@39
+  breaks differ: en-4@40
+  breaks differ: en-4@41
+  breaks differ: en-4@42
+  breaks differ: en-5@28
+  breaks differ: en-5@29
+  breaks differ: en-5@30
+  breaks differ: en-5@31
+  breaks differ: en-5@32
+  breaks differ: en-5@33
+  breaks differ: en-5@34
+  breaks differ: en-5@35
+  breaks differ: en-5@36
+  breaks differ: en-5@37
+  breaks differ: en-5@38
+  breaks differ: en-5@39
+  breaks differ: en-5@40
+  breaks differ: en-5@41
+  breaks differ: en-5@42
+  breaks differ: en-6@28
+  breaks differ: en-6@29
+  breaks differ: en-6@30
+  breaks differ: en-6@31
+  breaks differ: en-6@32
+  breaks differ: en-6@33
+  breaks differ: en-6@34
+  breaks differ: en-6@35
+  breaks differ: en-6@36
+  breaks differ: en-6@37
+  breaks differ: en-6@38
+  breaks differ: en-6@39
+  breaks differ: en-6@40
+  breaks differ: en-6@41
+  breaks differ: en-6@42
+  breaks differ: en-7@28
+  breaks differ: en-7@29
+  breaks differ: en-7@30
+  breaks differ: en-7@31
+  breaks differ: en-7@32
+  moved: en-7@33 (glyph ids and clusters differ, worst 1109.943 um)
+  breaks differ: en-7@34
+  breaks differ: en-7@35
+  breaks differ: en-7@36
+  breaks differ: en-7@37
+  breaks differ: en-7@38
+  breaks differ: en-7@39
+  breaks differ: en-7@40
+  breaks differ: en-7@41
+  breaks differ: en-7@42
+  breaks differ: en-8@28
+  breaks differ: en-8@29
+  moved: en-8@30 (glyph ids and clusters differ, worst 1876.367 um)
+  breaks differ: en-8@31
+  breaks differ: en-8@32
+  breaks differ: en-8@33
+  breaks differ: en-8@34
+  breaks differ: en-8@35
+  breaks differ: en-8@36
+  breaks differ: en-8@37
+  breaks differ: en-8@38
+  breaks differ: en-8@39
+  moved: en-8@40 (glyph ids and clusters differ, worst 1876.367 um)
+  breaks differ: en-8@41
+  breaks differ: en-8@42
+  breaks differ: en-9@28
+  breaks differ: en-9@29
+  breaks differ: en-9@30
+  breaks differ: en-9@31
+  moved: en-9@32 (glyph ids and clusters differ, worst 1250.311 um)
+  breaks differ: en-9@33
+  breaks differ: en-9@34
+  breaks differ: en-9@35
+  breaks differ: en-9@36
+  breaks differ: en-9@37
+  breaks differ: en-9@38
+  breaks differ: en-9@39
+  breaks differ: en-9@40
+  moved: en-9@41 (glyph ids and clusters differ, worst 1250.309 um)
+  breaks differ: en-9@42
+  breaks differ: en-10@28
+  breaks differ: en-10@29
+  breaks differ: en-10@30
+  breaks differ: en-10@31
+  breaks differ: en-10@32
+  breaks differ: en-10@33
+  breaks differ: en-10@34
+  breaks differ: en-10@35
+  breaks differ: en-10@36
+  breaks differ: en-10@37
+  breaks differ: en-10@38
+  breaks differ: en-10@39
+  breaks differ: en-10@40
+  breaks differ: en-10@41
+  breaks differ: en-10@42
+  breaks differ: en-11@28
+  breaks differ: en-11@29
+  breaks differ: en-11@30
+  breaks differ: en-11@31
+  breaks differ: en-11@32
+  breaks differ: en-11@33
+  breaks differ: en-11@34
+  breaks differ: en-11@35
+  breaks differ: en-11@36
+  breaks differ: en-11@37
+  breaks differ: en-11@38
+  breaks differ: en-11@39
+  breaks differ: en-11@40
+  breaks differ: en-11@41
+  breaks differ: en-11@42
+  breaks differ: para-end@28
+  moved: para-end@29 (glyph ids and clusters differ, worst 1515.527 um)
+  breaks differ: para-end@30
+  breaks differ: para-end@31
+  breaks differ: para-end@32
+  moved: para-end@33 (glyph ids and clusters differ, worst 1515.527 um)
+  breaks differ: para-end@34
+  moved: para-end@35 (glyph ids and clusters differ, worst 1515.527 um)
+  moved: para-end@36 (glyph ids and clusters differ, worst 1515.527 um)
+  moved: para-end@37 (glyph ids and clusters differ, worst 1515.527 um)
+  breaks differ: para-end@38
+  moved: para-end@39 (glyph ids and clusters differ, worst 1515.527 um)
+  moved: para-end@40 (glyph ids and clusters differ, worst 1515.527 um)
+  moved: para-end@41 (glyph ids and clusters differ, worst 1515.527 um)
+  breaks differ: para-end@42
+  moved: before-space@28 (glyph ids and clusters differ, worst 1515.527 um)
+  breaks differ: before-space@29
+  breaks differ: before-space@30
+  moved: before-space@31 (glyph ids and clusters differ, worst 1515.527 um)
+  moved: before-space@32 (glyph ids and clusters differ, worst 1515.527 um)
+  moved: before-space@33 (glyph ids and clusters differ, worst 1515.527 um)
+  breaks differ: before-space@35
+  breaks differ: before-space@36
+  moved: before-space@37 (glyph ids and clusters differ, worst 1515.527 um)
+  moved: before-space@38 (glyph ids and clusters differ, worst 1515.527 um)
+  breaks differ: before-space@39
+  breaks differ: before-space@40
+  breaks differ: before-space@41
+  moved: before-space@42 (glyph ids and clusters differ, worst 1515.527 um)
+  moved: start-and-double@28 (glyph ids and clusters differ, worst 1515.527 um)
+  breaks differ: start-and-double@29
+  breaks differ: start-and-double@30
+  moved: start-and-double@31 (glyph ids and clusters differ, worst 1515.527 um)
+  moved: start-and-double@32 (glyph ids and clusters differ, worst 1515.527 um)
+  breaks differ: start-and-double@33
+  breaks differ: start-and-double@34
+  breaks differ: start-and-double@35
+  moved: start-and-double@36 (glyph ids and clusters differ, worst 1515.527 um)
+  moved: start-and-double@37 (glyph ids and clusters differ, worst 1515.527 um)
+  breaks differ: start-and-double@40
+  moved: start-and-double@41 (glyph ids and clusters differ, worst 1515.527 um)
+  moved: start-and-double@42 (glyph ids and clusters differ, worst 1515.527 um)
+  breaks differ: ligatures@28
+  breaks differ: ligatures@29
+  moved: ligatures@30 (glyph ids and clusters differ, worst 1515.527 um)
+  breaks differ: ligatures@31
+  breaks differ: ligatures@32
+  breaks differ: ligatures@33
+  moved: ligatures@34 (glyph ids and clusters differ, worst 1515.527 um)
+  breaks differ: ligatures@35
+  breaks differ: ligatures@36
+  moved: ligatures@37 (glyph ids and clusters differ, worst 1515.527 um)
+  breaks differ: ligatures@38
+  moved: ligatures@39 (glyph ids and clusters differ, worst 1515.527 um)
+  moved: ligatures@40 (glyph ids and clusters differ, worst 1515.527 um)
+  moved: ligatures@41 (glyph ids and clusters differ, worst 1515.527 um)
+  moved: ligatures@42 (glyph ids and clusters differ, worst 1515.527 um)
+  breaks differ: style-at-shy@28
+  moved: style-at-shy@29 (glyph ids and clusters differ, worst 1743.164 um)
+  moved: style-at-shy@30 (glyph ids and clusters differ, worst 1743.164 um)
+  moved: style-at-shy@31 (glyph ids and clusters differ, worst 1743.164 um)
+  breaks differ: style-at-shy@32
+  moved: style-at-shy@33 (glyph ids and clusters differ, worst 1743.164 um)
+  moved: style-at-shy@34 (glyph ids and clusters differ, worst 1743.164 um)
+  moved: style-at-shy@35 (glyph ids and clusters differ, worst 1743.164 um)
+  moved: style-at-shy@36 (glyph ids and clusters differ, worst 1743.164 um)
+  moved: style-at-shy@37 (glyph ids and clusters differ, worst 1743.164 um)
+  moved: style-at-shy@38 (glyph ids and clusters differ, worst 1743.164 um)
+  breaks differ: style-at-shy@39
+  breaks differ: style-at-shy@40
+  moved: style-at-shy@41 (glyph ids and clusters differ, worst 1743.164 um)
+  moved: style-at-shy@42 (glyph ids and clusters differ, worst 1743.164 um)
+  moved: letter-spacing@28 (glyph ids and clusters differ, worst 1443.359 um)
+  breaks differ: letter-spacing@29
+  breaks differ: letter-spacing@30
+  moved: letter-spacing@31 (glyph ids and clusters differ, worst 1443.359 um)
+  moved: letter-spacing@32 (glyph ids and clusters differ, worst 1443.359 um)
+  breaks differ: letter-spacing@33
+  moved: letter-spacing@34 (glyph ids and clusters differ, worst 1443.359 um)
+  breaks differ: letter-spacing@35
+  moved: letter-spacing@36 (glyph ids and clusters differ, worst 1443.359 um)
+  moved: letter-spacing@37 (glyph ids and clusters differ, worst 1443.359 um)
+  breaks differ: letter-spacing@38
+  breaks differ: letter-spacing@39
+  moved: letter-spacing@40 (glyph ids and clusters differ, worst 1443.359 um)
+  moved: letter-spacing@41 (glyph ids and clusters differ, worst 1443.359 um)
+  breaks differ: letter-spacing@42
+  breaks differ: long-word@28
+  breaks differ: long-word@29
+  moved: long-word@30 (glyph ids and clusters differ, worst 1515.527 um)
+  breaks differ: long-word@31
+  breaks differ: long-word@32
+  breaks differ: long-word@33
+  breaks differ: long-word@34
+  breaks differ: long-word@35
+  breaks differ: long-word@36
+  breaks differ: long-word@37
+  breaks differ: long-word@38
+  breaks differ: long-word@39
+  moved: long-word@40 (glyph ids and clusters differ, worst 1515.527 um)
+  breaks differ: long-word@41
+  moved: long-word@42 (glyph ids and clusters differ, worst 1515.527 um)
+  breaks differ: big@28
+  breaks differ: big@29
+  breaks differ: big@30
+  moved: big@31 (glyph ids and clusters differ, worst 2525.879 um)
+  breaks differ: big@32
+  breaks differ: big@33
+  breaks differ: big@34
+  moved: big@35 (glyph ids and clusters differ, worst 2525.879 um)
+  moved: big@36 (glyph ids and clusters differ, worst 2525.879 um)
+  breaks differ: big@37
+  breaks differ: big@38
+  moved: big@39 (glyph ids and clusters differ, worst 2525.879 um)
+  moved: big@40 (glyph ids and clusters differ, worst 2525.879 um)
+  moved: big@41 (glyph ids and clusters differ, worst 2525.879 um)
+  moved: big@42 (glyph ids and clusters differ, worst 2525.879 um)
+parley-raw vs parley-shy, data/frames-shygrid.json: 480 frames, 3 identical, 89 same breaks but moved (worst 2525.879 um), 388 different breaks
+  breaks differ: fr-0@28
+  breaks differ: fr-0@29
+  breaks differ: fr-0@30
+  moved: fr-0@31 (glyph ids and clusters differ, worst 30687.113 um)
+  moved: fr-0@32 (glyph ids and clusters differ, worst 30917.613 um)
+  breaks differ: fr-0@33
+  breaks differ: fr-0@34
+  breaks differ: fr-0@35
+  breaks differ: fr-0@36
+  breaks differ: fr-0@37
+  breaks differ: fr-0@38
+  breaks differ: fr-0@39
+  breaks differ: fr-0@40
+  moved: fr-0@41 (glyph ids and clusters differ, worst 36166.891 um)
+  moved: fr-0@42 (glyph ids and clusters differ, worst 36166.891 um)
+  breaks differ: fr-1@28
+  breaks differ: fr-1@29
+  breaks differ: fr-1@30
+  breaks differ: fr-1@31
+  breaks differ: fr-1@32
+  breaks differ: fr-1@33
+  breaks differ: fr-1@34
+  breaks differ: fr-1@35
+  breaks differ: fr-1@36
+  breaks differ: fr-1@37
+  breaks differ: fr-1@38
+  breaks differ: fr-1@39
+  breaks differ: fr-1@40
+  breaks differ: fr-1@41
+  breaks differ: fr-1@42
+  breaks differ: fr-2@28
+  breaks differ: fr-2@29
+  breaks differ: fr-2@30
+  breaks differ: fr-2@31
+  breaks differ: fr-2@32
+  breaks differ: fr-2@33
+  moved: fr-2@34 (glyph ids and clusters differ, worst 31422.492 um)
+  breaks differ: fr-2@35
+  breaks differ: fr-2@36
+  breaks differ: fr-2@37
+  breaks differ: fr-2@38
+  breaks differ: fr-2@39
+  moved: fr-2@40 (glyph ids and clusters differ, worst 39999.070 um)
+  moved: fr-2@41 (glyph ids and clusters differ, worst 39999.070 um)
+  breaks differ: fr-2@42
+  breaks differ: fr-3@28
+  breaks differ: fr-3@29
+  moved: fr-3@30 (glyph ids and clusters differ, worst 26789.617 um)
+  breaks differ: fr-3@31
+  breaks differ: fr-3@32
+  breaks differ: fr-3@33
+  breaks differ: fr-3@34
+  breaks differ: fr-3@35
+  breaks differ: fr-3@36
+  breaks differ: fr-3@37
+  breaks differ: fr-3@38
+  breaks differ: fr-3@39
+  breaks differ: fr-3@40
+  breaks differ: fr-3@41
+  breaks differ: fr-3@42
+  breaks differ: fr-4@28
+  moved: fr-4@29 (glyph ids and clusters differ, worst 25594.781 um)
+  breaks differ: fr-4@30
+  moved: fr-4@31 (glyph ids and clusters differ, worst 29764.039 um)
+  breaks differ: fr-4@32
+  breaks differ: fr-4@33
+  breaks differ: fr-4@34
+  breaks differ: fr-4@35
+  moved: fr-4@36 (glyph ids and clusters differ, worst 33442.703 um)
+  moved: fr-4@37 (glyph ids and clusters differ, worst 33442.703 um)
+  moved: fr-4@38 (glyph ids and clusters differ, worst 37931.383 um)
+  breaks differ: fr-4@39
+  breaks differ: fr-4@40
+  breaks differ: fr-4@41
+  breaks differ: fr-4@42
+  breaks differ: fr-5@28
+  breaks differ: fr-5@29
+  breaks differ: fr-5@30
+  breaks differ: fr-5@31
+  breaks differ: fr-5@32
+  moved: fr-5@33 (glyph ids and clusters differ, worst 32545.703 um)
+  breaks differ: fr-5@34
+  breaks differ: fr-5@35
+  breaks differ: fr-5@36
+  breaks differ: fr-5@37
+  breaks differ: fr-5@38
+  breaks differ: fr-5@39
+  breaks differ: fr-5@40
+  breaks differ: fr-5@41
+  breaks differ: fr-5@42
+  breaks differ: fr-6@28
+  breaks differ: fr-6@29
+  breaks differ: fr-6@30
+  moved: fr-6@31 (glyph ids and clusters differ, worst 28404.445 um)
+  breaks differ: fr-6@32
+  breaks differ: fr-6@33
+  breaks differ: fr-6@34
+  breaks differ: fr-6@35
+  breaks differ: fr-6@36
+  breaks differ: fr-6@37
+  breaks differ: fr-6@38
+  breaks differ: fr-6@39
+  moved: fr-6@40 (glyph ids and clusters differ, worst 36971.801 um)
+  breaks differ: fr-6@41
+  breaks differ: fr-6@42
+  breaks differ: fr-7@28
+  breaks differ: fr-7@29
+  breaks differ: fr-7@30
+  breaks differ: fr-7@31
+  breaks differ: fr-7@32
+  breaks differ: fr-7@33
+  breaks differ: fr-7@34
+  breaks differ: fr-7@35
+  breaks differ: fr-7@36
+  breaks differ: fr-7@37
+  breaks differ: fr-7@38
+  breaks differ: fr-7@39
+  breaks differ: fr-7@40
+  breaks differ: fr-7@41
+  breaks differ: fr-7@42
+  breaks differ: fr-8@28
+  breaks differ: fr-8@29
+  breaks differ: fr-8@30
+  breaks differ: fr-8@31
+  breaks differ: fr-8@32
+  breaks differ: fr-8@33
+  breaks differ: fr-8@34
+  breaks differ: fr-8@35
+  breaks differ: fr-8@36
+  breaks differ: fr-8@37
+  breaks differ: fr-8@38
+  breaks differ: fr-8@39
+  breaks differ: fr-8@40
+  breaks differ: fr-8@41
+  breaks differ: fr-8@42
+  breaks differ: fr-9@28
+  moved: fr-9@29 (glyph ids and clusters differ, worst 28689.623 um)
+  breaks differ: fr-9@30
+  breaks differ: fr-9@31
+  moved: fr-9@32 (glyph ids and clusters differ, worst 31896.549 um)
+  moved: fr-9@33 (glyph ids and clusters differ, worst 32208.512 um)
+  breaks differ: fr-9@34
+  breaks differ: fr-9@35
+  breaks differ: fr-9@36
+  breaks differ: fr-9@37
+  breaks differ: fr-9@38
+  breaks differ: fr-9@39
+  breaks differ: fr-9@40
+  breaks differ: fr-9@41
+  breaks differ: fr-9@42
+  breaks differ: fr-10@28
+  breaks differ: fr-10@29
+  breaks differ: fr-10@30
+  breaks differ: fr-10@31
+  breaks differ: fr-10@32
+  breaks differ: fr-10@33
+  breaks differ: fr-10@34
+  breaks differ: fr-10@35
+  breaks differ: fr-10@36
+  breaks differ: fr-10@37
+  breaks differ: fr-10@38
+  breaks differ: fr-10@39
+  breaks differ: fr-10@40
+  breaks differ: fr-10@41
+  breaks differ: fr-10@42
+  breaks differ: fr-11@28
+  breaks differ: fr-11@29
+  breaks differ: fr-11@30
+  breaks differ: fr-11@31
+  breaks differ: fr-11@32
+  breaks differ: fr-11@33
+  breaks differ: fr-11@34
+  breaks differ: fr-11@35
+  breaks differ: fr-11@36
+  breaks differ: fr-11@37
+  breaks differ: fr-11@38
+  breaks differ: fr-11@39
+  breaks differ: fr-11@40
+  breaks differ: fr-11@41
+  breaks differ: fr-11@42
+  breaks differ: en-0@28
+  breaks differ: en-0@29
+  breaks differ: en-0@30
+  breaks differ: en-0@31
+  breaks differ: en-0@32
+  breaks differ: en-0@33
+  breaks differ: en-0@34
+  breaks differ: en-0@35
+  breaks differ: en-0@36
+  breaks differ: en-0@37
+  breaks differ: en-0@38
+  breaks differ: en-0@39
+  breaks differ: en-0@40
+  breaks differ: en-0@41
+  breaks differ: en-0@42
+  breaks differ: en-1@28
+  breaks differ: en-1@29
+  breaks differ: en-1@30
+  breaks differ: en-1@31
+  breaks differ: en-1@32
+  breaks differ: en-1@33
+  breaks differ: en-1@34
+  breaks differ: en-1@35
+  breaks differ: en-1@36
+  breaks differ: en-1@37
+  moved: en-1@38 (glyph ids and clusters differ, worst 36311.234 um)
+  breaks differ: en-1@39
+  breaks differ: en-1@40
+  breaks differ: en-1@41
+  breaks differ: en-1@42
+  breaks differ: en-2@28
+  breaks differ: en-2@29
+  breaks differ: en-2@30
+  breaks differ: en-2@31
+  breaks differ: en-2@32
+  breaks differ: en-2@33
+  breaks differ: en-2@34
+  breaks differ: en-2@35
+  breaks differ: en-2@36
+  breaks differ: en-2@37
+  breaks differ: en-2@38
+  breaks differ: en-2@39
+  moved: en-2@40 (glyph ids and clusters differ, worst 37860.395 um)
+  moved: en-2@41 (glyph ids and clusters differ, worst 37860.395 um)
+  breaks differ: en-2@42
+  breaks differ: en-3@28
+  breaks differ: en-3@29
+  breaks differ: en-3@30
+  breaks differ: en-3@31
+  breaks differ: en-3@32
+  breaks differ: en-3@33
+  breaks differ: en-3@34
+  breaks differ: en-3@35
+  breaks differ: en-3@36
+  breaks differ: en-3@37
+  breaks differ: en-3@38
+  breaks differ: en-3@39
+  breaks differ: en-3@40
+  breaks differ: en-3@41
+  breaks differ: en-3@42
+  breaks differ: en-4@28
+  breaks differ: en-4@29
+  breaks differ: en-4@30
+  breaks differ: en-4@31
+  breaks differ: en-4@32
+  breaks differ: en-4@33
+  breaks differ: en-4@34
+  breaks differ: en-4@35
+  breaks differ: en-4@36
+  breaks differ: en-4@37
+  breaks differ: en-4@38
+  breaks differ: en-4@39
+  breaks differ: en-4@40
+  breaks differ: en-4@41
+  breaks differ: en-4@42
+  breaks differ: en-5@28
+  breaks differ: en-5@29
+  breaks differ: en-5@30
+  breaks differ: en-5@31
+  breaks differ: en-5@32
+  breaks differ: en-5@33
+  breaks differ: en-5@34
+  breaks differ: en-5@35
+  breaks differ: en-5@36
+  breaks differ: en-5@37
+  breaks differ: en-5@38
+  breaks differ: en-5@39
+  breaks differ: en-5@40
+  breaks differ: en-5@41
+  breaks differ: en-5@42
+  breaks differ: en-6@28
+  breaks differ: en-6@29
+  breaks differ: en-6@30
+  breaks differ: en-6@31
+  breaks differ: en-6@32
+  breaks differ: en-6@33
+  breaks differ: en-6@34
+  breaks differ: en-6@35
+  breaks differ: en-6@36
+  breaks differ: en-6@37
+  breaks differ: en-6@38
+  breaks differ: en-6@39
+  breaks differ: en-6@40
+  breaks differ: en-6@41
+  breaks differ: en-6@42
+  breaks differ: en-7@28
+  breaks differ: en-7@29
+  breaks differ: en-7@30
+  breaks differ: en-7@31
+  breaks differ: en-7@32
+  moved: en-7@33 (glyph ids and clusters differ, worst 32431.674 um)
+  breaks differ: en-7@34
+  breaks differ: en-7@35
+  breaks differ: en-7@36
+  breaks differ: en-7@37
+  breaks differ: en-7@38
+  breaks differ: en-7@39
+  breaks differ: en-7@40
+  breaks differ: en-7@41
+  breaks differ: en-7@42
+  breaks differ: en-8@28
+  breaks differ: en-8@29
+  moved: en-8@30 (glyph ids and clusters differ, worst 27499.086 um)
+  breaks differ: en-8@31
+  breaks differ: en-8@32
+  breaks differ: en-8@33
+  breaks differ: en-8@34
+  breaks differ: en-8@35
+  breaks differ: en-8@36
+  breaks differ: en-8@37
+  breaks differ: en-8@38
+  breaks differ: en-8@39
+  moved: en-8@40 (glyph ids and clusters differ, worst 35431.516 um)
+  breaks differ: en-8@41
+  breaks differ: en-8@42
+  breaks differ: en-9@28
+  breaks differ: en-9@29
+  breaks differ: en-9@30
+  breaks differ: en-9@31
+  moved: en-9@32 (glyph ids and clusters differ, worst 31849.916 um)
+  breaks differ: en-9@33
+  breaks differ: en-9@34
+  breaks differ: en-9@35
+  breaks differ: en-9@36
+  breaks differ: en-9@37
+  breaks differ: en-9@38
+  breaks differ: en-9@39
+  breaks differ: en-9@40
+  moved: en-9@41 (glyph ids and clusters differ, worst 39586.945 um)
+  breaks differ: en-9@42
+  breaks differ: en-10@28
+  breaks differ: en-10@29
+  breaks differ: en-10@30
+  breaks differ: en-10@31
+  breaks differ: en-10@32
+  breaks differ: en-10@33
+  breaks differ: en-10@34
+  breaks differ: en-10@35
+  breaks differ: en-10@36
+  breaks differ: en-10@37
+  breaks differ: en-10@38
+  breaks differ: en-10@39
+  breaks differ: en-10@40
+  breaks differ: en-10@41
+  breaks differ: en-10@42
+  breaks differ: en-11@28
+  breaks differ: en-11@29
+  breaks differ: en-11@30
+  breaks differ: en-11@31
+  breaks differ: en-11@32
+  breaks differ: en-11@33
+  breaks differ: en-11@34
+  breaks differ: en-11@35
+  breaks differ: en-11@36
+  breaks differ: en-11@37
+  breaks differ: en-11@38
+  breaks differ: en-11@39
+  breaks differ: en-11@40
+  breaks differ: en-11@41
+  breaks differ: en-11@42
+  breaks differ: para-end@28
+  moved: para-end@29 (glyph ids and clusters differ, worst 26190.527 um)
+  breaks differ: para-end@30
+  breaks differ: para-end@31
+  breaks differ: para-end@32
+  moved: para-end@33 (glyph ids and clusters differ, worst 30683.789 um)
+  breaks differ: para-end@34
+  moved: para-end@35 (glyph ids and clusters differ, worst 32543.848 um)
+  moved: para-end@36 (glyph ids and clusters differ, worst 32543.848 um)
+  moved: para-end@37 (glyph ids and clusters differ, worst 32543.848 um)
+  breaks differ: para-end@38
+  moved: para-end@39 (glyph ids and clusters differ, worst 37100.684 um)
+  moved: para-end@40 (glyph ids and clusters differ, worst 37100.684 um)
+  moved: para-end@41 (glyph ids and clusters differ, worst 37100.684 um)
+  breaks differ: para-end@42
+  moved: before-space@28 (glyph ids and clusters differ, worst 25593.750 um)
+  breaks differ: before-space@29
+  breaks differ: before-space@30
+  moved: before-space@31 (glyph ids and clusters differ, worst 28532.520 um)
+  moved: before-space@32 (glyph ids and clusters differ, worst 28532.520 um)
+  moved: before-space@33 (glyph ids and clusters differ, worst 27137.988 um)
+  breaks differ: before-space@35
+  breaks differ: before-space@36
+  moved: before-space@37 (glyph ids and clusters differ, worst 35812.793 um)
+  moved: before-space@38 (glyph ids and clusters differ, worst 37115.039 um)
+  breaks differ: before-space@39
+  breaks differ: before-space@40
+  breaks differ: before-space@41
+  moved: before-space@42 (glyph ids and clusters differ, worst 39856.934 um)
+  moved: start-and-double@28 (glyph ids and clusters differ, worst 26065.430 um)
+  breaks differ: start-and-double@29
+  breaks differ: start-and-double@30
+  moved: start-and-double@31 (glyph ids and clusters differ, worst 28844.238 um)
+  moved: start-and-double@32 (glyph ids and clusters differ, worst 28844.238 um)
+  breaks differ: start-and-double@33
+  breaks differ: start-and-double@34
+  breaks differ: start-and-double@35
+  moved: start-and-double@36 (glyph ids and clusters differ, worst 34110.645 um)
+  moved: start-and-double@37 (glyph ids and clusters differ, worst 34110.645 um)
+  breaks differ: start-and-double@40
+  moved: start-and-double@41 (glyph ids and clusters differ, worst 39055.078 um)
+  moved: start-and-double@42 (glyph ids and clusters differ, worst 39055.078 um)
+  breaks differ: ligatures@28
+  breaks differ: ligatures@29
+  breaks differ: ligatures@30
+  breaks differ: ligatures@31
+  breaks differ: ligatures@32
+  breaks differ: ligatures@33
+  breaks differ: ligatures@34
+  breaks differ: ligatures@35
+  breaks differ: ligatures@36
+  moved: ligatures@37 (glyph ids and clusters differ, worst 34684.863 um)
+  breaks differ: ligatures@38
+  breaks differ: ligatures@39
+  breaks differ: ligatures@40
+  breaks differ: ligatures@41
+  moved: ligatures@42 (glyph ids and clusters differ, worst 41881.055 um)
+  breaks differ: style-at-shy@28
+  moved: style-at-shy@29 (glyph ids and clusters differ, worst 23510.156 um)
+  moved: style-at-shy@30 (glyph ids and clusters differ, worst 29871.484 um)
+  moved: style-at-shy@31 (glyph ids and clusters differ, worst 29871.484 um)
+  breaks differ: style-at-shy@32
+  moved: style-at-shy@33 (glyph ids and clusters differ, worst 29191.797 um)
+  moved: style-at-shy@34 (glyph ids and clusters differ, worst 29191.797 um)
+  moved: style-at-shy@35 (glyph ids and clusters differ, worst 34437.891 um)
+  moved: style-at-shy@36 (glyph ids and clusters differ, worst 34437.891 um)
+  moved: style-at-shy@37 (glyph ids and clusters differ, worst 34437.891 um)
+  moved: style-at-shy@38 (glyph ids and clusters differ, worst 34437.891 um)
+  breaks differ: style-at-shy@39
+  breaks differ: style-at-shy@40
+  moved: style-at-shy@41 (glyph ids and clusters differ, worst 38806.934 um)
+  moved: style-at-shy@42 (glyph ids and clusters differ, worst 38806.934 um)
+  breaks differ: letter-spacing@28
+  breaks differ: letter-spacing@29
+  breaks differ: letter-spacing@30
+  breaks differ: letter-spacing@31
+  moved: letter-spacing@32 (glyph ids and clusters differ, worst 27143.359 um)
+  breaks differ: letter-spacing@33
+  breaks differ: letter-spacing@34
+  breaks differ: letter-spacing@35
+  breaks differ: letter-spacing@36
+  breaks differ: letter-spacing@37
+  breaks differ: letter-spacing@38
+  breaks differ: letter-spacing@39
+  breaks differ: letter-spacing@40
+  breaks differ: letter-spacing@41
+  breaks differ: letter-spacing@42
+  breaks differ: long-word@28
+  breaks differ: long-word@29
+  moved: long-word@30 (glyph ids and clusters differ, worst 28366.406 um)
+  breaks differ: long-word@31
+  breaks differ: long-word@32
+  breaks differ: long-word@33
+  breaks differ: long-word@34
+  breaks differ: long-word@35
+  breaks differ: long-word@36
+  breaks differ: long-word@37
+  breaks differ: long-word@38
+  breaks differ: long-word@39
+  moved: long-word@40 (glyph ids and clusters differ, worst 35812.793 um)
+  breaks differ: long-word@41
+  moved: long-word@42 (glyph ids and clusters differ, worst 40277.344 um)
+  breaks differ: big@28
+  breaks differ: big@29
+  breaks differ: big@30
+  moved: big@31 (glyph ids and clusters differ, worst 23221.680 um)
+  breaks differ: big@32
+  breaks differ: big@33
+  breaks differ: big@34
+  moved: big@35 (glyph ids and clusters differ, worst 31821.289 um)
+  moved: big@36 (glyph ids and clusters differ, worst 31821.289 um)
+  breaks differ: big@37
+  breaks differ: big@38
+  moved: big@39 (glyph ids and clusters differ, worst 36333.008 um)
+  moved: big@40 (glyph ids and clusters differ, worst 36333.008 um)
+  moved: big@41 (glyph ids and clusters differ, worst 36333.008 um)
+  moved: big@42 (glyph ids and clusters differ, worst 36333.008 um)
+parley-raw vs parley-827, data/frames-shygrid.json: 480 frames, 3 identical, 73 same breaks but moved (worst 41881.055 um), 404 different breaks

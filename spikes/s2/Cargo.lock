@@ -228,6 +228,19 @@ dependencies = [
 
 [[package]]
 name = "fontique"
+version = "0.11.0"
+source = "git+https://github.com/linebender/parley?rev=133754c3aaadcb3ee675d0167cd44fdb04667546#133754c3aaadcb3ee675d0167cd44fdb04667546"
+dependencies = [
+ "hashbrown 0.17.2",
+ "linebender_resource_handle",
+ "memmap2",
+ "parlance 0.1.0",
+ "read-fonts 0.41.0",
+ "smallvec",
+]
+
+[[package]]
+name = "fontique"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed8fc5fa81f4bf159a67873d2536575bc7b6e4cc21453aa232573372b19aac6b"
@@ -235,7 +248,20 @@ dependencies = [
  "hashbrown 0.17.2",
  "linebender_resource_handle",
  "memmap2",
- "parlance",
+ "parlance 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
+ "read-fonts 0.47.0",
+ "smallvec",
+]
+
+[[package]]
+name = "fontique"
+version = "0.14.0"
+source = "git+https://github.com/linebender/parley?rev=8c1b36c66821771aae027b117de45d94ca5ec04c#8c1b36c66821771aae027b117de45d94ca5ec04c"
+dependencies = [
+ "hashbrown 0.17.2",
+ "linebender_resource_handle",
+ "memmap2",
+ "parlance 0.1.2 (git+https://github.com/linebender/parley?rev=8c1b36c66821771aae027b117de45d94ca5ec04c)",
  "read-fonts 0.47.0",
  "smallvec",
 ]
@@ -250,6 +276,18 @@ dependencies = [
  "bytemuck",
  "core_maths",
  "read-fonts 0.37.0",
+ "smallvec",
+]
+
+[[package]]
+name = "harfrust"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c03d949a14aa089bbb282f7dd76a498a7f684428e4257202efc119ec010376f9"
+dependencies = [
+ "bitflags",
+ "bytemuck",
+ "read-fonts 0.41.0",
  "smallvec",
 ]
 
@@ -548,9 +586,33 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "parlance"
+version = "0.1.0"
+source = "git+https://github.com/linebender/parley?rev=133754c3aaadcb3ee675d0167cd44fdb04667546#133754c3aaadcb3ee675d0167cd44fdb04667546"
+
+[[package]]
+name = "parlance"
 version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d4dcf6494b3c3efb17296ea83ed6b0040d857785b2806e66d61ef3f73f5e03ef"
+
+[[package]]
+name = "parlance"
+version = "0.1.2"
+source = "git+https://github.com/linebender/parley?rev=8c1b36c66821771aae027b117de45d94ca5ec04c#8c1b36c66821771aae027b117de45d94ca5ec04c"
+
+[[package]]
+name = "parley"
+version = "0.11.0"
+source = "git+https://github.com/linebender/parley?rev=133754c3aaadcb3ee675d0167cd44fdb04667546#133754c3aaadcb3ee675d0167cd44fdb04667546"
+dependencies = [
+ "fontique 0.11.0",
+ "hashbrown 0.17.2",
+ "linebender_resource_handle",
+ "parlance 0.1.0",
+ "parley_engine 0.11.0",
+ "skrifa 0.44.0",
+ "smallvec",
+]
 
 [[package]]
 name = "parley"
@@ -558,12 +620,33 @@ version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "61c998861be0826caf644770d2c2471af7c8167d39094dc863fa02e46de7ae73"
 dependencies = [
- "fontique",
+ "fontique 0.14.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "hashbrown 0.17.2",
  "linebender_resource_handle",
- "parlance",
- "parley_engine",
+ "parlance 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
+ "parley_engine 0.14.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "smallvec",
+]
+
+[[package]]
+name = "parley"
+version = "0.14.0"
+source = "git+https://github.com/linebender/parley?rev=8c1b36c66821771aae027b117de45d94ca5ec04c#8c1b36c66821771aae027b117de45d94ca5ec04c"
+dependencies = [
+ "fontique 0.14.0 (git+https://github.com/linebender/parley?rev=8c1b36c66821771aae027b117de45d94ca5ec04c)",
+ "hashbrown 0.17.2",
+ "linebender_resource_handle",
+ "parlance 0.1.2 (git+https://github.com/linebender/parley?rev=8c1b36c66821771aae027b117de45d94ca5ec04c)",
+ "parley_engine 0.14.0 (git+https://github.com/linebender/parley?rev=8c1b36c66821771aae027b117de45d94ca5ec04c)",
+ "smallvec",
+]
+
+[[package]]
+name = "parley_data"
+version = "0.11.0"
+source = "git+https://github.com/linebender/parley?rev=133754c3aaadcb3ee675d0167cd44fdb04667546#133754c3aaadcb3ee675d0167cd44fdb04667546"
+dependencies = [
+ "icu_properties",
 ]
 
 [[package]]
@@ -577,10 +660,47 @@ dependencies = [
 ]
 
 [[package]]
+name = "parley_data"
+version = "0.14.0"
+source = "git+https://github.com/linebender/parley?rev=8c1b36c66821771aae027b117de45d94ca5ec04c#8c1b36c66821771aae027b117de45d94ca5ec04c"
+dependencies = [
+ "icu_collections",
+ "icu_properties",
+]
+
+[[package]]
+name = "parley_emoji"
+version = "0.11.0"
+source = "git+https://github.com/linebender/parley?rev=133754c3aaadcb3ee675d0167cd44fdb04667546#133754c3aaadcb3ee675d0167cd44fdb04667546"
+
+[[package]]
 name = "parley_emoji"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5bbf00ee69c3c72a0ed82cd1a0f178db7953bbc9fb0e111a9f77e8cc9471f7a1"
+
+[[package]]
+name = "parley_emoji"
+version = "0.14.0"
+source = "git+https://github.com/linebender/parley?rev=8c1b36c66821771aae027b117de45d94ca5ec04c#8c1b36c66821771aae027b117de45d94ca5ec04c"
+
+[[package]]
+name = "parley_engine"
+version = "0.11.0"
+source = "git+https://github.com/linebender/parley?rev=133754c3aaadcb3ee675d0167cd44fdb04667546#133754c3aaadcb3ee675d0167cd44fdb04667546"
+dependencies = [
+ "fontique 0.11.0",
+ "harfrust 0.12.0",
+ "hashbrown 0.17.2",
+ "icu_normalizer",
+ "icu_properties",
+ "icu_segmenter",
+ "linebender_resource_handle",
+ "parlance 0.1.0",
+ "parley_data 0.11.0",
+ "parley_emoji 0.11.0",
+ "skrifa 0.44.0",
+]
 
 [[package]]
 name = "parley_engine"
@@ -595,9 +715,26 @@ dependencies = [
  "icu_provider",
  "icu_segmenter",
  "linebender_resource_handle",
- "parlance",
- "parley_data",
- "parley_emoji",
+ "parlance 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
+ "parley_data 0.14.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "parley_emoji 0.14.0 (registry+https://github.com/rust-lang/crates.io-index)",
+]
+
+[[package]]
+name = "parley_engine"
+version = "0.14.0"
+source = "git+https://github.com/linebender/parley?rev=8c1b36c66821771aae027b117de45d94ca5ec04c#8c1b36c66821771aae027b117de45d94ca5ec04c"
+dependencies = [
+ "harfrust 0.16.2",
+ "icu_locale_core",
+ "icu_normalizer",
+ "icu_properties",
+ "icu_provider",
+ "icu_segmenter",
+ "linebender_resource_handle",
+ "parlance 0.1.2 (git+https://github.com/linebender/parley?rev=8c1b36c66821771aae027b117de45d94ca5ec04c)",
+ "parley_data 0.14.0 (git+https://github.com/linebender/parley?rev=8c1b36c66821771aae027b117de45d94ca5ec04c)",
+ "parley_emoji 0.14.0 (git+https://github.com/linebender/parley?rev=8c1b36c66821771aae027b117de45d94ca5ec04c)",
 ]
 
 [[package]]
@@ -692,6 +829,17 @@ dependencies = [
 
 [[package]]
 name = "read-fonts"
+version = "0.41.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "046a7d674daf459825b32f5062056d6882db0d2f5a479fbd76ccfc870ac18709"
+dependencies = [
+ "bytemuck",
+ "font-types 0.12.7",
+ "once_cell",
+]
+
+[[package]]
+name = "read-fonts"
 version = "0.47.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a39d2f8f681030a7bcbbcf3e8568775ac2393afd51401a2e2133ee89e3953897"
@@ -751,7 +899,9 @@ name = "s2-textlayout"
 version = "0.0.0"
 dependencies = [
  "cosmic-text",
- "parley",
+ "parley 0.11.0",
+ "parley 0.14.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "parley 0.14.0 (git+https://github.com/linebender/parley?rev=8c1b36c66821771aae027b117de45d94ca5ec04c)",
  "rustybuzz",
  "serde",
  "serde_json",
@@ -838,6 +988,16 @@ checksum = "0c34617370ae968efb7161bb2beb517d9084659aae19e24b89e3db25b46e4564"
 dependencies = [
  "bytemuck",
  "read-fonts 0.39.2",
+]
+
+[[package]]
+name = "skrifa"
+version = "0.44.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "819ab7d62b1d3e72d9d9dea5650bac30424f9111364bb94928dbf5ecad1baa68"
+dependencies = [
+ "bytemuck",
+ "read-fonts 0.41.0",
 ]
 
 [[package]]

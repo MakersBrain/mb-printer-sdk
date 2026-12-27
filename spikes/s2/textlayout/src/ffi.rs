@@ -13,6 +13,10 @@ thread_local! {
 fn compiled() -> &'static str {
     if cfg!(feature = "parley") {
         "parley"
+    } else if cfg!(feature = "parley-shy") {
+        "parley-shy"
+    } else if cfg!(feature = "parley-827") {
+        "parley-827"
     } else if cfg!(feature = "cosmic") {
         "cosmic"
     } else {

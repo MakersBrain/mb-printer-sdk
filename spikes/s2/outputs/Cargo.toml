@@ -7,7 +7,7 @@ license = "AGPL-3.0-or-later"
 publish = false
 
 [dependencies]
-s2-textlayout = { path = "../textlayout", features = ["parley", "cosmic", "rb"] }
+s2-textlayout = { path = "../textlayout", features = ["parley", "parley-raw", "parley-shy", "parley-827", "cosmic", "rb"] }
 serde_json = "1"
 krilla = { version = "0.8", default-features = false, features = ["simple-text"] }
 fontdue = "=0.9.4"

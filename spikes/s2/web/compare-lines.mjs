@@ -7,8 +7,9 @@ import { readFileSync, existsSync } from 'node:fs';
 
 const dir = new URL('../data/', import.meta.url);
 const read = (f) => JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
-const sources = ['rb', 'parley', 'cosmic', 'chrome', 'chrome-flexruns', 'sdk5-203', 'sdk5-300'];
-const sets = ['fixtures', 'stress', '200', 'keystroke'];
+const sources = ['rb', 'parley', 'parley-shy', 'cosmic', 'chrome', 'chrome-flexruns', 'sdk5-203', 'sdk5-300'];
+// shygrid: the soft-hyphen frames at 28 to 42 mm (web/shy-corpus.mjs), when built.
+const sets = ['fixtures', 'stress', '200', 'keystroke', 'shygrid'].filter((s) => existsSync(new URL(`frames-${s}.json`, dir)));
 
 function load(source, set) {
   const f = `lines-${source}-${set}.json`;

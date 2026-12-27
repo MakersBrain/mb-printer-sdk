@@ -4,3 +4,4 @@ wasm/
 build-*.log
 *.pgm
 out/*-bbox.html
+fonts/gen/
