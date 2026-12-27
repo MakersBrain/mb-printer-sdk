@@ -4,7 +4,7 @@
 # s2-outputs shy --widths 8,80,0.25 parley-shy. Without the change (data/shy-check-wide.txt): 10,876 of 447,264
 # lines ending at a soft hyphen pass the box (DejaVu), all at box widths of 17 mm or less, all on lines whose only
 # break opportunity is that soft hyphen. With it: 100 of 435,744, all in the start-and-double frame (two soft
-# hyphens in a row) at 8 mm; the 28-42 mm check and s2-outputs diff on all four sets are unchanged.
+# hyphens in a row) at 8 to 11 mm; the 28-42 mm check and s2-outputs diff on all four sets are unchanged.
 
 diff --git a/parley/src/layout/line_break.rs b/parley/src/layout/line_break.rs
 index 428deb6..7945bfa 100644
