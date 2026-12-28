@@ -51,7 +51,10 @@ credit notifications; flow-control frames are never exposed as status replies.
 
 The portable raster slice uses integer micrometre-to-dot conversion,
 deterministic bilevel dithering, packing, and raster rotation and head fitting
-of rendered pages.
+of rendered pages. `raster::prepare` turns colour, grey and one-bit pages
+into the packed pages a plan takes: colour through v5's grey
+(`fixtures/grey-vector.json` holds the conversion), each page dithered with
+the output's raster settings and each of its regions with its own.
 
 The browser and Node package is generated reproducibly with
 `scripts/build_wasm_packages.sh`; headless Chromium and Node runtime equivalence

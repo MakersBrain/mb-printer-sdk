@@ -10,6 +10,34 @@ The first entry comes after the 0.2.0 release, which is tagged on
 `mb-printer-wasm`, so the release that ships it is a new minor version
 (`VERSIONING.md`).
 
+- Pages prepared for a mono printer in the printer module (story E4-20).
+  `mb-printer-core` gains `raster::prepare` and `prepare_page`, which turn
+  a `PrinterPage` (an `RgbaRaster`, a `GrayRaster` or a packed one-bit page,
+  with its dpi and media) into the packed `page::Page` a plan takes, with
+  `RasterSettings` (`DitherAlgorithm` and `threshold`, as the Studio v6
+  schema's output `raster` names them) and `RasterRegion`s, rectangles that
+  dither with their own settings, in order, without changing a dot outside
+  them. Colour prints as its grey over white paper, v5's `rec709_luma`
+  (`raster::grey_of`) and `flatten_on_white` (`raster::grey_over_white`);
+  the new shared vector `fixtures/grey-vector.json`, mirrored in the crate,
+  holds 1,000 colours with their grey for this SDK and mb-studio-sdk.
+  `GrayRaster` gains `from_pixels` and `dither_regions`, and `RasterError`
+  is now `Clone` and `Copy`. Every dithering mode gives the same dots as
+  before. `mb-printer-wasm` and `@makersbrain/printer-sdk` export
+  `prepare(pages, raster)`, the 12th function, typed with `PrinterPage`
+  (`RgbaPage`, `GreyPage`, `MonoPage`), `RasterSettings`, `RasterRegion` and
+  `Dither`, which returns a `MonoPage` for each page; `plan` still takes mono
+  pages only. Two codes join the 29: `prepare.invalid_page` and
+  `prepare.pages_too_large`, with 17 cases in
+  `fixtures/printer-errors.json`. In Rust, `raster_settings`,
+  `prepare_pages` and `PREPARE_INPUT_BYTES` are new. For every plan record
+  of story E2-02, the grey page v5 renders, prepared with the document's
+  setting, is the recorded page; `fixtures/protocol/page-plans.json` gains a
+  `prepared` list of three pages, checked natively, in Node and in
+  Chromium, and its cases are unchanged. The module grows from 477,679 to
+  502,116 bytes raw and from 129,375 to 138,705 bytes brotli, mostly the
+  dithering, which no export reached before.
+
 - Typed errors and byte results from the printer module (story E2-37).
   Every export of `mb-printer-wasm` and `@makersbrain/printer-sdk` that can
   fail now throws, or for `executePlan` rejects with, the safe wire error of
