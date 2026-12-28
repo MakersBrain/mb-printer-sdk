@@ -612,6 +612,14 @@ The rest of this section makes the 0.2.0 release (story E2-24 tags it).
   later one before then. Nothing in the v4 or v6 label formats, the plan
   bytes or the other exports changes.
 
+- The page-plan record `defaults v5/media-round m04s-53` holds the Studio
+  page the SDK's ellipse fix prints (mb-studio-sdk `fix/ellipse-outline`):
+  the round label's unfilled ellipse now prints its outline as the canvas
+  draws it. Its page raster, head raster and plan are re-recorded with
+  `UPDATE_THERMAL_PLANS=1` in both copies of `page-plans.json`; the plan
+  is 51,867 bytes where it was 50,129. No other case changes, and the
+  printer side plans the same bytes from the same page as before.
+
 ## 0.1.0 - 2026-08-29
 
 - Initial v4 document/schema, validation, v3 import, deterministic rendering,
