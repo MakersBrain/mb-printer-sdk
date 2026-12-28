@@ -397,7 +397,7 @@ wire error the fixture gives for each.
 ## Today's functions
 
 Each of the 12 functions that `crates/mb-printer-wasm/src/wasm/bindings.rs`
-exports today (`executePlan` at `bindings.rs:1143`), in the order of that
+exports today (`executePlan` at `bindings.rs:1193`), in the order of that
 file, and the methods that replace it. A row whose last column starts with
 **Dropped:** or **Stays outside:** gives the reason. 11 of the 12 wrap a
 plain function of `crates/mb-printer-wasm/src/lib.rs`; `executePlan` calls
