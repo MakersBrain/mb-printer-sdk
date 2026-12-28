@@ -690,7 +690,8 @@ impl RasterSettings {
 /// an image whose `rasterHint` differs from the output's `raster` (Studio v6
 /// schema). The rectangle is in dots from the page's top-left corner; the
 /// part of it outside the page is ignored. A setting left out is the page's,
-/// as a hint's member left out is the profile's.
+/// as a hint's member left out is the profile's; a setting is never `null`,
+/// which the schema's `rasterHint` does not allow either.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RasterRegion {
@@ -698,10 +699,28 @@ pub struct RasterRegion {
     pub y: i64,
     pub width: u32,
     pub height: u32,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub dither: Option<DitherAlgorithm>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub threshold: Option<u8>,
+}
+
+/// A member that is there: its value, never `null`. A member left out is
+/// `None` through `#[serde(default)]`.
+fn present<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    T::deserialize(deserializer).map(Some)
 }
 
 impl RasterRegion {
@@ -711,6 +730,13 @@ impl RasterRegion {
             dither: self.dither.unwrap_or(page.dither),
             threshold: self.threshold.unwrap_or(page.threshold),
         }
+    }
+
+    /// The dots of the rectangle on a page of `width` by `height`, the part
+    /// of it the region dithers: none when it is outside the page.
+    pub fn dots_on(&self, width: u32, height: u32) -> u64 {
+        self.area(width, height)
+            .map_or(0, |area| area.width as u64 * area.height as u64)
     }
 
     /// The part of the rectangle on a raster of `width` by `height`, or

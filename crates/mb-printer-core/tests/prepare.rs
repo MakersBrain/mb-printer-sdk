@@ -132,6 +132,43 @@ fn settings_read_the_schema_names_as_v5_does() {
         serde_json::from_str::<RasterRegion>(r#"{"x":0,"y":0,"width":1,"height":1,"invert":true}"#)
             .is_err()
     );
+    // A hint's setting is left out or given, never null, as in the schema.
+    for refused in [
+        r#"{"x":0,"y":0,"width":1,"height":1,"dither":null}"#,
+        r#"{"x":0,"y":0,"width":1,"height":1,"threshold":null}"#,
+    ] {
+        assert!(
+            serde_json::from_str::<RasterRegion>(refused).is_err(),
+            "{refused}"
+        );
+    }
+    let bare: RasterRegion = serde_json::from_str(r#"{"x":0,"y":0,"width":1,"height":1}"#).unwrap();
+    assert_eq!((bare.dither, bare.threshold), (None, None));
+    assert_eq!(
+        serde_json::to_string(&bare).unwrap(),
+        r#"{"x":0,"y":0,"width":1,"height":1}"#
+    );
+}
+
+/// The dots a region dithers are the part of its rectangle on the page.
+#[test]
+fn a_region_dithers_the_dots_of_its_rectangle_on_the_page() {
+    let dots = |x, y, width, height| {
+        region(x, y, width, height, DitherAlgorithm::Atkinson).dots_on(40, 30)
+    };
+    assert_eq!(dots(0, 0, 40, 30), 1_200);
+    assert_eq!(dots(-1, -1, 42, 32), 1_200);
+    assert_eq!(dots(-7, 20, 30, 50), 23 * 10);
+    assert_eq!(dots(39, 29, 5, 5), 1);
+    for outside in [(40, 0, 5, 5), (0, 30, 5, 5), (-5, 0, 5, 30), (3, 3, 0, 10)] {
+        let (x, y, width, height) = outside;
+        assert_eq!(dots(x, y, width, height), 0, "{outside:?}");
+    }
+    assert_eq!(dots(i64::MIN, i64::MIN, u32::MAX, u32::MAX), 0);
+    assert_eq!(
+        region(0, -5, u32::MAX, u32::MAX, DitherAlgorithm::Bayer).dots_on(u32::MAX, u32::MAX),
+        u64::from(u32::MAX) * (u64::from(u32::MAX) - 5)
+    );
 }
 
 /// A grey page without regions gives the dots `GrayRaster::dither` gives
