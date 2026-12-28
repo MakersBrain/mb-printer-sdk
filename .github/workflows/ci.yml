@@ -119,6 +119,8 @@ jobs:
         run: cd target/package/mb-printer-core-$(cat VERSION) && cargo test --locked
       - name: Check that mb-printer-core mirrors the protocol fixtures
         run: diff -qr fixtures/protocol crates/mb-printer-core/fixtures/protocol
+      - name: Check that mb-printer-core mirrors the grey conversion's shared vector
+        run: diff -q fixtures/grey-vector.json crates/mb-printer-core/fixtures/grey-vector.json
       - run: diff -q fixtures/hardware/unsigned/ql-1110nwb-ipp-inspect-2026-08-31.json crates/mb-printer-core/tests/fixtures/ql-1110nwb-ipp-inspect-2026-08-31.json && diff -q fixtures/hardware/unsigned/hl-l2375dw-ipp-inspect-2026-08-31.json crates/mb-printer-core/tests/fixtures/hl-l2375dw-ipp-inspect-2026-08-31.json
       - run: python3 scripts/generate_dependency_inventory.py && git diff --exit-code -- THIRD_PARTY_LICENSES.md
       - run: sh scripts/check_release_version.sh
