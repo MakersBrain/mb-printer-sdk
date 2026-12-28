@@ -4,9 +4,9 @@ const path = require("node:path");
 const {isDeepStrictEqual} = require("node:util");
 const wasm = require(process.argv[2]);
 // The printer module (story E2-22): its 12 exports, the execution contract,
-// the recorded pages of fixtures/protocol/page-plans.json, the status
-// replies of tests/fixtures/status-frames.json and the error codes of
-// fixtures/printer-errors.json.
+// the recorded pages of fixtures/protocol/page-plans.json and the pages it
+// prepares, the status replies of tests/fixtures/status-frames.json and the
+// error codes of fixtures/printer-errors.json.
 const expectedExports = [
   "buildInfo", "decodeIpp", "encodeIpp", "executePlan", "matchMedia", "mediaPresets", "parseStatus", "plan",
   "prepare", "printerCapabilities", "protocolPlan", "statusPlan",
@@ -50,7 +50,8 @@ for (const model of execution.models) {
 }
 // The printer side alone: the recorded pages of fixtures/protocol/page-plans.json
 // plan to the recorded plan.
-const pagePlans = JSON.parse(fs.readFileSync(path.join(__dirname, "../../fixtures/protocol/page-plans.json"), "utf8")).cases;
+const pagePlanFile = JSON.parse(fs.readFileSync(path.join(__dirname, "../../fixtures/protocol/page-plans.json"), "utf8"));
+const pagePlans = pagePlanFile.cases;
 const recordedPage = page => ({kind: "mono", width: page.raster.width, height: page.raster.height, dpi: page.dpi, pixels: new Uint8Array(Buffer.from(page.raster.packedMsbBase64, "base64")), media: page.media});
 for (const test of pagePlans) {
   const pages = test.pages.map(recordedPage);
@@ -157,6 +158,33 @@ for (const test of statusFixture.cases) {
   if (actual.status?.includes('"media":{')) namedMedia += 1;
 }
 if (namedMedia < 2) throw new Error(`parseStatus named the media of only ${namedMedia} replies`);
+// Story E4-20: prepare makes each page of the file's prepared list the
+// recorded packed page, one page or two in a call, as a MonoPage of the
+// page's dpi and media; the grey page of a v5 document prepares to that
+// document's page and plans as its case does; a mono page comes back as it
+// is.
+const preparedPage = page => ({kind: page.kind, width: page.width, height: page.height, dpi: page.dpi, pixels: new Uint8Array(Buffer.from(page.pixelsBase64, "base64")), media: page.media, ...(page.regions === undefined ? {} : {regions: page.regions})});
+const base64 = bytes => Buffer.from(bytes).toString("base64");
+for (const test of pagePlanFile.prepared) {
+  const page = preparedPage(test.page);
+  const prepared = wasm.prepare([page, page], test.raster);
+  if (!Array.isArray(prepared) || prepared.length !== 2) throw new Error(`prepare returned other than two pages: ${test.name}`);
+  for (const mono of prepared) {
+    if (JSON.stringify(Object.keys(mono)) !== '["kind","width","height","dpi","pixels","media"]' || mono.kind !== "mono" || !(mono.pixels instanceof Uint8Array)) throw new Error(`prepare returned other than a MonoPage: ${test.name}`);
+    if (mono.width !== test.prepared.width || mono.height !== test.prepared.height || mono.dpi !== test.page.dpi || !isDeepStrictEqual(mono.media, test.page.media) || base64(mono.pixels) !== test.prepared.packedMsbBase64) throw new Error(`WASM prepared page diverged: ${test.name}`);
+  }
+  if (test.document === undefined) continue;
+  const planned = pagePlans.filter(item => item.call === "single" && item.pages[0].document === test.document);
+  if (planned.length === 0) throw new Error(`no case plans ${test.document}`);
+  for (const item of planned) {
+    const actual = planText(planJson(wasm.plan(item.model, prepared.slice(0, 1), item.options)));
+    if (actual.length !== item.plan.length || actual.sha256 !== item.plan.sha256) throw new Error(`prepared page planned otherwise: ${test.name}: ${item.name}`);
+  }
+}
+{
+  const [mono] = wasm.prepare([goodPage], {});
+  if (base64(mono.pixels) !== base64(goodPage.pixels) || mono.width !== goodPage.width || !isDeepStrictEqual(mono.media, goodPage.media)) throw new Error("prepare changed a mono page");
+}
 // statusPlan returns its plan with the writes as bytes too: its actions,
 // then its protocol, and executePlan takes it written as plan JSON.
 const statusPlan = wasm.statusPlan("m110");

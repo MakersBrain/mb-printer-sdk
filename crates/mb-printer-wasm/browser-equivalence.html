@@ -40,6 +40,15 @@ try {
     try { const text = planJson(wasm.plan(test.model, pages, options)); actual = {length: new TextEncoder().encode(text).length, sha256: await hex(text)}; } catch (error) { actual = {error}; }
     if (test.plan.error !== undefined ? !sameError(actual.error, errorOf.get(test.plan.error)) : actual.length !== test.plan.length || actual.sha256 !== test.plan.sha256) throw new Error(`page plan ${test.name}`);
   }
+  // Story E4-20: prepare makes each page of the prepared list the recorded
+  // packed page, with the page's dpi and media.
+  const fromBase64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+  for (const test of pagePlans.prepared) {
+    const page = {...test.page, pixels: fromBase64(test.page.pixelsBase64)};
+    delete page.pixelsBase64;
+    const [mono] = wasm.prepare([page], test.raster);
+    if (mono.kind !== "mono" || !(mono.pixels instanceof Uint8Array) || mono.width !== test.prepared.width || mono.height !== test.prepared.height || mono.dpi !== test.page.dpi || JSON.stringify(mono.media) !== JSON.stringify(test.page.media) || btoa(String.fromCharCode(...mono.pixels)) !== test.prepared.packedMsbBase64) throw new Error(`prepared page ${test.name}`);
+  }
   // parseStatus decodes each status reply of tests/fixtures/status-frames.json
   // to the text the native tests record.
   const statusFixture = await fetch("./tests/fixtures/status-frames.json").then(response => response.json());
