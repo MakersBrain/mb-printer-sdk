@@ -114,6 +114,13 @@ jobs:
           # mb-printer-agent cannot be packaged without mb-printer-agent-proto,
           # which publish = false keeps out of the registry cargo package
           # builds; both have publish = false and are never released.
+          # Each archive builds against its siblings from the temporary
+          # registry cargo package writes, and cargo never rebuilds a
+          # registry crate of the same name and version: the restored target
+          # cache would build mb-printer-wasm against main's mb-printer-core.
+          # Cleaning the four packages drops those builds, and passes on a
+          # cold cache too, where there is nothing to clean.
+          cargo clean -p mb-printer-core -p mb-printer-executor -p mb-printer-native -p mb-printer-wasm
           cargo package --workspace --exclude mb-printer-agent --exclude mb-printer-agent-proto --locked
       - name: Test unpacked core crate archive
         run: cd target/package/mb-printer-core-$(cat VERSION) && cargo test --locked
