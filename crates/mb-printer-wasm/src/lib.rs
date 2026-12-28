@@ -460,10 +460,74 @@ fn plan_pages(
 /// calls, a page or a few at a time, and planned in one.
 pub const PREPARE_INPUT_BYTES: usize = PLAN_OUTPUT_BYTES;
 
-/// The most regions one page of `prepare` has. A region is an image whose
-/// own raster hint differs from the output's; more than this on one label is
-/// no design, and each region dithers its own rectangle again.
+/// The most regions one `prepare` call takes, its pages together. A region
+/// is an image whose own raster hint differs from the output's; more than
+/// this in one call is no design. One cap for the call bounds each page too,
+/// and refuses a request with one code however its regions are spread.
 pub const PREPARE_MAX_REGIONS: usize = 10_000;
+
+/// `prepare.invalid_page` for the page at `index` of a `prepare` call, with
+/// the field at fault. The text names the call, so that it never stands for
+/// `page.invalid` too.
+pub(crate) fn prepare_page_fault(
+    index: u32,
+    field: Option<&'static str>,
+    what: &str,
+) -> PrinterError {
+    PrinterError::new(
+        ErrorCode::PrepareInvalidPage,
+        format!("page {index} to prepare: {what}"),
+    )
+    .with_details(ErrorDetails {
+        page: Some(index),
+        field,
+        ..ErrorDetails::default()
+    })
+}
+
+/// `prepare.invalid_page` for the regions of the page at `page`, with the
+/// region's index as `item` when one region is at fault.
+pub(crate) fn prepare_region_fault(page: u32, item: Option<u32>, what: &str) -> PrinterError {
+    let what = match item {
+        Some(item) => format!("region {item}: {what}"),
+        None => what.to_owned(),
+    };
+    let error = prepare_page_fault(page, Some("/regions"), &what);
+    let details = ErrorDetails {
+        item,
+        ..*error.details()
+    };
+    error.with_details(details)
+}
+
+/// `prepare.pages_too_large` with its text, and with the page and field at
+/// which the call passes a cap of its regions.
+fn prepare_too_large(text: &str, page: Option<u32>) -> PrinterError {
+    let error = PrinterError::new(ErrorCode::PreparePagesTooLarge, text);
+    match page {
+        Some(page) => error.with_details(ErrorDetails {
+            page: Some(page),
+            field: Some("/regions"),
+            ..ErrorDetails::default()
+        }),
+        None => error,
+    }
+}
+
+/// More pages than one `prepare` call takes, as many as a batch job.
+pub(crate) fn prepare_too_many_pages() -> PrinterError {
+    prepare_too_large("more pages than one call prepares", None)
+}
+
+/// Pixels over `PREPARE_INPUT_BYTES` together.
+pub(crate) fn prepare_too_many_bytes() -> PrinterError {
+    prepare_too_large("pages to prepare exceed processing limit", None)
+}
+
+/// More regions than `PREPARE_MAX_REGIONS` together, passed at `page`.
+pub(crate) fn prepare_too_many_regions(page: u32) -> PrinterError {
+    prepare_too_large("more regions than one call prepares", Some(page))
+}
 
 /// The raster settings of a `prepare` call: an object of an output
 /// profile's `raster` in the Studio v6 schema, `dither` and `threshold`,
@@ -480,34 +544,145 @@ pub fn raster_settings(value: &serde_json::Value) -> Result<raster::RasterSettin
             "raster settings must be an object",
         ));
     }
-    serde_json::from_value(value.clone()).map_err(|error| {
-        PrinterError::new(
-            ErrorCode::RequestInvalidArgument,
-            format!("raster settings: {error}"),
-        )
-    })
+    serde_json::from_value(value.clone()).map_err(|error| raster_settings_fault(&error.to_string()))
+}
+
+/// `request.invalid_argument` for raster settings the schema does not allow.
+pub(crate) fn raster_settings_fault(what: &str) -> PrinterError {
+    PrinterError::new(
+        ErrorCode::RequestInvalidArgument,
+        format!("raster settings: {what}"),
+    )
+}
+
+/// The region at `item` of the page at `page` of a `prepare` call: an
+/// object of an image's `rasterHint` area (`raster::RasterRegion`).
+///
+/// # Errors
+///
+/// `prepare.invalid_page` at `/regions`, with the region's index as `item`,
+/// for a value that is not an object, or an object with another member, a
+/// member of another type or range, or a setting that is `null`.
+pub fn raster_region(
+    value: &serde_json::Value,
+    page: u32,
+    item: u32,
+) -> Result<raster::RasterRegion, PrinterError> {
+    if !value.is_object() {
+        return Err(prepare_region_fault(page, Some(item), "not an object"));
+    }
+    serde_json::from_value(value.clone())
+        .map_err(|error| prepare_region_fault(page, Some(item), &error.to_string()))
+}
+
+/// Checks a `prepare` call against its caps before any page is dithered:
+/// at most `PlanLimits::max_batch_pages` pages; at most
+/// `PREPARE_INPUT_BYTES` of pixels together; at most
+/// `PlanLimits::max_page_pixels` pixels a page; at most
+/// `PREPARE_MAX_REGIONS` regions together; and regions that dither at most
+/// as many dots as the call's grey and colour pages hold together plus the
+/// largest of them, so that the regions at most double the dithering of a
+/// call of one page and add a page's to a longer one. A region's dots are the
+/// part of its rectangle on its page (`RasterRegion::dots_on`).
+///
+/// # Errors
+///
+/// `prepare.pages_too_large` for a cap of the call, with the page and
+/// `/regions` for a cap of the regions, and `prepare.invalid_page` for a
+/// page over the page pixels.
+pub fn check_prepare(pages: &[raster::PrinterPage]) -> Result<(), PrinterError> {
+    let limits = plan_limits();
+    if pages.len() > limits.max_batch_pages {
+        return Err(prepare_too_many_pages());
+    }
+    let mut bytes = 0u64;
+    let mut budget = 0u64;
+    let mut largest = 0u64;
+    let mut regions = 0usize;
+    for (index, page) in pages.iter().enumerate() {
+        let index = u32::try_from(index).unwrap_or(u32::MAX);
+        let (width, height, length, page_regions) = match &page.form {
+            raster::PageForm::Rgba { raster, regions } => (
+                raster.width,
+                raster.height,
+                raster.pixels.len(),
+                regions.len(),
+            ),
+            raster::PageForm::Grey { raster, regions } => (
+                raster.width,
+                raster.height,
+                raster.pixels.len(),
+                regions.len(),
+            ),
+            raster::PageForm::Mono(raster) => {
+                (raster.width(), raster.height(), raster.bytes().len(), 0)
+            }
+        };
+        bytes = bytes.saturating_add(length as u64);
+        if bytes > PREPARE_INPUT_BYTES as u64 {
+            return Err(prepare_too_many_bytes());
+        }
+        let dots = u64::from(width) * u64::from(height);
+        if dots > limits.max_page_pixels {
+            return Err(prepare_page_fault(
+                index,
+                None,
+                &raster::RasterError::Dimensions.to_string(),
+            ));
+        }
+        regions = regions.saturating_add(page_regions);
+        if regions > PREPARE_MAX_REGIONS {
+            return Err(prepare_too_many_regions(index));
+        }
+        if !matches!(page.form, raster::PageForm::Mono(_)) {
+            budget += dots;
+            largest = largest.max(dots);
+        }
+    }
+    let budget = budget + largest;
+    let mut dithered = 0u64;
+    for (index, page) in pages.iter().enumerate() {
+        let (width, height, regions) = match &page.form {
+            raster::PageForm::Rgba { raster, regions } => (raster.width, raster.height, regions),
+            raster::PageForm::Grey { raster, regions } => (raster.width, raster.height, regions),
+            raster::PageForm::Mono(_) => continue,
+        };
+        for region in regions {
+            dithered = dithered.saturating_add(region.dots_on(width, height));
+            if dithered > budget {
+                return Err(prepare_too_large(
+                    "regions cover more dots than one call prepares",
+                    Some(u32::try_from(index).unwrap_or(u32::MAX)),
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Prepares pages for a mono printer (story E4-20): each page as the packed
 /// one-bit page `plan` takes, with its dpi and media, as
 /// `raster::prepare` makes it with `settings`: a colour page through its
 /// grey over white paper, a grey page dithered with `settings` and each of
-/// its regions with its own, a one-bit page as it is.
+/// its regions with its own, a one-bit page as it is. The call is checked
+/// against its caps first (`check_prepare`).
 ///
 /// # Errors
 ///
-/// `prepare.invalid_page`, with the page's index, for a page whose pixels do
-/// not match its size, which the bindings refuse before.
+/// The errors of `check_prepare`, and `prepare.invalid_page`, with the
+/// page's index, for a page whose pixels do not match its size, which the
+/// bindings refuse before.
 pub fn prepare_pages(
     pages: &[raster::PrinterPage],
     settings: raster::RasterSettings,
 ) -> Result<Vec<page::Page>, PrinterError> {
+    check_prepare(pages)?;
     raster::prepare(pages, settings).map_err(|error| {
-        PrinterError::new(ErrorCode::PrepareInvalidPage, error.to_string()).with_details(
-            ErrorDetails {
-                page: u32::try_from(error.page).ok(),
-                ..ErrorDetails::default()
-            },
+        let field = matches!(error.source, raster::RasterError::Length).then_some("/pixels");
+        prepare_page_fault(
+            u32::try_from(error.page).unwrap_or(u32::MAX),
+            field,
+            &error.source.to_string(),
         )
     })
 }

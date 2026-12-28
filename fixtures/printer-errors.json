@@ -1725,7 +1725,7 @@
         },
         {}
       ],
-      "native": false,
+      "native": true,
       "text": "more pages than one call prepares",
       "error": {
         "version": 1,
@@ -2076,7 +2076,7 @@
         ],
         {}
       ],
-      "native": false,
+      "native": true,
       "text": "page 0 to prepare: region 1: unknown field `e2-37-marker`, expected one of `x`, `y`, `width`, `height`, `dither`, `threshold`",
       "error": {
         "version": 1,
@@ -2120,7 +2120,7 @@
         ],
         {}
       ],
-      "native": false,
+      "native": true,
       "text": "page 0 to prepare: region 0: unknown variant `e2-37-marker`, expected one of `auto`, `threshold`, `bayer`, `floyd-steinberg`, `atkinson`",
       "error": {
         "version": 1,
@@ -2128,6 +2128,383 @@
         "message": "A page is not a colour, grey or one-bit page of its size, resolution and media.",
         "details": {
           "item": 0,
+          "page": 0,
+          "field": "/regions"
+        }
+      }
+    },
+    {
+      "name": "a region whose dither is null",
+      "export": "prepare",
+      "args": [
+        [
+          {
+            "dpi": 203,
+            "height": 1,
+            "kind": "grey",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 2
+            },
+            "regions": [
+              {
+                "dither": null,
+                "height": 1,
+                "width": 1,
+                "x": 0,
+                "y": 0
+              }
+            ],
+            "width": 2
+          }
+        ],
+        {}
+      ],
+      "native": true,
+      "text": "page 0 to prepare: region 0: invalid type: null, expected string or map",
+      "error": {
+        "version": 1,
+        "code": "prepare.invalid_page",
+        "message": "A page is not a colour, grey or one-bit page of its size, resolution and media.",
+        "details": {
+          "item": 0,
+          "page": 0,
+          "field": "/regions"
+        }
+      }
+    },
+    {
+      "name": "a region whose threshold is null",
+      "export": "prepare",
+      "args": [
+        [
+          {
+            "dpi": 203,
+            "height": 1,
+            "kind": "grey",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 2
+            },
+            "regions": [
+              {
+                "height": 1,
+                "threshold": null,
+                "width": 1,
+                "x": 0,
+                "y": 0
+              }
+            ],
+            "width": 2
+          }
+        ],
+        {}
+      ],
+      "native": true,
+      "text": "page 0 to prepare: region 0: invalid type: null, expected u8",
+      "error": {
+        "version": 1,
+        "code": "prepare.invalid_page",
+        "message": "A page is not a colour, grey or one-bit page of its size, resolution and media.",
+        "details": {
+          "item": 0,
+          "page": 0,
+          "field": "/regions"
+        }
+      }
+    },
+    {
+      "name": "a region with a long string member",
+      "export": "prepare",
+      "args": [
+        [
+          {
+            "dpi": 203,
+            "height": 1,
+            "kind": "grey",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 2
+            },
+            "regions": [
+              {
+                "dither": {
+                  "$string": "e2-37-marker",
+                  "$times": 6
+                },
+                "height": 1,
+                "width": 1,
+                "x": 0,
+                "y": 0
+              }
+            ],
+            "width": 2
+          }
+        ],
+        {}
+      ],
+      "native": false,
+      "text": "page 0 to prepare: region 0: a string member over 64 characters",
+      "error": {
+        "version": 1,
+        "code": "prepare.invalid_page",
+        "message": "A page is not a colour, grey or one-bit page of its size, resolution and media.",
+        "details": {
+          "item": 0,
+          "page": 0,
+          "field": "/regions"
+        }
+      }
+    },
+    {
+      "name": "a region with a long member name",
+      "export": "prepare",
+      "args": [
+        [
+          {
+            "dpi": 203,
+            "height": 1,
+            "kind": "grey",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 2
+            },
+            "regions": [
+              {
+                "e2-37-marker-e2-37-marker-e2-37-marker": 1,
+                "height": 1,
+                "width": 1,
+                "x": 0,
+                "y": 0
+              }
+            ],
+            "width": 2
+          }
+        ],
+        {}
+      ],
+      "native": false,
+      "text": "page 0 to prepare: region 0: a member name over 32 characters",
+      "error": {
+        "version": 1,
+        "code": "prepare.invalid_page",
+        "message": "A page is not a colour, grey or one-bit page of its size, resolution and media.",
+        "details": {
+          "item": 0,
+          "page": 0,
+          "field": "/regions"
+        }
+      }
+    },
+    {
+      "name": "raster settings with a long string member",
+      "export": "prepare",
+      "args": [
+        [
+          {
+            "dpi": 203,
+            "height": 1,
+            "kind": "grey",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 2
+            },
+            "width": 2
+          }
+        ],
+        {
+          "dither": {
+            "$string": "e2-37-marker",
+            "$times": 6
+          }
+        }
+      ],
+      "native": false,
+      "text": "raster settings: a string member over 64 characters",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_argument",
+        "message": "An argument of the call is not one the printer module accepts."
+      }
+    },
+    {
+      "name": "more regions than one call prepares",
+      "export": "prepare",
+      "args": [
+        [
+          {
+            "dpi": 203,
+            "height": 1,
+            "kind": "grey",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 2
+            },
+            "regions": {
+              "$repeat": {
+                "height": 1,
+                "width": 1,
+                "x": 0,
+                "y": 0
+              },
+              "$times": 10001
+            },
+            "width": 2
+          }
+        ],
+        {}
+      ],
+      "native": true,
+      "text": "more regions than one call prepares",
+      "error": {
+        "version": 1,
+        "code": "prepare.pages_too_large",
+        "message": "There are more pages or pixels than the printer module prepares in one call.",
+        "details": {
+          "page": 0,
+          "field": "/regions"
+        }
+      }
+    },
+    {
+      "name": "more regions than one call prepares across two pages",
+      "export": "prepare",
+      "args": [
+        [
+          {
+            "dpi": 203,
+            "height": 1,
+            "kind": "grey",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 2
+            },
+            "regions": {
+              "$repeat": {
+                "height": 1,
+                "width": 1,
+                "x": 0,
+                "y": 0
+              },
+              "$times": 5000
+            },
+            "width": 2
+          },
+          {
+            "dpi": 203,
+            "height": 1,
+            "kind": "grey",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 2
+            },
+            "regions": {
+              "$repeat": {
+                "height": 1,
+                "width": 1,
+                "x": 0,
+                "y": 0
+              },
+              "$times": 5001
+            },
+            "width": 2
+          }
+        ],
+        {}
+      ],
+      "native": true,
+      "text": "more regions than one call prepares",
+      "error": {
+        "version": 1,
+        "code": "prepare.pages_too_large",
+        "message": "There are more pages or pixels than the printer module prepares in one call.",
+        "details": {
+          "page": 1,
+          "field": "/regions"
+        }
+      }
+    },
+    {
+      "name": "regions over the dots of one call",
+      "export": "prepare",
+      "args": [
+        [
+          {
+            "dpi": 203,
+            "height": 1,
+            "kind": "grey",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 2
+            },
+            "regions": [
+              {
+                "height": 1,
+                "width": 2,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "height": 1,
+                "width": 2,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "height": 1,
+                "width": 2,
+                "x": 0,
+                "y": 0
+              }
+            ],
+            "width": 2
+          }
+        ],
+        {}
+      ],
+      "native": true,
+      "text": "regions cover more dots than one call prepares",
+      "error": {
+        "version": 1,
+        "code": "prepare.pages_too_large",
+        "message": "There are more pages or pixels than the printer module prepares in one call.",
+        "details": {
           "page": 0,
           "field": "/regions"
         }

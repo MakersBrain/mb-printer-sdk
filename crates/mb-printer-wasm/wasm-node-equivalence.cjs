@@ -184,6 +184,34 @@ for (const test of pagePlanFile.prepared) {
 {
   const [mono] = wasm.prepare([goodPage], {});
   if (base64(mono.pixels) !== base64(goodPage.pixels) || mono.width !== goodPage.width || !isDeepStrictEqual(mono.media, goodPage.media)) throw new Error("prepare changed a mono page");
+  // A mono page's regions are not read.
+  if (base64(wasm.prepare([{...goodPage, regions: "e2-37-marker"}], {})[0].pixels) !== base64(goodPage.pixels)) throw new Error("prepare read a mono page's regions");
+}
+// The caps of a call, taken at the cap: 1,000 pages, 10,000 regions, and
+// regions over twice the dots of the one page of a call. One more of each is
+// a case of fixtures/printer-errors.json.
+{
+  const media = {widthUm: 10000, heightUm: 10000, continuous: false};
+  const greyPage = (width, height, regions) => ({kind: "grey", width, height, dpi: 203, pixels: new Uint8Array(width * height).fill(128), media, ...(regions === undefined ? {} : {regions})});
+  if (wasm.prepare(Array(1000).fill(greyPage(1, 1)), {}).length !== 1000) throw new Error("prepare refused 1,000 pages");
+  if (wasm.prepare([greyPage(100, 100, Array(10000).fill({x: 0, y: 0, width: 1, height: 1, dither: "atkinson"}))], {}).length !== 1) throw new Error("prepare refused 10,000 regions");
+  const whole = {x: 0, y: 0, width: 10, height: 10, dither: "floyd-steinberg"};
+  const [twice] = wasm.prepare([greyPage(10, 10, [whole, {...whole, dither: "bayer"}])], {});
+  const [bayer] = wasm.prepare([greyPage(10, 10)], {dither: "bayer"});
+  if (base64(twice.pixels) !== base64(bayer.pixels)) throw new Error("the last of two whole-page regions did not win");
+  // Raster settings and regions are read member by member: a member left
+  // undefined is left out, and a getter that throws is refused, the
+  // regions' own getter included.
+  if (base64(wasm.prepare([greyPage(10, 10, [{...whole, dither: undefined, threshold: undefined}])], {dither: "bayer", threshold: undefined})[0].pixels) !== base64(bayer.pixels)) throw new Error("prepare read an undefined member");
+  const refusal = (pages, raster = {}) => { try { wasm.prepare(pages, raster); } catch (error) { return error; } throw new Error("prepare accepted a throwing getter"); };
+  const throws = object => Object.defineProperty(object, "dither", {enumerable: true, get() { throw new Error("e2-37-marker"); }});
+  for (const [error, code, details] of [
+    [refusal([Object.defineProperty(greyPage(2, 1), "regions", {get() { throw new Error("e2-37-marker"); }})]), "prepare.invalid_page", {page: 0, field: "/regions"}],
+    [refusal([greyPage(2, 1), greyPage(2, 1, [whole, throws({x: 0, y: 0, width: 1, height: 1})])]), "prepare.invalid_page", {item: 1, page: 1, field: "/regions"}],
+    [refusal([greyPage(2, 1)], throws({})), "request.invalid_argument", undefined],
+  ]) {
+    if (!isPlainObject(error) || error.code !== code || !isDeepStrictEqual(error.details, details) || JSON.stringify(error).includes("e2-37-marker")) throw new Error(`prepare refused a throwing getter otherwise: ${JSON.stringify(error)}`);
+  }
 }
 // statusPlan returns its plan with the writes as bytes too: its actions,
 // then its protocol, and executePlan takes it written as plan JSON.

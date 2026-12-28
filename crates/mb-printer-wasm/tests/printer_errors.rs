@@ -51,7 +51,7 @@ const MARKER: &str = "e2-37-marker";
 /// The cases whose requests cannot carry the marker: they hold only
 /// numbers, bytes, the names of bundled models and option values, none of
 /// which a message could quote as text.
-const UNMARKED: [&str; 46] = [
+const UNMARKED: [&str; 51] = [
     "status frames over the encoded input limit together",
     "IPP limits below the header",
     "a model that is not a string",
@@ -98,6 +98,11 @@ const UNMARKED: [&str; 46] = [
     "a page to prepare with a dpi of 0",
     "a page to prepare over the page pixels",
     "a page over the pixel bytes of one call",
+    "a region whose dither is null",
+    "a region whose threshold is null",
+    "more regions than one call prepares",
+    "more regions than one call prepares across two pages",
+    "regions over the dots of one call",
 ];
 
 fn workspace() -> PathBuf {
@@ -160,40 +165,46 @@ fn page(value: &Value) -> page::Page {
 }
 
 /// A page of `prepare` as the bindings read it from JavaScript: a grey,
-/// colour or mono page, the regions of the first two read as JSON.
-fn printer_page(value: &Value) -> raster::PrinterPage {
+/// colour or mono page, each region of the first two read as
+/// `raster_region` reads it.
+fn printer_page(value: &Value, index: u32) -> Result<raster::PrinterPage, PrinterError> {
     let dimension = |name: &str| u32::try_from(value[name].as_u64().unwrap()).unwrap();
     let (width, height, pixels) = (
         dimension("width"),
         dimension("height"),
         bytes(&value["pixels"]),
     );
-    let regions = || -> Vec<raster::RasterRegion> {
-        value
-            .get("regions")
-            .map(|regions| serde_json::from_value(regions.clone()).unwrap())
-            .unwrap_or_default()
+    let regions = || -> Result<Vec<raster::RasterRegion>, PrinterError> {
+        value.get("regions").map_or(Ok(Vec::new()), |regions| {
+            list(regions)
+                .iter()
+                .enumerate()
+                .map(|(item, region)| {
+                    mb_printer_wasm::raster_region(region, index, u32::try_from(item).unwrap())
+                })
+                .collect()
+        })
     };
     let form = match value["kind"].as_str().unwrap() {
         "grey" => raster::PageForm::Grey {
             raster: raster::GrayRaster::from_pixels(width, height, pixels, u64::MAX).unwrap(),
-            regions: regions(),
+            regions: regions()?,
         },
         "rgba" => raster::PageForm::Rgba {
             raster: raster::RgbaRaster::from_pixels(width, height, pixels, u64::MAX).unwrap(),
-            regions: regions(),
+            regions: regions()?,
         },
         _ => {
             let page = page(value);
-            return raster::PrinterPage {
+            return Ok(raster::PrinterPage {
                 form: raster::PageForm::Mono(page.raster),
                 dpi: page.dpi,
                 media: page.media,
-            };
+            });
         }
     };
     let media = &value["media"];
-    raster::PrinterPage {
+    Ok(raster::PrinterPage {
         form,
         dpi: u16::try_from(value["dpi"].as_u64().unwrap()).unwrap(),
         media: page::MediaSpec {
@@ -201,7 +212,7 @@ fn printer_page(value: &Value) -> raster::PrinterPage {
             height_um: media["heightUm"].as_i64().unwrap(),
             continuous: media["continuous"].as_bool().unwrap(),
         },
-    }
+    })
 }
 
 /// The export of a native case, run through the Rust function it wraps:
@@ -213,14 +224,19 @@ fn run(export: &str, args: &[Value]) -> PrinterError {
             let pages: Vec<page::Page> = list(&args[1]).iter().map(page).collect();
             mb_printer_wasm::plan_bytes(&model(), &pages, &string(&args[2])).map(drop)
         }
-        // The bindings read the pages, then the raster settings, which
-        // `raster_settings` reads as JSON.
-        "prepare" => {
-            let pages: Vec<raster::PrinterPage> = list(&args[0]).iter().map(printer_page).collect();
-            mb_printer_wasm::raster_settings(&args[1])
-                .and_then(|settings| mb_printer_wasm::prepare_pages(&pages, settings))
-                .map(drop)
-        }
+        // The bindings read the raster settings, which `raster_settings`
+        // reads as JSON, then the pages, each region as `raster_region`
+        // reads it, then prepare them, checking the caps first.
+        "prepare" => mb_printer_wasm::raster_settings(&args[1])
+            .and_then(|settings| {
+                let pages = list(&args[0])
+                    .iter()
+                    .enumerate()
+                    .map(|(index, page)| printer_page(page, u32::try_from(index).unwrap()))
+                    .collect::<Result<Vec<_>, _>>()?;
+                mb_printer_wasm::prepare_pages(&pages, settings)
+            })
+            .map(drop),
         "parseStatus" => {
             let frames: Vec<Vec<u8>> = list(&args[1]).iter().map(bytes).collect();
             mb_printer_wasm::parse_status_json(&model(), &frames).map(drop)

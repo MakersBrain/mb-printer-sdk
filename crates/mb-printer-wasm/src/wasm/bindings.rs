@@ -599,18 +599,18 @@ fn invalid_page(
     what: &str,
 ) -> PrinterError {
     // The texts differ as the codes do: a text stands for one code.
-    let (code, text) = match call {
-        PageCall::Plan => (ErrorCode::PageInvalid, format!("page {index}: {what}")),
-        PageCall::Prepare => (
-            ErrorCode::PrepareInvalidPage,
-            format!("page {index} to prepare: {what}"),
-        ),
-    };
-    PrinterError::new(code, text).with_details(ErrorDetails {
-        page: Some(index),
-        field,
-        ..ErrorDetails::default()
-    })
+    match call {
+        PageCall::Plan => {
+            PrinterError::new(ErrorCode::PageInvalid, format!("page {index}: {what}")).with_details(
+                ErrorDetails {
+                    page: Some(index),
+                    field,
+                    ..ErrorDetails::default()
+                },
+            )
+        }
+        PageCall::Prepare => super::prepare_page_fault(index, field, what),
+    }
 }
 
 /// The page at `index` of a `plan` or `prepare` call, checked and its pixels
@@ -769,13 +769,8 @@ fn read_printer_pages(
 ) -> Result<Vec<mb_printer_core::raster::PrinterPage>, PrinterError> {
     use mb_printer_core::raster::{GrayRaster, PackedMonoRaster, PageForm, RgbaRaster};
     let max_pixels = super::plan_limits().max_page_pixels;
-    let too_large = || {
-        PrinterError::new(
-            ErrorCode::PreparePagesTooLarge,
-            "pages to prepare exceed processing limit",
-        )
-    };
     let mut total = 0u64;
+    let mut regions = 0usize;
     let mut read = Vec::new();
     for index in 0..count {
         let item = element(pages, index);
@@ -785,7 +780,7 @@ fn read_printer_pages(
             PageCall::Prepare,
             &mut total,
             super::PREPARE_INPUT_BYTES as u64,
-            &too_large,
+            &super::prepare_too_many_bytes,
         )?;
         let fault = |error| raster_error(PageCall::Prepare, index, error);
         let (width, height, bytes) = (page.width, page.height, page.bytes);
@@ -795,11 +790,11 @@ fn read_printer_pages(
             ),
             PageKind::Grey => PageForm::Grey {
                 raster: GrayRaster::from_pixels(width, height, bytes, max_pixels).map_err(fault)?,
-                regions: read_regions(&item, index)?,
+                regions: read_regions(&item, index, &mut regions)?,
             },
             PageKind::Rgba => PageForm::Rgba {
                 raster: RgbaRaster::from_pixels(width, height, bytes, max_pixels).map_err(fault)?,
-                regions: read_regions(&item, index)?,
+                regions: read_regions(&item, index, &mut regions)?,
             },
         };
         read.push(mb_printer_core::raster::PrinterPage {
@@ -812,67 +807,125 @@ fn read_printer_pages(
 }
 
 /// The regions of a colour or grey page of `prepare`: none when `regions` is
-/// left out (`undefined`), else an array of at most `PREPARE_MAX_REGIONS`
-/// objects, its length read before any region, each read as the JSON value
-/// `json_value` gives it into a `RasterRegion`, which refuses another member
-/// or a value of another type or range. A fault is `prepare.invalid_page` at
-/// `/regions`, with the region's index as `item`.
+/// left out (`undefined`), else an array whose length is read before any
+/// region and added to `total`, the regions of the call so far, which is at
+/// most `PREPARE_MAX_REGIONS` (`prepare.pages_too_large`). Each region is an
+/// object read member by member (`settings_object`) into a `RasterRegion`
+/// (`raster_region`), which refuses another member, a member of another
+/// type or range, and a setting that is `null`. A fault is
+/// `prepare.invalid_page` at `/regions`, with the region's index as `item`;
+/// a `regions` getter or proxy trap that throws is one.
 fn read_regions(
     page: &JsValue,
     index: u32,
+    total: &mut usize,
 ) -> Result<Vec<mb_printer_core::raster::RasterRegion>, PrinterError> {
-    let regions = get(page, "regions");
+    let not_array = || super::prepare_region_fault(index, None, "regions must be an array");
+    let regions =
+        js_sys::Reflect::get(page, &JsValue::from_str("regions")).map_err(|_| not_array())?;
     if regions.is_undefined() {
         return Ok(Vec::new());
     }
-    let invalid = |item: Option<u32>, what: &str| {
-        let error = invalid_page(PageCall::Prepare, index, Some("/regions"), what);
-        let details = ErrorDetails {
-            item,
-            ..*error.details()
-        };
-        error.with_details(details)
-    };
-    let count = array_length(&regions, ErrorCode::PrepareInvalidPage, "")
-        .map_err(|_| invalid(None, "regions must be an array"))?;
-    if count as usize > super::PREPARE_MAX_REGIONS {
-        return Err(invalid(None, "more regions than a page takes"));
+    let count =
+        array_length(&regions, ErrorCode::PrepareInvalidPage, "").map_err(|_| not_array())?;
+    *total = total.saturating_add(count as usize);
+    if *total > super::PREPARE_MAX_REGIONS {
+        return Err(super::prepare_too_many_regions(index));
     }
     let mut read = Vec::with_capacity(count as usize);
     for item in 0..count {
         let region = element(&regions, item);
-        let not_object = || invalid(Some(item), &format!("region {item}: not an object"));
+        let fault = |what: &str| super::prepare_region_fault(index, Some(item), what);
         if !region.is_object() || array_length(&region, ErrorCode::PrepareInvalidPage, "").is_ok() {
-            return Err(not_object());
+            return Err(fault("not an object"));
         }
-        let value = json_value(&region)
-            .map_err(|_| not_object())?
-            .ok_or_else(not_object)?;
-        read.push(
-            serde_json::from_value(value)
-                .map_err(|error| invalid(Some(item), &format!("region {item}: {error}")))?,
-        );
+        let value = settings_object(&region, &REGION_MEMBERS).map_err(fault)?;
+        read.push(super::raster_region(&value, index, item)?);
     }
     Ok(read)
 }
 
-/// The raster settings of a `prepare` call: a plain object, read as the JSON
-/// value `json_value` gives it (`raster_settings`). An array, `null`, a
-/// value of another type, or an object whose getter, proxy trap or `toJSON`
-/// throws is `request.invalid_argument`.
+/// The members of a region (`raster::RasterRegion`).
+const REGION_MEMBERS: [&str; 6] = ["x", "y", "width", "height", "dither", "threshold"];
+
+/// The members of raster settings (`raster::RasterSettings`).
+const RASTER_MEMBERS: [&str; 2] = ["dither", "threshold"];
+
+/// The longest member name `settings_object` reads, in UTF-16 code units.
+const MEMBER_NAME_UNITS: u32 = 32;
+
+/// The longest string member `settings_object` reads, in UTF-16 code units:
+/// the longest the schema allows is `"floyd-steinberg"`.
+const MEMBER_STRING_UNITS: u32 = 64;
+
+/// A settings object of `prepare`, raster settings or a region, as the JSON
+/// object serde reads, its members read one by one with `Reflect`, never
+/// through `JSON.stringify`, so that nothing larger than the members need is
+/// copied into WebAssembly. A member whose value JSON leaves out
+/// (`undefined`, a function, a symbol) is left out; a string, boolean,
+/// number or `null` is read as `json_value` reads it; an array or object
+/// stands as an empty one, which serde refuses for its type. The first
+/// member that is not one of `members` is kept, with `null`, and ends the
+/// reading, so that serde names it as another member however many follow. A
+/// member name over `MEMBER_NAME_UNITS` or a string over
+/// `MEMBER_STRING_UNITS` is refused without being copied, and so is an object
+/// whose keys or members a getter or proxy trap cannot give.
+fn settings_object(object: &JsValue, members: &[&str]) -> Result<serde_json::Value, &'static str> {
+    const UNREADABLE: &str = "a member could not be read";
+    let keys = js_sys::Reflect::own_keys(object).map_err(|_| UNREADABLE)?;
+    let mut map = serde_json::Map::new();
+    for key in keys.iter() {
+        let Some(units) = key
+            .dyn_ref::<js_sys::JsString>()
+            .map(js_sys::JsString::length)
+        else {
+            continue;
+        };
+        if units > MEMBER_NAME_UNITS {
+            return Err("a member name over 32 characters");
+        }
+        let Some(name) = key.as_string() else {
+            continue;
+        };
+        if !members.contains(&name.as_str()) {
+            map.insert(name, serde_json::Value::Null);
+            break;
+        }
+        let value = js_sys::Reflect::get(object, &key).map_err(|_| UNREADABLE)?;
+        let read = if value.is_undefined() || value.is_function() || value.is_symbol() {
+            continue;
+        } else if let Some(text) = value.dyn_ref::<js_sys::JsString>() {
+            if text.length() > MEMBER_STRING_UNITS {
+                return Err("a string member over 64 characters");
+            }
+            json_value(&value).map_err(|_| UNREADABLE)?
+        } else if value.as_bool().is_some() || value.as_f64().is_some() || value.is_null() {
+            json_value(&value).map_err(|_| UNREADABLE)?
+        } else if array_length(&value, ErrorCode::PrepareInvalidPage, "").is_ok() {
+            Some(serde_json::Value::Array(Vec::new()))
+        } else {
+            Some(serde_json::Value::Object(serde_json::Map::new()))
+        };
+        if let Some(read) = read {
+            map.insert(name, read);
+        }
+    }
+    Ok(serde_json::Value::Object(map))
+}
+
+/// The raster settings of a `prepare` call: a plain object, read member by
+/// member (`settings_object`) and then as `raster_settings` reads JSON. An
+/// array, `null` or a value of another type is `request.invalid_argument`,
+/// and so is an object whose keys or members a getter or proxy trap cannot
+/// give.
 fn read_raster(raster: &JsValue) -> Result<mb_printer_core::raster::RasterSettings, PrinterError> {
-    let not_object = || {
-        PrinterError::new(
+    if !raster.is_object() || array_length(raster, ErrorCode::RequestInvalidArgument, "").is_ok() {
+        return Err(PrinterError::new(
             ErrorCode::RequestInvalidArgument,
             "raster settings must be an object",
-        )
-    };
-    if !raster.is_object() || array_length(raster, ErrorCode::RequestInvalidArgument, "").is_ok() {
-        return Err(not_object());
+        ));
     }
-    let value = json_value(raster)
-        .map_err(|_| not_object())?
-        .ok_or_else(not_object)?;
+    let value = settings_object(raster, &RASTER_MEMBERS).map_err(super::raster_settings_fault)?;
     super::raster_settings(&value)
 }
 
@@ -1106,10 +1159,7 @@ pub fn prepare(
     // As many pages as a batch job takes; more are refused before any is
     // read.
     if count as usize > super::plan_limits().max_batch_pages {
-        return Err(wire_code(
-            ErrorCode::PreparePagesTooLarge,
-            "more pages than one call prepares",
-        ));
+        return Err(wire(&super::prepare_too_many_pages()));
     }
     let pages = read_printer_pages(&pages, count).map_err(error)?;
     let prepared = super::prepare_pages(&pages, settings).map_err(error)?;
