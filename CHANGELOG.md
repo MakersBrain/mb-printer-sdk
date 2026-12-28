@@ -35,8 +35,9 @@ The first entry comes after the 0.2.0 release, which is tagged on
   setting, is the recorded page; `fixtures/protocol/page-plans.json` gains a
   `prepared` list of three pages, checked natively, in Node and in
   Chromium, and its cases are unchanged. The module grows from 477,679 to
-  502,116 bytes raw and from 129,375 to 138,705 bytes brotli, mostly the
-  dithering, which no export reached before.
+  502,116 bytes raw and from 129,375 to 138,705 and 138,895 bytes brotli in
+  two builds of the same code (the commit stamped into the module moves its
+  brotli size), mostly the dithering, which no export reached before.
 
 - Typed errors and byte results from the printer module (story E2-37).
   Every export of `mb-printer-wasm` and `@makersbrain/printer-sdk` that can
