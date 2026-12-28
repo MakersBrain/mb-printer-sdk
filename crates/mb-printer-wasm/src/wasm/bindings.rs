@@ -563,9 +563,145 @@ fn read_plan(plan: &JsValue) -> Result<Plan, JsValue> {
     Ok(read)
 }
 
+/// What a page is read for: `plan` takes packed mono pages only; `prepare`
+/// takes colour, grey and mono pages, and refuses a page with its own code.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PageCall {
+    Plan,
+    Prepare,
+}
+
+/// The form of a page's pixels, from its `kind`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PageKind {
+    Rgba,
+    Grey,
+    Mono,
+}
+
+/// A page read from JavaScript: its kind, size, dpi, media and the bytes of
+/// its pixels, each of its type, not yet checked against each other.
+struct ReadPage {
+    kind: PageKind,
+    width: u32,
+    height: u32,
+    dpi: u16,
+    media: mb_printer_core::page::MediaSpec,
+    bytes: Vec<u8>,
+}
+
+/// `page.invalid` for a page of `plan`, `prepare.invalid_page` for a page of
+/// `prepare`, with the page's index and the field at fault.
+fn invalid_page(
+    call: PageCall,
+    index: u32,
+    field: Option<&'static str>,
+    what: &str,
+) -> PrinterError {
+    // The texts differ as the codes do: a text stands for one code.
+    match call {
+        PageCall::Plan => {
+            PrinterError::new(ErrorCode::PageInvalid, format!("page {index}: {what}")).with_details(
+                ErrorDetails {
+                    page: Some(index),
+                    field,
+                    ..ErrorDetails::default()
+                },
+            )
+        }
+        PageCall::Prepare => super::prepare_page_fault(index, field, what),
+    }
+}
+
+/// The page at `index` of a `plan` or `prepare` call, checked and its pixels
+/// copied out of JavaScript. Every value is read with `Reflect.get`, so that
+/// no getter or proxy trap throws through WebAssembly. The page's pixel
+/// bytes are added to `total` before they are copied, and `too_large` is
+/// the error once it passes `limit`.
+fn read_page(
+    page: &JsValue,
+    index: u32,
+    call: PageCall,
+    total: &mut u64,
+    limit: u64,
+    too_large: &dyn Fn() -> PrinterError,
+) -> Result<ReadPage, PrinterError> {
+    let invalid = |field: Option<&'static str>, what: &str| invalid_page(call, index, field, what);
+    if !page.is_object() {
+        return Err(invalid(None, "not an object"));
+    }
+    let kind = match (call, get(page, "kind").as_string().as_deref()) {
+        (_, Some("mono")) => PageKind::Mono,
+        (PageCall::Prepare, Some("grey")) => PageKind::Grey,
+        (PageCall::Prepare, Some("rgba")) => PageKind::Rgba,
+        (PageCall::Plan, _) => {
+            return Err(invalid(Some("/kind"), "only a mono page can be planned"));
+        }
+        (PageCall::Prepare, _) => {
+            return Err(invalid(
+                Some("/kind"),
+                "only an rgba, grey or mono page can be prepared",
+            ));
+        }
+    };
+    let pixels = get(page, "pixels");
+    let not_bytes = || invalid(Some("/pixels"), "pixels must be a Uint8Array");
+    let length = uint8_array_length(&pixels).ok_or_else(not_bytes)?;
+    *total = total.saturating_add(u64::from(length));
+    if *total > limit {
+        return Err(too_large());
+    }
+    let dimension = |name: &'static str, field: &'static str| {
+        whole(&get(page, name), 0.0, f64::from(u32::MAX))
+            .map(|value| value as u32)
+            .ok_or_else(|| {
+                invalid(
+                    Some(field),
+                    &format!("{name} must be a whole number of dots"),
+                )
+            })
+    };
+    let (width, height) = (
+        dimension("width", "/width")?,
+        dimension("height", "/height")?,
+    );
+    let dpi = whole(&get(page, "dpi"), 1.0, f64::from(u16::MAX))
+        .ok_or_else(|| invalid(Some("/dpi"), "dpi must be a whole number from 1 to 65535"))?
+        as u16;
+    let media = get(page, "media");
+    let micrometres = |name: &'static str, field: &'static str| {
+        whole(&get(&media, name), 1.0, js_sys::Number::MAX_SAFE_INTEGER)
+            .map(|value| value as i64)
+            .ok_or_else(|| {
+                invalid(
+                    Some(field),
+                    &format!("media.{name} must be a positive whole number of micrometres"),
+                )
+            })
+    };
+    let media = mb_printer_core::page::MediaSpec {
+        width_um: micrometres("widthUm", "/media/widthUm")?,
+        height_um: micrometres("heightUm", "/media/heightUm")?,
+        continuous: get(&media, "continuous").as_bool().ok_or_else(|| {
+            invalid(
+                Some("/media/continuous"),
+                "media.continuous must be a boolean",
+            )
+        })?,
+    };
+    let bytes = uint8_array_bytes(&pixels, length).ok_or_else(not_bytes)?;
+    Ok(ReadPage {
+        kind,
+        width,
+        height,
+        dpi,
+        media,
+        bytes,
+    })
+}
+
 /// The `count` pages of a `plan` call, each checked and copied out of
-/// JavaScript. Every value is read with `Reflect.get`, so that no getter or
-/// proxy trap throws through WebAssembly.
+/// JavaScript (`read_page`).
 ///
 /// The packed bytes of all the pages together hold at most
 /// `PlanLimits::max_total_pixels` dots, counted before each page is copied,
@@ -575,90 +711,264 @@ fn read_pages(
     count: u32,
 ) -> Result<Vec<mb_printer_core::page::Page>, PrinterError> {
     let limits = super::plan_limits();
-    let limit = limits.max_total_pixels / 8;
+    let too_large = || {
+        PrinterError::new(
+            ErrorCode::PlanPagesTooLarge,
+            "pages exceed processing limit",
+        )
+    };
     let mut total = 0u64;
     let mut read = Vec::new();
     for index in 0..count {
-        let page = element(pages, index);
-        // `page.invalid` with the page's index and the field at fault.
-        let invalid = |field: Option<&'static str>, what: &str| {
-            PrinterError::new(ErrorCode::PageInvalid, format!("page {index}: {what}")).with_details(
-                ErrorDetails {
-                    page: Some(index),
-                    field,
-                    ..ErrorDetails::default()
-                },
-            )
-        };
-        if !page.is_object() {
-            return Err(invalid(None, "not an object"));
-        }
-        if get(&page, "kind").as_string().as_deref() != Some("mono") {
-            return Err(invalid(Some("/kind"), "only a mono page can be planned"));
-        }
-        let pixels = get(&page, "pixels");
-        let not_bytes = || invalid(Some("/pixels"), "pixels must be a Uint8Array");
-        let length = uint8_array_length(&pixels).ok_or_else(not_bytes)?;
-        total = total.saturating_add(u64::from(length));
-        if total > limit {
-            return Err(PrinterError::new(
-                ErrorCode::PlanPagesTooLarge,
-                "pages exceed processing limit",
-            ));
-        }
-        let dimension = |name: &'static str, field: &'static str| {
-            whole(&get(&page, name), 0.0, f64::from(u32::MAX))
-                .map(|value| value as u32)
-                .ok_or_else(|| {
-                    invalid(
-                        Some(field),
-                        &format!("{name} must be a whole number of dots"),
-                    )
-                })
-        };
-        let (width, height) = (
-            dimension("width", "/width")?,
-            dimension("height", "/height")?,
-        );
-        let dpi = whole(&get(&page, "dpi"), 1.0, f64::from(u16::MAX))
-            .ok_or_else(|| invalid(Some("/dpi"), "dpi must be a whole number from 1 to 65535"))?
-            as u16;
-        let media = get(&page, "media");
-        let micrometres = |name: &'static str, field: &'static str| {
-            whole(&get(&media, name), 1.0, js_sys::Number::MAX_SAFE_INTEGER)
-                .map(|value| value as i64)
-                .ok_or_else(|| {
-                    invalid(
-                        Some(field),
-                        &format!("media.{name} must be a positive whole number of micrometres"),
-                    )
-                })
-        };
-        let media = mb_printer_core::page::MediaSpec {
-            width_um: micrometres("widthUm", "/media/widthUm")?,
-            height_um: micrometres("heightUm", "/media/heightUm")?,
-            continuous: get(&media, "continuous").as_bool().ok_or_else(|| {
-                invalid(
-                    Some("/media/continuous"),
-                    "media.continuous must be a boolean",
-                )
-            })?,
-        };
-        let bytes = uint8_array_bytes(&pixels, length).ok_or_else(not_bytes)?;
+        let page = read_page(
+            &element(pages, index),
+            index,
+            PageCall::Plan,
+            &mut total,
+            limits.max_total_pixels / 8,
+            &too_large,
+        )?;
         let raster = mb_printer_core::raster::PackedMonoRaster::try_new(
-            width,
-            height,
-            bytes,
+            page.width,
+            page.height,
+            page.bytes,
             limits.max_page_pixels,
         )
-        .map_err(|error| {
-            let field =
-                matches!(error, mb_printer_core::raster::RasterError::Length).then_some("/pixels");
-            invalid(field, &error.to_string())
-        })?;
-        read.push(mb_printer_core::page::Page { raster, dpi, media });
+        .map_err(|error| raster_error(PageCall::Plan, index, error))?;
+        read.push(mb_printer_core::page::Page {
+            raster,
+            dpi: page.dpi,
+            media: page.media,
+        });
     }
     Ok(read)
+}
+
+/// The error of a page whose pixels do not make a raster of its size, or
+/// whose size is over the page pixels: the field is `/pixels` for pixels of
+/// the wrong length.
+fn raster_error(
+    call: PageCall,
+    index: u32,
+    error: mb_printer_core::raster::RasterError,
+) -> PrinterError {
+    let field = matches!(error, mb_printer_core::raster::RasterError::Length).then_some("/pixels");
+    invalid_page(call, index, field, &error.to_string())
+}
+
+/// The `count` pages of a `prepare` call, each checked and copied out of
+/// JavaScript (`read_page`), with the regions of a colour or grey page
+/// (`read_regions`).
+///
+/// The pixel bytes of all the pages together are at most
+/// `PREPARE_INPUT_BYTES`, counted before each page is copied, and each page
+/// holds at most `PlanLimits::max_page_pixels` pixels.
+fn read_printer_pages(
+    pages: &JsValue,
+    count: u32,
+) -> Result<Vec<mb_printer_core::raster::PrinterPage>, PrinterError> {
+    use mb_printer_core::raster::{GrayRaster, PackedMonoRaster, PageForm, RgbaRaster};
+    let max_pixels = super::plan_limits().max_page_pixels;
+    let mut total = 0u64;
+    let mut regions = 0usize;
+    let mut read = Vec::new();
+    for index in 0..count {
+        let item = element(pages, index);
+        let page = read_page(
+            &item,
+            index,
+            PageCall::Prepare,
+            &mut total,
+            super::PREPARE_INPUT_BYTES as u64,
+            &super::prepare_too_many_bytes,
+        )?;
+        let fault = |error| raster_error(PageCall::Prepare, index, error);
+        let (width, height, bytes) = (page.width, page.height, page.bytes);
+        let form = match page.kind {
+            PageKind::Mono => PageForm::Mono(
+                PackedMonoRaster::try_new(width, height, bytes, max_pixels).map_err(fault)?,
+            ),
+            PageKind::Grey => PageForm::Grey {
+                raster: GrayRaster::from_pixels(width, height, bytes, max_pixels).map_err(fault)?,
+                regions: read_regions(&item, index, &mut regions)?,
+            },
+            PageKind::Rgba => PageForm::Rgba {
+                raster: RgbaRaster::from_pixels(width, height, bytes, max_pixels).map_err(fault)?,
+                regions: read_regions(&item, index, &mut regions)?,
+            },
+        };
+        read.push(mb_printer_core::raster::PrinterPage {
+            form,
+            dpi: page.dpi,
+            media: page.media,
+        });
+    }
+    Ok(read)
+}
+
+/// The regions of a colour or grey page of `prepare`: none when `regions` is
+/// left out (`undefined`), else an array whose length is read before any
+/// region and added to `total`, the regions of the call so far, which is at
+/// most `PREPARE_MAX_REGIONS` (`prepare.pages_too_large`). Each region is an
+/// object read member by member (`settings_object`) into a `RasterRegion`
+/// (`raster_region`), which refuses another member, a member of another
+/// type or range, and a setting that is `null`. A fault is
+/// `prepare.invalid_page` at `/regions`, with the region's index as `item`;
+/// a `regions` getter or proxy trap that throws is one.
+fn read_regions(
+    page: &JsValue,
+    index: u32,
+    total: &mut usize,
+) -> Result<Vec<mb_printer_core::raster::RasterRegion>, PrinterError> {
+    let not_array = || super::prepare_region_fault(index, None, "regions must be an array");
+    let regions =
+        js_sys::Reflect::get(page, &JsValue::from_str("regions")).map_err(|_| not_array())?;
+    if regions.is_undefined() {
+        return Ok(Vec::new());
+    }
+    let count =
+        array_length(&regions, ErrorCode::PrepareInvalidPage, "").map_err(|_| not_array())?;
+    *total = total.saturating_add(count as usize);
+    if *total > super::PREPARE_MAX_REGIONS {
+        return Err(super::prepare_too_many_regions(index));
+    }
+    let mut read = Vec::with_capacity(count as usize);
+    for item in 0..count {
+        let region = element(&regions, item);
+        let fault = |what: &str| super::prepare_region_fault(index, Some(item), what);
+        if !region.is_object() || array_length(&region, ErrorCode::PrepareInvalidPage, "").is_ok() {
+            return Err(fault("not an object"));
+        }
+        let value = settings_object(&region, &REGION_MEMBERS).map_err(fault)?;
+        read.push(super::raster_region(&value, index, item)?);
+    }
+    Ok(read)
+}
+
+/// The members of a region (`raster::RasterRegion`).
+const REGION_MEMBERS: [&str; 6] = ["x", "y", "width", "height", "dither", "threshold"];
+
+/// The members of raster settings (`raster::RasterSettings`).
+const RASTER_MEMBERS: [&str; 2] = ["dither", "threshold"];
+
+/// The longest member name `settings_object` reads, in UTF-16 code units.
+const MEMBER_NAME_UNITS: u32 = 32;
+
+/// The longest string member `settings_object` reads, in UTF-16 code units:
+/// the longest the schema allows is `"floyd-steinberg"`.
+const MEMBER_STRING_UNITS: u32 = 64;
+
+/// A settings object of `prepare`, raster settings or a region, as the JSON
+/// object serde reads, its members read one by one with `Reflect`, never
+/// through `JSON.stringify`, so that nothing larger than the members need is
+/// copied into WebAssembly. A member whose value JSON leaves out
+/// (`undefined`, a function, a symbol) is left out; a string, boolean,
+/// number or `null` is read as `json_value` reads it; an array or object
+/// stands as an empty one, which serde refuses for its type. The first
+/// member that is not one of `members` is kept, with `null`, and ends the
+/// reading, so that serde names it as another member however many follow. A
+/// member name over `MEMBER_NAME_UNITS` or a string over
+/// `MEMBER_STRING_UNITS` is refused without being copied, and so is an object
+/// whose keys or members a getter or proxy trap cannot give.
+fn settings_object(object: &JsValue, members: &[&str]) -> Result<serde_json::Value, &'static str> {
+    const UNREADABLE: &str = "a member could not be read";
+    let keys = js_sys::Reflect::own_keys(object).map_err(|_| UNREADABLE)?;
+    let mut map = serde_json::Map::new();
+    for key in keys.iter() {
+        let Some(units) = key
+            .dyn_ref::<js_sys::JsString>()
+            .map(js_sys::JsString::length)
+        else {
+            continue;
+        };
+        if units > MEMBER_NAME_UNITS {
+            return Err("a member name over 32 characters");
+        }
+        let Some(name) = key.as_string() else {
+            continue;
+        };
+        if !members.contains(&name.as_str()) {
+            map.insert(name, serde_json::Value::Null);
+            break;
+        }
+        let value = js_sys::Reflect::get(object, &key).map_err(|_| UNREADABLE)?;
+        let read = if value.is_undefined() || value.is_function() || value.is_symbol() {
+            continue;
+        } else if let Some(text) = value.dyn_ref::<js_sys::JsString>() {
+            if text.length() > MEMBER_STRING_UNITS {
+                return Err("a string member over 64 characters");
+            }
+            json_value(&value).map_err(|_| UNREADABLE)?
+        } else if value.as_bool().is_some() || value.as_f64().is_some() || value.is_null() {
+            json_value(&value).map_err(|_| UNREADABLE)?
+        } else if array_length(&value, ErrorCode::PrepareInvalidPage, "").is_ok() {
+            Some(serde_json::Value::Array(Vec::new()))
+        } else {
+            Some(serde_json::Value::Object(serde_json::Map::new()))
+        };
+        if let Some(read) = read {
+            map.insert(name, read);
+        }
+    }
+    Ok(serde_json::Value::Object(map))
+}
+
+/// The raster settings of a `prepare` call: a plain object, read member by
+/// member (`settings_object`) and then as `raster_settings` reads JSON. An
+/// array, `null` or a value of another type is `request.invalid_argument`,
+/// and so is an object whose keys or members a getter or proxy trap cannot
+/// give.
+fn read_raster(raster: &JsValue) -> Result<mb_printer_core::raster::RasterSettings, PrinterError> {
+    if !raster.is_object() || array_length(raster, ErrorCode::RequestInvalidArgument, "").is_ok() {
+        return Err(PrinterError::new(
+            ErrorCode::RequestInvalidArgument,
+            "raster settings must be an object",
+        ));
+    }
+    let value = settings_object(raster, &RASTER_MEMBERS).map_err(super::raster_settings_fault)?;
+    super::raster_settings(&value)
+}
+
+/// A prepared page as `prepare` returns it, a `MonoPage`: `kind`, `width`,
+/// `height`, `dpi`, the packed dots as a `Uint8Array` `pixels`, and the
+/// `media` in micrometres, in that order.
+fn mono_page_value(page: &mb_printer_core::page::Page) -> JsValue {
+    let value = js_sys::Object::new();
+    set(&value, "kind", &JsValue::from_str("mono"));
+    set(
+        &value,
+        "width",
+        &JsValue::from_f64(f64::from(page.raster.width())),
+    );
+    set(
+        &value,
+        "height",
+        &JsValue::from_f64(f64::from(page.raster.height())),
+    );
+    set(&value, "dpi", &JsValue::from_f64(f64::from(page.dpi)));
+    set(
+        &value,
+        "pixels",
+        &js_sys::Uint8Array::from(page.raster.bytes()),
+    );
+    let media = js_sys::Object::new();
+    set(
+        &media,
+        "widthUm",
+        &JsValue::from_f64(page.media.width_um as f64),
+    );
+    set(
+        &media,
+        "heightUm",
+        &JsValue::from_f64(page.media.height_um as f64),
+    );
+    set(
+        &media,
+        "continuous",
+        &JsValue::from_bool(page.media.continuous),
+    );
+    set(&value, "media", &media);
+    value.into()
 }
 
 /// The frames of a `parseStatus` call, copied out of JavaScript once their
@@ -827,6 +1137,37 @@ pub fn plan(
         super::plan_bytes(model, &pages, options_json)
     };
     plan_object(plan.map_err(error)?)
+}
+/// The pages as packed mono pages, `MonoPage`s that `plan` takes (story
+/// E4-20): a colour page through its grey over white paper, a grey page
+/// dithered with `raster` and each of its regions with its own settings, a
+/// mono page as it is. Throws a `PrinterError` when the module refuses the
+/// call.
+#[wasm_bindgen(js_name=prepare, unchecked_return_type = "MonoPage[]")]
+pub fn prepare(
+    #[wasm_bindgen(unchecked_param_type = "PrinterPage[]")] pages: JsValue,
+    #[wasm_bindgen(unchecked_param_type = "RasterSettings")] raster: JsValue,
+) -> Result<JsValue, JsValue> {
+    let error = |e: PrinterError| wire(&e);
+    let count = array_length(
+        &pages,
+        ErrorCode::RequestInvalidArgument,
+        "pages must be an array",
+    )
+    .map_err(error)?;
+    let settings = read_raster(&raster).map_err(error)?;
+    // As many pages as a batch job takes; more are refused before any is
+    // read.
+    if count as usize > super::plan_limits().max_batch_pages {
+        return Err(wire(&super::prepare_too_many_pages()));
+    }
+    let pages = read_printer_pages(&pages, count).map_err(error)?;
+    let prepared = super::prepare_pages(&pages, settings).map_err(error)?;
+    let result = js_sys::Array::new();
+    for page in &prepared {
+        result.push(&mono_page_value(page));
+    }
+    Ok(result.into())
 }
 /// JSON of the status a printer's frames report. Throws a `PrinterError`
 /// when the module refuses the call.

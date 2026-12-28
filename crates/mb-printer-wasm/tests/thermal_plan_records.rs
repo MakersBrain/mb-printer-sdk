@@ -26,14 +26,26 @@
 //! file still names the records beside it, as story E2-02 wrote it, so that
 //! the file stays as recorded.
 //!
+//! The file's `prepared` list holds what `prepare` makes of pages (story
+//! E4-20): the grey page v5 renders for `v5/product-label` before it
+//! dithers it, which prepares to that document's page in the cases, a
+//! colour page, and a grey page with two regions, each with the raster
+//! settings of the call and the packed page `prepare` returns. The pages of
+//! `v5/product-label` were written from mb-studio-sdk's v5 render; the
+//! other two are made up for the test. A prepared page naming a document
+//! must be that document's page in the cases.
+//!
 //! `wasm-node-equivalence.cjs` replays the same in the Node WebAssembly
-//! build.
+//! build, and `browser-equivalence.html` in Chromium.
 //!
 //! Run with `UPDATE_THERMAL_PLANS=1` to rewrite the files from the recorded
 //! pages after a change that is meant to change what prints. Without it the
 //! test compares and names every case that differs.
 use base64::Engine as _;
-use mb_printer_core::{capabilities, page, raster::PackedMonoRaster};
+use mb_printer_core::{
+    capabilities, page,
+    raster::{self, PackedMonoRaster},
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -48,10 +60,13 @@ const FILES: [&str; 2] = [
     "fixtures/protocol/page-plans.json",
     "crates/mb-printer-core/fixtures/protocol/page-plans.json",
 ];
-const DESCRIPTION: &str = "Page raster to head raster to protocol plan: one case for each protocol, a second Brother die-cut label, the Brother continuous roll and two mixed Brother batches (story E2-02). A page is the dithered render before any printer fitting, packed eight dots to a byte, most significant bit first, with its dpi and its document's media in micrometres. Written by crates/mb-printer-wasm/tests/thermal_plan_records.rs, with fixtures/thermal-plan/records.json; run it with UPDATE_THERMAL_PLANS=1 to rewrite.";
+const DESCRIPTION: &str = "Page raster to head raster to protocol plan: one case for each protocol, a second Brother die-cut label, the Brother continuous roll and two mixed Brother batches (story E2-02). A page is the dithered render before any printer fitting, packed eight dots to a byte, most significant bit first, with its dpi and its document's media in micrometres. In prepared, pages that prepare makes packed pages of (story E4-20): the grey page v5 renders for a document before dithering it, which prepares to that document's page in cases, a colour page and a grey page with two regions, each with the raster settings of the call, its pixels as base64 (one byte a dot for grey, four for RGBA) and the packed page prepare returns. Written by crates/mb-printer-wasm/tests/thermal_plan_records.rs, with fixtures/thermal-plan/records.json; run it with UPDATE_THERMAL_PLANS=1 to rewrite.";
 /// One model for each protocol, then a second Brother die-cut label, the
 /// Brother continuous roll and the two mixed batches.
 const CASES: usize = 12;
+/// A grey page of a v5 document, a colour page and a grey page with two
+/// regions.
+const PREPARED: usize = 3;
 
 fn workspace() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -146,12 +161,43 @@ struct PageRecord {
     plan: Outcome<PlanText>,
 }
 
+/// A page of `prepare` as JavaScript gives it (`GreyPage` or `RgbaPage`),
+/// with its pixels as base64.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct PrinterPage {
+    kind: String,
+    width: u32,
+    height: u32,
+    dpi: u16,
+    media: Media,
+    pixels_base64: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    regions: Vec<raster::RasterRegion>,
+}
+
+/// A page `prepare` makes a packed page of: the raster settings of the call
+/// as JavaScript gives them, the page, and the packed page it returns.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct PreparedRecord {
+    name: String,
+    /// The v5 document whose grey page this is, whose page in the cases the
+    /// prepared page must be.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    document: Option<String>,
+    raster: Value,
+    page: PrinterPage,
+    prepared: Raster,
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct File {
     spdx_license: String,
     description: String,
     cases: Vec<PageRecord>,
+    prepared: Vec<PreparedRecord>,
 }
 
 impl Raster {
@@ -180,6 +226,65 @@ impl Page {
                 continuous: self.media.continuous,
             },
         }
+    }
+}
+
+impl PrinterPage {
+    /// The page as `prepare_pages` takes it.
+    fn page(&self, name: &str) -> raster::PrinterPage {
+        let pixels = base64::engine::general_purpose::STANDARD
+            .decode(&self.pixels_base64)
+            .unwrap();
+        let (width, height, regions) = (self.width, self.height, self.regions.clone());
+        let form = match self.kind.as_str() {
+            "grey" => raster::PageForm::Grey {
+                raster: raster::GrayRaster::from_pixels(width, height, pixels, u64::MAX)
+                    .unwrap_or_else(|error| panic!("{name}: {error}")),
+                regions,
+            },
+            "rgba" => raster::PageForm::Rgba {
+                raster: raster::RgbaRaster::from_pixels(width, height, pixels, u64::MAX)
+                    .unwrap_or_else(|error| panic!("{name}: {error}")),
+                regions,
+            },
+            kind => panic!("{name}: a page of kind {kind}"),
+        };
+        raster::PrinterPage {
+            form,
+            dpi: self.dpi,
+            media: page::MediaSpec {
+                width_um: self.media.width_um,
+                height_um: self.media.height_um,
+                continuous: self.media.continuous,
+            },
+        }
+    }
+}
+
+/// A prepared page as `prepare_pages` makes it today from its page and
+/// raster settings, which keeps the page's dpi and media.
+fn reprepare(record: &PreparedRecord) -> PreparedRecord {
+    let settings = mb_printer_wasm::raster_settings(&record.raster)
+        .unwrap_or_else(|error| panic!("{}: {}", record.name, error.text()));
+    let input = record.page.page(&record.name);
+    let prepared = mb_printer_wasm::prepare_pages(std::slice::from_ref(&input), settings)
+        .unwrap_or_else(|error| panic!("{}: {}", record.name, error.text()))
+        .remove(0);
+    assert_eq!(
+        (prepared.dpi, &prepared.media),
+        (input.dpi, &input.media),
+        "{}",
+        record.name
+    );
+    let bytes = prepared.raster.bytes();
+    PreparedRecord {
+        prepared: Raster {
+            width: prepared.raster.width(),
+            height: prepared.raster.height(),
+            sha256: sha256(bytes),
+            packed_msb_base64: base64::engine::general_purpose::STANDARD.encode(bytes),
+        },
+        ..record.clone()
     }
 }
 
@@ -249,29 +354,31 @@ fn compare(file: &str, text: &str, problems: &mut Vec<String>) {
     }
     let before: Value = serde_json::from_str(&written).unwrap_or(Value::Null);
     let expected: Value = serde_json::from_str(text).unwrap();
-    let by_name = |file: &Value| -> BTreeMap<String, Value> {
-        file["cases"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|item| (item["name"].as_str().unwrap_or("").to_owned(), item.clone()))
-            .collect()
-    };
-    let (old, new) = (by_name(&before), by_name(&expected));
     let mut named = false;
-    for (name, value) in &new {
-        match old.get(name) {
-            None => problems.push(format!("{file}: case {name} is new")),
-            Some(previous) if previous != value => problems.push(format!(
-                "{file}: case {name} differs\n  recorded: {previous}\n  today:    {value}"
-            )),
-            Some(_) => continue,
+    for key in ["cases", "prepared"] {
+        let by_name = |file: &Value| -> BTreeMap<String, Value> {
+            file[key]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|item| (item["name"].as_str().unwrap_or("").to_owned(), item.clone()))
+                .collect()
+        };
+        let (old, new) = (by_name(&before), by_name(&expected));
+        for (name, value) in &new {
+            match old.get(name) {
+                None => problems.push(format!("{file}: {key} {name} is new")),
+                Some(previous) if previous != value => problems.push(format!(
+                    "{file}: {key} {name} differs\n  recorded: {previous}\n  today:    {value}"
+                )),
+                Some(_) => continue,
+            }
+            named = true;
         }
-        named = true;
-    }
-    for name in old.keys().filter(|name| !new.contains_key(*name)) {
-        problems.push(format!("{file}: case {name} is gone"));
-        named = true;
+        for name in old.keys().filter(|name| !new.contains_key(*name)) {
+            problems.push(format!("{file}: {key} {name} is gone"));
+            named = true;
+        }
     }
     if !named {
         problems.push(format!(
@@ -281,9 +388,11 @@ fn compare(file: &str, text: &str, problems: &mut Vec<String>) {
 }
 
 /// Each recorded page fits to the recorded head raster and the pages of each
-/// case plan to the recorded plan, or fail with the recorded text; both
-/// copies of the file are the same. With `UPDATE_THERMAL_PLANS=1` the test
-/// writes both copies instead.
+/// case plan to the recorded plan, or fail with the recorded text; each page
+/// of `prepared` prepares to its recorded packed page, which for a v5
+/// document's grey page is that document's page in the cases; both copies
+/// of the file are the same. With `UPDATE_THERMAL_PLANS=1` the test writes
+/// both copies instead.
 #[test]
 fn page_plans_match_what_the_printer_side_plans_today() {
     let file: File = serde_json::from_str(&read(&workspace().join(FILES[0]))).unwrap();
@@ -312,10 +421,46 @@ fn page_plans_match_what_the_printer_side_plans_today() {
         cases.iter().any(|case| case.call == "batch"),
         "no batch case"
     );
+    assert_eq!(file.prepared.len(), PREPARED);
+    let prepared: Vec<PreparedRecord> = file.prepared.iter().map(reprepare).collect();
+    let kinds = |kind: &str| {
+        prepared
+            .iter()
+            .filter(|record| record.page.kind == kind)
+            .count()
+    };
+    assert!(
+        kinds("grey") >= 2 && kinds("rgba") >= 1,
+        "the prepared pages"
+    );
+    assert!(
+        prepared.iter().any(|record| record.page.regions.len() >= 2),
+        "no page of two regions"
+    );
+    for record in &prepared {
+        let Some(document) = &record.document else {
+            continue;
+        };
+        let pages: Vec<&Page> = cases
+            .iter()
+            .flat_map(|case| &case.pages)
+            .filter(|page| &page.document == document)
+            .collect();
+        assert!(!pages.is_empty(), "{}: no case has {document}", record.name);
+        for page in pages {
+            assert_eq!(
+                (page.dpi, &page.media, &page.raster),
+                (record.page.dpi, &record.page.media, &record.prepared),
+                "{}: prepare differs from the page of {document}",
+                record.name
+            );
+        }
+    }
     let text = pretty(&File {
         spdx_license: "AGPL-3.0-or-later".into(),
         description: DESCRIPTION.into(),
         cases,
+        prepared,
     });
     assert!(
         text.len() < 500_000,

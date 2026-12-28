@@ -20,7 +20,7 @@ await init();
 const protocolPlan = plan("m110", [page], JSON.stringify({ copies: 1 }));
 ```
 
-The module exports 11 functions:
+The module exports 12 functions:
 
 | Function | What it does |
 | --- | --- |
@@ -28,6 +28,7 @@ The module exports 11 functions:
 | `printerCapabilities()` | the bundled printer catalogue as JSON |
 | `mediaPresets(modelId)` | every media a model can carry |
 | `matchMedia(modelId, widthMm, heightMm)` | the preset a printer reported, or `null` |
+| `prepare(pages, raster)` | colour, grey and one-bit pages as the packed one-bit pages `plan` takes |
 | `plan(modelId, pages, optionsJson)` | the protocol plan of rendered pages, its writes as bytes |
 | `protocolPlan(modelId, widthBytes, height, bytesJson)` | the plan of one packed raster, with a fixed 62 x 29 mm Brother media |
 | `statusPlan(modelId)` | a plan that only asks the printer for its status, its writes as bytes |
@@ -54,6 +55,29 @@ takes:
 ```js
 const planJson = JSON.stringify(protocolPlan, (_key, value) =>
   value instanceof Uint8Array ? Array.from(value) : value);
+```
+
+`prepare(pages, raster)` takes `PrinterPage`s and returns a `MonoPage` for
+each, with the page's `dpi` and `media`, ready for `plan`. A `GreyPage`
+(`kind: "grey"`) has one byte a dot, 0 black to 255 white; an `RgbaPage`
+(`kind: "rgba"`) four, straight-alpha sRGB as `ImageData` holds them, and
+prints as its grey over white paper (`(2126 R + 7152 G + 722 B) / 10000`,
+truncated); a `MonoPage` comes back as it is. `raster` is an output
+profile's `raster` from the Studio v6 schema: `dither`, one of `"auto"`,
+`"threshold"`, `"bayer"`, `"floyd-steinberg"` and `"atkinson"`, and
+`threshold`, 0 to 255, which `"threshold"` alone reads; left out, they are
+`"auto"` and 128. A grey or colour page may list `regions`, rectangles in
+dots that dither with their own `dither` and `threshold`, in order, over the
+page's; a region changes no dot outside its rectangle, which is clipped to
+the page. One call takes at most 1,000 pages, 128 MiB of pixels, 100
+million pixels a page and 10,000 regions, and its regions dither at most the
+dots of its grey and colour pages plus those of the largest (twice the page
+for a call of one page); more is refused with `prepare.pages_too_large`
+before any page is dithered.
+
+```js
+const [mono] = prepare([{ kind: "grey", width, height, dpi: 203, pixels, media }], { dither: "atkinson" });
+const protocolPlan = plan("m110", [mono], JSON.stringify({ copies: 1 }));
 ```
 
 `parseStatus(modelId, frames)` decodes the `Uint8Array` status replies of a
