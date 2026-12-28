@@ -27,6 +27,14 @@
       "message": "A page is not a packed one-bit page of its size, resolution and media."
     },
     {
+      "code": "prepare.invalid_page",
+      "message": "A page is not a colour, grey or one-bit page of its size, resolution and media."
+    },
+    {
+      "code": "prepare.pages_too_large",
+      "message": "There are more pages or pixels than the printer module prepares in one call."
+    },
+    {
       "code": "plan.page_too_large",
       "message": "The label is too large for the printer."
     },
@@ -1550,6 +1558,579 @@
         "version": 1,
         "code": "plan.too_large",
         "message": "The print job is larger than the printer module plans."
+      }
+    },
+    {
+      "name": "pages to prepare that are not an array",
+      "export": "prepare",
+      "args": [
+        "e2-37-marker",
+        {}
+      ],
+      "native": false,
+      "text": "pages must be an array",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_argument",
+        "message": "An argument of the call is not one the printer module accepts."
+      }
+    },
+    {
+      "name": "raster settings that are not an object",
+      "export": "prepare",
+      "args": [
+        [
+          {
+            "dpi": 203,
+            "height": 1,
+            "kind": "grey",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 2
+            },
+            "width": 2
+          }
+        ],
+        "e2-37-marker"
+      ],
+      "native": true,
+      "text": "raster settings must be an object",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_argument",
+        "message": "An argument of the call is not one the printer module accepts."
+      }
+    },
+    {
+      "name": "raster settings of another algorithm",
+      "export": "prepare",
+      "args": [
+        [
+          {
+            "dpi": 203,
+            "height": 1,
+            "kind": "grey",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 2
+            },
+            "width": 2
+          }
+        ],
+        {
+          "dither": "e2-37-marker"
+        }
+      ],
+      "native": true,
+      "text": "raster settings: unknown variant `e2-37-marker`, expected one of `auto`, `threshold`, `bayer`, `floyd-steinberg`, `atkinson`",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_argument",
+        "message": "An argument of the call is not one the printer module accepts."
+      }
+    },
+    {
+      "name": "raster settings with another member",
+      "export": "prepare",
+      "args": [
+        [
+          {
+            "dpi": 203,
+            "height": 1,
+            "kind": "grey",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 2
+            },
+            "width": 2
+          }
+        ],
+        {
+          "e2-37-marker": 1
+        }
+      ],
+      "native": true,
+      "text": "raster settings: unknown field `e2-37-marker`, expected `dither` or `threshold`",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_argument",
+        "message": "An argument of the call is not one the printer module accepts."
+      }
+    },
+    {
+      "name": "a threshold over 255",
+      "export": "prepare",
+      "args": [
+        [
+          {
+            "dpi": 203,
+            "height": 1,
+            "kind": "grey",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 2
+            },
+            "width": 2
+          }
+        ],
+        {
+          "dither": "threshold",
+          "threshold": 256
+        }
+      ],
+      "native": true,
+      "text": "raster settings: invalid value: integer `256`, expected u8",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_argument",
+        "message": "An argument of the call is not one the printer module accepts."
+      }
+    },
+    {
+      "name": "more pages than one call prepares",
+      "export": "prepare",
+      "args": [
+        {
+          "$repeat": {
+            "dpi": 203,
+            "height": 1,
+            "kind": "mono",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 1
+            },
+            "width": 8
+          },
+          "$times": 1001
+        },
+        {}
+      ],
+      "native": false,
+      "text": "more pages than one call prepares",
+      "error": {
+        "version": 1,
+        "code": "prepare.pages_too_large",
+        "message": "There are more pages or pixels than the printer module prepares in one call."
+      }
+    },
+    {
+      "name": "a page to prepare that is not an object",
+      "export": "prepare",
+      "args": [
+        [
+          {
+            "dpi": 203,
+            "height": 1,
+            "kind": "grey",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 2
+            },
+            "width": 2
+          },
+          "e2-37-marker"
+        ],
+        {}
+      ],
+      "native": false,
+      "text": "page 1 to prepare: not an object",
+      "error": {
+        "version": 1,
+        "code": "prepare.invalid_page",
+        "message": "A page is not a colour, grey or one-bit page of its size, resolution and media.",
+        "details": {
+          "page": 1
+        }
+      }
+    },
+    {
+      "name": "a page to prepare of another kind",
+      "export": "prepare",
+      "args": [
+        [
+          {
+            "dpi": 203,
+            "height": 1,
+            "kind": "e2-37-marker",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 2
+            },
+            "width": 2
+          }
+        ],
+        {}
+      ],
+      "native": false,
+      "text": "page 0 to prepare: only an rgba, grey or mono page can be prepared",
+      "error": {
+        "version": 1,
+        "code": "prepare.invalid_page",
+        "message": "A page is not a colour, grey or one-bit page of its size, resolution and media.",
+        "details": {
+          "page": 0,
+          "field": "/kind"
+        }
+      }
+    },
+    {
+      "name": "grey pixels of the wrong length",
+      "export": "prepare",
+      "args": [
+        [
+          {
+            "dpi": 203,
+            "height": 1,
+            "kind": "grey",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 3
+            },
+            "width": 2
+          }
+        ],
+        {}
+      ],
+      "native": false,
+      "text": "page 0 to prepare: pixel buffer has the wrong length",
+      "error": {
+        "version": 1,
+        "code": "prepare.invalid_page",
+        "message": "A page is not a colour, grey or one-bit page of its size, resolution and media.",
+        "details": {
+          "page": 0,
+          "field": "/pixels"
+        }
+      }
+    },
+    {
+      "name": "colour pixels of the wrong length",
+      "export": "prepare",
+      "args": [
+        [
+          {
+            "dpi": 203,
+            "height": 1,
+            "kind": "rgba",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 7
+            },
+            "width": 2
+          }
+        ],
+        {}
+      ],
+      "native": false,
+      "text": "page 0 to prepare: pixel buffer has the wrong length",
+      "error": {
+        "version": 1,
+        "code": "prepare.invalid_page",
+        "message": "A page is not a colour, grey or one-bit page of its size, resolution and media.",
+        "details": {
+          "page": 0,
+          "field": "/pixels"
+        }
+      }
+    },
+    {
+      "name": "a page to prepare with a dpi of 0",
+      "export": "prepare",
+      "args": [
+        [
+          {
+            "dpi": 0,
+            "height": 1,
+            "kind": "grey",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 2
+            },
+            "width": 2
+          }
+        ],
+        {}
+      ],
+      "native": false,
+      "text": "page 0 to prepare: dpi must be a whole number from 1 to 65535",
+      "error": {
+        "version": 1,
+        "code": "prepare.invalid_page",
+        "message": "A page is not a colour, grey or one-bit page of its size, resolution and media.",
+        "details": {
+          "page": 0,
+          "field": "/dpi"
+        }
+      }
+    },
+    {
+      "name": "a page to prepare over the page pixels",
+      "export": "prepare",
+      "args": [
+        [
+          {
+            "dpi": 203,
+            "height": 20000,
+            "kind": "grey",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 1
+            },
+            "width": 20000
+          }
+        ],
+        {}
+      ],
+      "native": false,
+      "text": "page 0 to prepare: raster dimensions overflow or exceed the configured limit",
+      "error": {
+        "version": 1,
+        "code": "prepare.invalid_page",
+        "message": "A page is not a colour, grey or one-bit page of its size, resolution and media.",
+        "details": {
+          "page": 0
+        }
+      }
+    },
+    {
+      "name": "a page over the pixel bytes of one call",
+      "export": "prepare",
+      "args": [
+        [
+          {
+            "dpi": 203,
+            "height": 1,
+            "kind": "grey",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 134217729
+            },
+            "width": 2
+          }
+        ],
+        {}
+      ],
+      "native": false,
+      "text": "pages to prepare exceed processing limit",
+      "error": {
+        "version": 1,
+        "code": "prepare.pages_too_large",
+        "message": "There are more pages or pixels than the printer module prepares in one call."
+      }
+    },
+    {
+      "name": "regions that are not an array",
+      "export": "prepare",
+      "args": [
+        [
+          {
+            "dpi": 203,
+            "height": 1,
+            "kind": "grey",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 2
+            },
+            "regions": "e2-37-marker",
+            "width": 2
+          }
+        ],
+        {}
+      ],
+      "native": false,
+      "text": "page 0 to prepare: regions must be an array",
+      "error": {
+        "version": 1,
+        "code": "prepare.invalid_page",
+        "message": "A page is not a colour, grey or one-bit page of its size, resolution and media.",
+        "details": {
+          "page": 0,
+          "field": "/regions"
+        }
+      }
+    },
+    {
+      "name": "a region that is not an object",
+      "export": "prepare",
+      "args": [
+        [
+          {
+            "dpi": 203,
+            "height": 1,
+            "kind": "grey",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 2
+            },
+            "regions": [
+              "e2-37-marker"
+            ],
+            "width": 2
+          }
+        ],
+        {}
+      ],
+      "native": false,
+      "text": "page 0 to prepare: region 0: not an object",
+      "error": {
+        "version": 1,
+        "code": "prepare.invalid_page",
+        "message": "A page is not a colour, grey or one-bit page of its size, resolution and media.",
+        "details": {
+          "item": 0,
+          "page": 0,
+          "field": "/regions"
+        }
+      }
+    },
+    {
+      "name": "a region with another member",
+      "export": "prepare",
+      "args": [
+        [
+          {
+            "dpi": 203,
+            "height": 1,
+            "kind": "grey",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 2
+            },
+            "regions": [
+              {
+                "height": 1,
+                "width": 1,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "e2-37-marker": 1,
+                "height": 1,
+                "width": 1,
+                "x": 0,
+                "y": 0
+              }
+            ],
+            "width": 2
+          }
+        ],
+        {}
+      ],
+      "native": false,
+      "text": "page 0 to prepare: region 1: unknown field `e2-37-marker`, expected one of `x`, `y`, `width`, `height`, `dither`, `threshold`",
+      "error": {
+        "version": 1,
+        "code": "prepare.invalid_page",
+        "message": "A page is not a colour, grey or one-bit page of its size, resolution and media.",
+        "details": {
+          "item": 1,
+          "page": 0,
+          "field": "/regions"
+        }
+      }
+    },
+    {
+      "name": "a region of another algorithm",
+      "export": "prepare",
+      "args": [
+        [
+          {
+            "dpi": 203,
+            "height": 1,
+            "kind": "grey",
+            "media": {
+              "continuous": false,
+              "heightUm": 10000,
+              "widthUm": 10000
+            },
+            "pixels": {
+              "$zeros": 2
+            },
+            "regions": [
+              {
+                "dither": "e2-37-marker",
+                "height": 1,
+                "width": 1,
+                "x": 0,
+                "y": 0
+              }
+            ],
+            "width": 2
+          }
+        ],
+        {}
+      ],
+      "native": false,
+      "text": "page 0 to prepare: region 0: unknown variant `e2-37-marker`, expected one of `auto`, `threshold`, `bayer`, `floyd-steinberg`, `atkinson`",
+      "error": {
+        "version": 1,
+        "code": "prepare.invalid_page",
+        "message": "A page is not a colour, grey or one-bit page of its size, resolution and media.",
+        "details": {
+          "item": 0,
+          "page": 0,
+          "field": "/regions"
+        }
       }
     },
     {

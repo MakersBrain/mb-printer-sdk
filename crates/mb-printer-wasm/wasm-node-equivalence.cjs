@@ -3,13 +3,13 @@ const fs = require("node:fs");
 const path = require("node:path");
 const {isDeepStrictEqual} = require("node:util");
 const wasm = require(process.argv[2]);
-// The printer module (story E2-22): its 11 exports, the execution contract,
+// The printer module (story E2-22): its 12 exports, the execution contract,
 // the recorded pages of fixtures/protocol/page-plans.json, the status
 // replies of tests/fixtures/status-frames.json and the error codes of
 // fixtures/printer-errors.json.
 const expectedExports = [
   "buildInfo", "decodeIpp", "encodeIpp", "executePlan", "matchMedia", "mediaPresets", "parseStatus", "plan",
-  "printerCapabilities", "protocolPlan", "statusPlan",
+  "prepare", "printerCapabilities", "protocolPlan", "statusPlan",
 ];
 const exported = Object.keys(wasm).filter(name => typeof wasm[name] === "function").sort();
 if (JSON.stringify(exported) !== JSON.stringify(expectedExports)) throw new Error(`exports diverged: ${exported.join(", ")}`);

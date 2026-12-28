@@ -13,9 +13,9 @@ try {
     JSON.stringify({protocol:"m-series",source_commit:"wasm-browser-fixture",actions}),
     transport, timing, signal, progress,
   );
-  // The printer module (story E2-22) has the 11 printer exports alone.
+  // The printer module (story E2-22) has the 12 printer exports alone.
   const exportCount = Object.keys(wasm).filter(name => name !== "default" && name !== "initSync" && typeof wasm[name] === "function").length;
-  if (exportCount !== 11) throw new Error(`export count ${exportCount}`);
+  if (exportCount !== 12) throw new Error(`export count ${exportCount}`);
   // Story E2-37: every export rejects with the wire error of section 8.2,
   // and fixtures/printer-errors.json names the error each text the exports
   // threw before now is, so the records keep their texts.

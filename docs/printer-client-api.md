@@ -14,7 +14,7 @@ The TypeScript side is
 in mb-studio: `PrinterClient`, its request and result types and
 `EngineError`. This file is the Rust side: the function the printer module
 exports for each method, what crosses as bytes, and what becomes of each of
-today's 11 WebAssembly functions. Section 3.3 of the
+today's 12 WebAssembly functions. Section 3.3 of the
 [universal editor plan](https://github.com/MakersBrain/mb-studio/blob/main/docs/universal-editor-plan.md#33-engine-api-across-wasm)
 shows the API. It may change until E2 ships it.
 
@@ -37,10 +37,10 @@ and the printer module fits, plans and executes it.
 ## PrinterClient
 
 Each method of `PrinterClient` with the function `mb-printer-wasm` exports for
-it. Eight of the exports exist today: six under the method's name, and
+it. Nine of the exports exist today: seven under the method's name, and
 `definitions` and `execute` under today's `printerCapabilities` and
 `executePlan`. `plan` and `parseStatus` exist in a first form since story
-E2-09 (below); `prepare` is new.
+E2-09, and `prepare` since story E4-20 (below).
 
 | Method | Rust export | Wraps |
 | --- | --- | --- |
@@ -48,15 +48,16 @@ E2-09 (below); `prepare` is new.
 | `PrinterClient.definitions` | `printer_capabilities() -> String` (exists, `printerCapabilities`) | `capabilities::bundled` |
 | `PrinterClient.mediaPresets` | `media_presets(model: &str)` (exists) | `media::presets_for` |
 | `PrinterClient.matchMedia` | `match_media(model: &str, width_mm: f64, height_mm: f64)` (exists) | `media::match_media` |
-| `PrinterClient.prepare` | `prepare(pages: js_sys::Array, raster_json: &str) -> Result<js_sys::Array, JsValue>` | `raster::prepare` (dithering moves there in phase 4, plan 3.2) |
-| `PrinterClient.plan` | `plan(model, pages, options_json) -> Result<JsValue, JsValue>` (exists for mono pages; resolves to a `ProtocolPlan`, throws a `PrinterError`) | `raster::prepare` for grey and colour pages, then `language::PageLanguage::plan` of the model's page language (`protocol::plan_with`, within `limits::PlanLimits`). `options_json` carries the operator's extra feed of a continuous job (`extraFeedBeforeUm`, `extraFeedAfterUm`, as `page::ContinuousJobOptions` requires today), which the model's `continuousMedia` bounds (`minimum_extra_feed_mm`, `maximum_extra_feed_mm`) |
+| `PrinterClient.prepare` | `prepare(pages, raster) -> Result<JsValue, JsValue>` (exists since story E4-20; takes `PrinterPage`s and the raster settings as an object, resolves to `MonoPage`s, throws a `PrinterError`) | `raster::prepare`, through `mb_printer_wasm::raster_settings` and `prepare_pages` (below) |
+| `PrinterClient.plan` | `plan(model, pages, options_json) -> Result<JsValue, JsValue>` (exists for mono pages; resolves to a `ProtocolPlan`, throws a `PrinterError`) | `language::PageLanguage::plan` of the model's page language, of mono pages only: a grey or colour page goes through `prepare` first (`protocol::plan_with`, within `limits::PlanLimits`). `options_json` carries the operator's extra feed of a continuous job (`extraFeedBeforeUm`, `extraFeedAfterUm`, as `page::ContinuousJobOptions` requires today), which the model's `continuousMedia` bounds (`minimum_extra_feed_mm`, `maximum_extra_feed_mm`) |
 | `PrinterClient.statusPlan` | `status_plan(model) -> Result<JsValue, JsValue>` (exists; resolves to a `StatusPlan`, throws a `PrinterError`) | `PageLanguage::status_plan` (`protocol::status_plan`) |
 | `PrinterClient.parseStatus` | `parse_status(model, frames) -> Result<String, JsValue>` (exists; status JSON, throws a `PrinterError`) | `PageLanguage::parse_status` (`protocol::brother_parse_status`, `protocol::phomemo_parse_status`), then `media::match_media` to name the media |
 | `PrinterClient.execute` | `execute_plan(plan, transport, timing, signal, on_progress)` (exists, `executePlan`; takes plan JSON or a `ProtocolPlan`, which it reads without JSON (story E2-45b), rejects with a `PrinterError`) | `mb_printer_executor::execute_with_options` |
 
-A page in `pages` is an object with `kind`, `width`, `height`, `dpi` and a
-`Uint8Array` of pixels (or of PDF bytes), as `PrinterPage` in `engine.ts`
-describes; the bindings read each `Uint8Array` without going through JSON.
+A page in `pages` is an object with `kind`, `width`, `height`, `dpi`, its
+`media` and a `Uint8Array` of pixels (or of PDF bytes), as `PrinterPage` in
+`engine.ts` describes, and a grey or colour page of `prepare` its `regions`;
+the bindings read each `Uint8Array` without going through JSON.
 `plan` returns the plan with each write's bytes as a `Uint8Array`, which the
 editor's `ProtocolPlan` already holds (story E2-37, below).
 
@@ -106,6 +107,85 @@ the plan is checked as the plan JSON it writes, each write as a JSON array
 of numbers, and an error as the wire error that
 `fixtures/printer-errors.json` gives for the recorded text (below), so the
 records are unchanged.
+
+### Preparing pages
+
+`prepare(pages, raster)` (story E4-20) turns the pages the Studio module
+renders into the packed mono pages `plan` takes, one for each page, in order,
+each a `MonoPage` of the page's `dpi` and `media`: an object of `kind`
+(`"mono"`), `width`, `height`, `dpi`, `pixels` (a `Uint8Array`, packed eight
+dots to a byte, most significant bit first) and `media`, in that order. The
+package types the pages as `PrinterPage`, one of:
+
+- `GreyPage`, `{ kind: "grey", width, height, dpi, pixels, media, regions? }`:
+  one byte a dot, 0 black to 255 white, rows top to bottom;
+- `RgbaPage`, `{ kind: "rgba", ... }` the same with four bytes a dot,
+  straight-alpha sRGB as `ImageData` holds them. A dot prints as its grey
+  over white paper: `(2126 R + 7152 G + 722 B) / 10000`, truncated, which is
+  v5's `rec709_luma` (`raster::grey_of`), then
+  `(grey * A + 255 * (255 - A) + 127) / 255` for its alpha, which is v5's
+  `flatten_on_white` (`raster::grey_over_white`). The shared vector
+  `fixtures/grey-vector.json` holds 1,000 colours with their grey, for this
+  SDK and mb-studio-sdk;
+- `MonoPage`, which comes back as it is.
+
+`raster` is an output profile's `raster` in the Studio v6 schema, typed as
+`RasterSettings`: `dither`, one of `"auto"`, `"threshold"`, `"bayer"`,
+`"floyd-steinberg"` and `"atkinson"` (`Dither`), and `threshold`, a whole
+number from 0 to 255, which `"threshold"` alone reads (a dot wherever the
+grey is below it). Left out, they are the schema's defaults, `"auto"` and
+128. The algorithms are v5's: `"auto"` and `"bayer"` the 4 x 4 ordered
+matrix, `"threshold"` v5's threshold, `"floyd-steinberg"` and `"atkinson"`
+its error diffusion. A grey page prepared with the setting v5 maps from a
+document (`threshold` 128 when the document names none) is the page v5
+prints for it.
+
+`regions`, on a grey or colour page, lists `RasterRegion`s, `{ x, y, width,
+height, dither?, threshold? }`, rectangles in whole dots from the page's
+top-left corner that dither with their own settings: an image whose
+`rasterHint` differs from the output's `raster`, which the render module
+fills from the scene (story E4-17). A setting a region leaves out is the
+call's. The page is dithered with `raster` first, then each region in order
+inside its rectangle, clipped to the page, so a later region wins where two
+overlap, and no region changes a dot outside its rectangle. Ordered
+dithering keeps the page's matrix phase in a region, so a region of the
+page's own setting changes nothing; error diffusion starts at the region's
+corner and drops the error that would leave it. The hint's `invert` is not a
+setting here: the render applies it to the image's grey. A mono page's
+`regions` are not read.
+
+The bindings check `pages` is an array, then `raster`, then refuse more than
+1,000 pages (`PlanLimits::max_batch_pages`) before reading any. Each page is
+read as `plan` reads its pages, with its own code: a page that is not an
+object of a known `kind`, whose `pixels` is not a `Uint8Array` of its width
+and height, of more than `PlanLimits::max_page_pixels` (100 million dots),
+whose `dpi` or media is not in range, or whose `regions` is not an array of
+at most 10,000 regions of the schema's members is `prepare.invalid_page`,
+with `details.page`, `details.field` and, for a region, its index in
+`details.item`. The pixel bytes of all the pages of one call together are at
+most 128 MiB (`mb_printer_wasm::PREPARE_INPUT_BYTES`), counted before each
+page is copied out of JavaScript, or the call is refused with
+`prepare.pages_too_large`: about 134 million grey dots or 33 million colour
+dots, against the 400 million packed dots of one `plan` call, so a long
+batch is prepared a page or a few at a time and planned in one call. `raster` that is not an object, or not of the
+schema (another member, another algorithm, a threshold out of range), is
+`request.invalid_argument`. In Rust, `mb_printer_wasm::raster_settings`
+reads the settings from JSON, `prepare_pages` wraps `raster::prepare`, and
+`raster::prepare_page` prepares one page.
+
+For every plan record of story E2-02 (397 records), the grey page v5 renders
+for the document, prepared with the document's setting, is the page the
+record holds, byte for byte. Story E4-20 checked it with a copy of
+mb-studio-sdk's `crates/mb-studio-render/tests/thermal_plan.rs` whose pages
+were made by `render_gray_with_limits` and `raster::prepare` instead of v5's
+dithering, against `fixtures/thermal-plan/records.json` there; mb-studio-sdk
+keeps v5's dithering until its v5 code goes. The list `prepared` of
+`fixtures/protocol/page-plans.json` keeps the grey page of
+`v5/product-label`, which prepares to that document's page in the cases and
+plans to its plan, a colour page, and a grey page with two regions, each with
+the packed page `prepare` returns (`crates/mb-printer-wasm/tests/thermal_plan_records.rs`
+natively, `wasm-node-equivalence.cjs` in Node and `browser-equivalence.html`
+in Chromium).
 
 ### Plans as bytes
 
@@ -232,10 +312,12 @@ records hold and which never crosses into JavaScript. The codes:
 | --- | --- |
 | `request.too_large` | a JSON argument, or the status frames together, over the 16 MiB encoded input limit |
 | `request.invalid_json` | a JSON argument that does not parse, or not as the export reads it (an unknown options field) |
-| `request.invalid_argument` | an argument of another type than the export's (a model or options that are not a string, IPP data that is not a `Uint8Array`, a size or limit that is not a whole number in range), pages or frames that are not an array, a frame that is not a `Uint8Array` (`details.item`), IPP limits below the header |
+| `request.invalid_argument` | an argument of another type than the export's (a model or options that are not a string, IPP data that is not a `Uint8Array`, a size or limit that is not a whole number in range), pages or frames that are not an array, a frame that is not a `Uint8Array` (`details.item`), IPP limits below the header, raster settings of `prepare` that are not an object of the schema |
 | `printer.unknown_model` | a model id the catalogue does not hold |
 | `printer.status_unsupported` | the status plan or status of a printer without one (TSPL) |
 | `page.invalid` | a page of `plan` that is not a packed mono page of its size, dpi and media (`details.page`, `details.field`), or a raster of `protocolPlan` that does not match its size |
+| `prepare.invalid_page` | a page of `prepare` that is not a colour, grey or packed mono page of its size, dpi and media, or whose regions are not regions of the schema (`details.page`, `details.field`, `details.item` for a region) |
+| `prepare.pages_too_large` | more than 1,000 pages in one `prepare` call, or pixels over 128 MiB together |
 | `plan.page_too_large` | a page too large for the printer's head or the page pixels |
 | `plan.pages_too_large` | the pages of one `plan` call over 400 million dots together |
 | `plan.media_dependent_head` | a printer whose head width depends on the media loaded |
@@ -273,23 +355,22 @@ wire error the fixture gives for each.
 
 ## Open for E2 and E4
 
-- **Raster hints.** An image's `rasterHint` (`dither`, `threshold`,
-  `invert`) overrides the profile's `raster` for that image, but `prepare`
-  and `plan` take one setting per call, so the hint cannot reach the
-  dithering in `mb-printer-core`. The fuller fix is an optional list of
-  regions on grey and RGBA `PrinterPage`s, each with its own setting, which
-  the render module fills from the scene.
+- **Raster hints.** Closed by story E4-20: a grey or RGBA `PrinterPage` of
+  `prepare` takes `regions`, each with its own `dither` and `threshold`,
+  which the render module fills from each image's `rasterHint` (story
+  E4-17); the render applies the hint's `invert` to the image itself
+  ("Preparing pages", above).
 - **Printing on the page.** `prepare` and `plan` run on the page with the
   printer module. Measure a 1,000-record batch; if it stalls the page, run the
   printer module in the worker too and keep only `execute` on the page.
 
 ## Today's functions
 
-Each of the 11 functions that `crates/mb-printer-wasm/src/wasm/bindings.rs`
-exports today (`executePlan` near line 670), in the order of that file, and the
-methods that replace it. A row whose last column starts with **Dropped:** or
-**Stays outside:** gives the reason. 10 of the 11 wrap a plain function of
-`crates/mb-printer-wasm/src/lib.rs`; `executePlan` calls
+Each of the 12 functions that `crates/mb-printer-wasm/src/wasm/bindings.rs`
+exports today (`executePlan` at `bindings.rs:1143`), in the order of that
+file, and the methods that replace it. A row whose last column starts with
+**Dropped:** or **Stays outside:** gives the reason. 11 of the 12 wrap a
+plain function of `crates/mb-printer-wasm/src/lib.rs`; `executePlan` calls
 `mb_printer_executor` itself. "Equivalence" is the SDK's
 `wasm-node-equivalence.cjs` and `browser-equivalence.html`, which CI runs.
 
@@ -304,6 +385,7 @@ methods that replace it. A row whose last column starts with **Dropped:** or
 | `decodeIpp` | SDK adapters | **Stays outside:** the IPP codec of `@makersbrain/printer-sdk/adapters` (`browser-adapters.ts`), which no Studio code calls |
 | `encodeIpp` | SDK adapters | **Stays outside:** the IPP codec of `@makersbrain/printer-sdk/adapters`, as `decodeIpp` |
 | `plan` | editor, equivalence | `PrinterClient.plan` |
+| `prepare` | equivalence; the editor from story E4-21 | `PrinterClient.prepare` |
 | `parseStatus` | editor, equivalence | `PrinterClient.parseStatus` |
 | `executePlan` | editor | `PrinterClient.execute` |
 

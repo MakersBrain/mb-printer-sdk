@@ -5,9 +5,11 @@
 //!
 //! It reads no document. Pages come rendered, from the Studio module of
 //! mb-studio-sdk (`renderMonoPage`) or any other renderer, and the printer
-//! side fits, plans and executes them (story E2-22).
+//! side fits, plans and executes them (story E2-22); a colour or grey page
+//! is first prepared into a packed one-bit page (`prepare_pages`, story
+//! E4-20).
 #![forbid(unsafe_code)]
-use mb_printer_core::{capabilities, ipp, media, page, protocol};
+use mb_printer_core::{capabilities, ipp, media, page, protocol, raster};
 
 pub mod error;
 #[cfg(target_arch = "wasm32")]
@@ -448,6 +450,66 @@ fn plan_pages(
     let printer = printer(model)?;
     let job = page::JobOptions::from_json(options_json).map_err(invalid_json)?;
     page::plan_pages(&printer, pages, &job, &plan_limits()).map_err(print_path_error)
+}
+
+/// The most pixel bytes the pages of one `prepare` call hold together,
+/// counted before each page is copied out of JavaScript: 128 MiB, the
+/// output cap of the exports (`PLAN_OUTPUT_BYTES`). That is about 134
+/// million grey dots or 33 million colour dots, against the 400 million
+/// packed dots of one `plan` call, so a long batch is prepared in several
+/// calls, a page or a few at a time, and planned in one.
+pub const PREPARE_INPUT_BYTES: usize = PLAN_OUTPUT_BYTES;
+
+/// The most regions one page of `prepare` has. A region is an image whose
+/// own raster hint differs from the output's; more than this on one label is
+/// no design, and each region dithers its own rectangle again.
+pub const PREPARE_MAX_REGIONS: usize = 10_000;
+
+/// The raster settings of a `prepare` call: an object of an output
+/// profile's `raster` in the Studio v6 schema, `dither` and `threshold`,
+/// each optional (`raster::RasterSettings`).
+///
+/// # Errors
+///
+/// `request.invalid_argument` for a value that is not an object, or an
+/// object with another member or a value the schema does not allow.
+pub fn raster_settings(value: &serde_json::Value) -> Result<raster::RasterSettings, PrinterError> {
+    if !value.is_object() {
+        return Err(PrinterError::new(
+            ErrorCode::RequestInvalidArgument,
+            "raster settings must be an object",
+        ));
+    }
+    serde_json::from_value(value.clone()).map_err(|error| {
+        PrinterError::new(
+            ErrorCode::RequestInvalidArgument,
+            format!("raster settings: {error}"),
+        )
+    })
+}
+
+/// Prepares pages for a mono printer (story E4-20): each page as the packed
+/// one-bit page `plan` takes, with its dpi and media, as
+/// `raster::prepare` makes it with `settings`: a colour page through its
+/// grey over white paper, a grey page dithered with `settings` and each of
+/// its regions with its own, a one-bit page as it is.
+///
+/// # Errors
+///
+/// `prepare.invalid_page`, with the page's index, for a page whose pixels do
+/// not match its size, which the bindings refuse before.
+pub fn prepare_pages(
+    pages: &[raster::PrinterPage],
+    settings: raster::RasterSettings,
+) -> Result<Vec<page::Page>, PrinterError> {
+    raster::prepare(pages, settings).map_err(|error| {
+        PrinterError::new(ErrorCode::PrepareInvalidPage, error.to_string()).with_details(
+            ErrorDetails {
+                page: u32::try_from(error.page).ok(),
+                ..ErrorDetails::default()
+            },
+        )
+    })
 }
 
 /// Decodes the status frames a printer returned to its `status_plan`, as
