@@ -145,33 +145,61 @@ height, dither?, threshold? }`, rectangles in whole dots from the page's
 top-left corner that dither with their own settings: an image whose
 `rasterHint` differs from the output's `raster`, which the render module
 fills from the scene (story E4-17). A setting a region leaves out is the
-call's. The page is dithered with `raster` first, then each region in order
-inside its rectangle, clipped to the page, so a later region wins where two
-overlap, and no region changes a dot outside its rectangle. Ordered
-dithering keeps the page's matrix phase in a region, so a region of the
-page's own setting changes nothing; error diffusion starts at the region's
-corner and drops the error that would leave it. The hint's `invert` is not a
-setting here: the render applies it to the image's grey. A mono page's
-`regions` are not read.
+call's; a setting is never `null`, as in the schema's `rasterHint`. The page
+is dithered with `raster` first, as a whole: its error diffusion runs across
+the regions' rectangles as if they were not there. Then each region is
+dithered in order inside its rectangle, clipped to the page, so a later
+region wins where two overlap, and no region changes a dot outside its
+rectangle. Ordered dithering keeps the page's matrix phase in a region, so a
+region of the page's own setting changes nothing; error diffusion starts at
+the region's corner and drops the error that would leave it. The hint's
+`invert` is not a setting here: the render applies it to the image's grey. A
+mono page's `regions` are not read.
 
-The bindings check `pages` is an array, then `raster`, then refuse more than
-1,000 pages (`PlanLimits::max_batch_pages`) before reading any. Each page is
-read as `plan` reads its pages, with its own code: a page that is not an
-object of a known `kind`, whose `pixels` is not a `Uint8Array` of its width
-and height, of more than `PlanLimits::max_page_pixels` (100 million dots),
-whose `dpi` or media is not in range, or whose `regions` is not an array of
-at most 10,000 regions of the schema's members is `prepare.invalid_page`,
-with `details.page`, `details.field` and, for a region, its index in
-`details.item`. The pixel bytes of all the pages of one call together are at
-most 128 MiB (`mb_printer_wasm::PREPARE_INPUT_BYTES`), counted before each
-page is copied out of JavaScript, or the call is refused with
-`prepare.pages_too_large`: about 134 million grey dots or 33 million colour
-dots, against the 400 million packed dots of one `plan` call, so a long
-batch is prepared a page or a few at a time and planned in one call. `raster` that is not an object, or not of the
-schema (another member, another algorithm, a threshold out of range), is
-`request.invalid_argument`. In Rust, `mb_printer_wasm::raster_settings`
-reads the settings from JSON, `prepare_pages` wraps `raster::prepare`, and
-`raster::prepare_page` prepares one page.
+A call has caps, which `mb_printer_wasm::check_prepare` checks before any
+page is dithered, and the bindings before they copy what passes one out of
+JavaScript:
+
+- at most 1,000 pages (`PlanLimits::max_batch_pages`), refused before any
+  is read;
+- at most 128 MiB of pixel bytes together
+  (`mb_printer_wasm::PREPARE_INPUT_BYTES`), counted before each page is
+  copied: about 134 million grey dots or 33 million colour dots, against the
+  400 million packed dots of one `plan` call, so a long batch is prepared a
+  page or a few at a time and planned in one call;
+- at most 100 million pixels a page (`PlanLimits::max_page_pixels`);
+- at most 10,000 regions together (`mb_printer_wasm::PREPARE_MAX_REGIONS`),
+  each array's length counted before its regions are read. One cap for the
+  call bounds each page too, and refuses a request with one code however
+  its regions are spread;
+- regions that dither at most as many dots as the call's grey and colour
+  pages hold together, plus those of the largest: twice the page for a call
+  of one page, as E4-21 makes them, and a page more for a longer call. A
+  region's dots are the part of its rectangle on its page
+  (`RasterRegion::dots_on`). Two images of their own setting that each fill
+  the page are taken; a third is not. Without this cap, regions could
+  dither each page thousands of times over.
+
+A cap of the call is `prepare.pages_too_large`; a cap of the regions has
+`details.page`, the page at which the call passes it, and `details.field`
+`/regions`. The bindings check `pages` is an array, then `raster`, then the
+page count. Each page is read as `plan` reads its pages, with its own code: a
+page that is not an object of a known `kind`, whose `pixels` is not a
+`Uint8Array` of its width and height, over the page pixels, whose `dpi` or
+media is not in range, or whose `regions` is not an array of regions of the
+schema's members is `prepare.invalid_page`, with `details.page`,
+`details.field` and, for a region, its index in `details.item`; a `regions`
+getter or proxy trap that throws is one. `raster` that is not an object, or
+not of the schema (another member, another algorithm, a threshold out of
+range), is `request.invalid_argument`. The raster settings and each region
+are read member by member with `Reflect`, never through `JSON.stringify`, so
+nothing larger than their members need is copied into WebAssembly: a member
+name over 32 characters, or a string over 64 (the longest the schema allows
+is `"floyd-steinberg"`), is refused without being copied, a member left
+`undefined` is left out, and a getter or proxy trap that throws is refused.
+In Rust, `mb_printer_wasm::raster_settings` and `raster_region` read the
+settings and a region from JSON, `prepare_pages` checks the caps and wraps
+`raster::prepare`, and `raster::prepare_page` prepares one page.
 
 For every plan record of story E2-02 (397 records), the grey page v5 renders
 for the document, prepared with the document's setting, is the page the
@@ -183,9 +211,11 @@ keeps v5's dithering until its v5 code goes. The list `prepared` of
 `fixtures/protocol/page-plans.json` keeps the grey page of
 `v5/product-label`, which prepares to that document's page in the cases and
 plans to its plan, a colour page, and a grey page with two regions, each with
-the packed page `prepare` returns (`crates/mb-printer-wasm/tests/thermal_plan_records.rs`
-natively, `wasm-node-equivalence.cjs` in Node and `browser-equivalence.html`
-in Chromium).
+the packed page `prepare` returns
+(`crates/mb-printer-wasm/tests/thermal_plan_records.rs` natively,
+`wasm-node-equivalence.cjs` in Node and `browser-equivalence.html` in
+Chromium). `crates/mb-printer-wasm/tests/prepare_limits.rs` holds each cap
+on both sides.
 
 ### Plans as bytes
 
@@ -317,7 +347,7 @@ records hold and which never crosses into JavaScript. The codes:
 | `printer.status_unsupported` | the status plan or status of a printer without one (TSPL) |
 | `page.invalid` | a page of `plan` that is not a packed mono page of its size, dpi and media (`details.page`, `details.field`), or a raster of `protocolPlan` that does not match its size |
 | `prepare.invalid_page` | a page of `prepare` that is not a colour, grey or packed mono page of its size, dpi and media, or whose regions are not regions of the schema (`details.page`, `details.field`, `details.item` for a region) |
-| `prepare.pages_too_large` | more than 1,000 pages in one `prepare` call, or pixels over 128 MiB together |
+| `prepare.pages_too_large` | more than 1,000 pages in one `prepare` call, pixels over 128 MiB together, more than 10,000 regions together, or regions over the dots of the pages plus the largest page (`details.page` and `details.field` for the regions) |
 | `plan.page_too_large` | a page too large for the printer's head or the page pixels |
 | `plan.pages_too_large` | the pages of one `plan` call over 400 million dots together |
 | `plan.media_dependent_head` | a printer whose head width depends on the media loaded |

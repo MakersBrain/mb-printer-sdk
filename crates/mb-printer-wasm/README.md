@@ -69,7 +69,11 @@ profile's `raster` from the Studio v6 schema: `dither`, one of `"auto"`,
 `"auto"` and 128. A grey or colour page may list `regions`, rectangles in
 dots that dither with their own `dither` and `threshold`, in order, over the
 page's; a region changes no dot outside its rectangle, which is clipped to
-the page.
+the page. One call takes at most 1,000 pages, 128 MiB of pixels, 100
+million pixels a page and 10,000 regions, and its regions dither at most the
+dots of its grey and colour pages plus those of the largest (twice the page
+for a call of one page); more is refused with `prepare.pages_too_large`
+before any page is dithered.
 
 ```js
 const [mono] = prepare([{ kind: "grey", width, height, dpi: 203, pixels, media }], { dither: "atkinson" });
