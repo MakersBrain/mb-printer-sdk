@@ -620,6 +620,17 @@ The rest of this section makes the 0.2.0 release (story E2-24 tags it).
   is 51,867 bytes where it was 50,129. No other case changes, and the
   printer side plans the same bytes from the same page as before.
 
+- The page-plan record `defaults thermal-plan/tape-12mm p12` holds the
+  Studio page the SDK's Code 39 fix prints (mb-studio-sdk #54, `933582d`):
+  the label's Code 39 now starts and stops with the standard's `*`, where
+  it printed `%`, so that scanners read it. The page differs only in the
+  barcode's first and last 15 modules, 576 dots more. Its page raster, head
+  raster and plan are re-recorded with `UPDATE_THERMAL_PLANS=1` in both
+  copies of `page-plans.json`; the plan is 11,476 bytes where it was
+  11,324, as mb-studio-sdk's `fixtures/thermal-plan/records.json` records
+  it. No other case changes, and the printer side plans the same bytes from
+  the same page as before.
+
 ## 0.1.0 - 2026-08-29
 
 - Initial v4 document/schema, validation, v3 import, deterministic rendering,
