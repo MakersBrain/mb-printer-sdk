@@ -39,6 +39,13 @@ pub enum ErrorCode {
     /// `page.invalid`: a page that is not a packed mono page of its width,
     /// height, dpi and media, or a raster that does not match its size.
     PageInvalid,
+    /// `prepare.invalid_page`: a page of `prepare` that is not a colour,
+    /// grey or packed mono page of its width, height, dpi and media, or
+    /// whose regions are not regions of the page.
+    PrepareInvalidPage,
+    /// `prepare.pages_too_large`: more pages, or more pixel bytes together,
+    /// than one `prepare` call takes.
+    PreparePagesTooLarge,
     /// `plan.page_too_large`: a page too large for the printer's head or
     /// for the processing limits.
     PlanPageTooLarge,
@@ -106,13 +113,15 @@ pub enum ErrorCode {
 
 impl ErrorCode {
     /// Every code, in the order of `fixtures/printer-errors.json`.
-    pub const ALL: [Self; 29] = [
+    pub const ALL: [Self; 31] = [
         Self::RequestTooLarge,
         Self::RequestInvalidJson,
         Self::RequestInvalidArgument,
         Self::PrinterUnknownModel,
         Self::PrinterStatusUnsupported,
         Self::PageInvalid,
+        Self::PrepareInvalidPage,
+        Self::PreparePagesTooLarge,
         Self::PlanPageTooLarge,
         Self::PlanPagesTooLarge,
         Self::PlanMediaDependentHead,
@@ -147,6 +156,8 @@ impl ErrorCode {
             Self::PrinterUnknownModel => "printer.unknown_model",
             Self::PrinterStatusUnsupported => "printer.status_unsupported",
             Self::PageInvalid => "page.invalid",
+            Self::PrepareInvalidPage => "prepare.invalid_page",
+            Self::PreparePagesTooLarge => "prepare.pages_too_large",
             Self::PlanPageTooLarge => "plan.page_too_large",
             Self::PlanPagesTooLarge => "plan.pages_too_large",
             Self::PlanMediaDependentHead => "plan.media_dependent_head",
@@ -188,6 +199,12 @@ impl ErrorCode {
             Self::PrinterStatusUnsupported => "This printer cannot report its status.",
             Self::PageInvalid => {
                 "A page is not a packed one-bit page of its size, resolution and media."
+            }
+            Self::PrepareInvalidPage => {
+                "A page is not a colour, grey or one-bit page of its size, resolution and media."
+            }
+            Self::PreparePagesTooLarge => {
+                "There are more pages or pixels than the printer module prepares in one call."
             }
             Self::PlanPageTooLarge => "The label is too large for the printer.",
             Self::PlanPagesTooLarge => {
@@ -242,7 +259,8 @@ impl ErrorCode {
 /// value from the request. Every field is optional.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 pub struct ErrorDetails {
-    /// Index of the item in the request, such as a status frame.
+    /// Index of the item in the request, such as a status frame, or of the
+    /// region of a page of `prepare`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub item: Option<u32>,
     /// Index of the page in the request.
